@@ -207,6 +207,7 @@ export function SaleBasketPanel({
         basket.membershipLines.length,
       hasMembershipBenefits: effectiveServicePct > 0 || effectiveProductPct > 0,
       effectiveServicePct,
+      effectiveProductPct,
       effectiveBenefits,
       activeMembershipCode:
         inCartMem?.membershipCode ||
@@ -758,17 +759,89 @@ export function SaleBasketPanel({
                 {basket.productLines.map((p) => (
                   <div
                     key={p.productId}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between text-xs py-1 gap-2"
+                    className="flex flex-col gap-2 text-xs p-2.5 rounded-lg border bg-muted/15 border-border/70 transition-all"
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="font-medium text-foreground truncate">
-                        {p.name}
+                    {/* Top row: Name + Badge (left) | Price + Remove (right) */}
+                    <div className="flex items-start justify-between gap-2 min-w-0">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-semibold text-foreground leading-snug wrap-break-word">
+                            {p.name}
+                          </span>
+                          {totals.effectiveProductPct > 0 && (
+                            <Badge
+                              variant="outline"
+                              className="text-[9px] bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 px-1.5 py-0 font-bold whitespace-nowrap"
+                            >
+                              Member (-{totals.effectiveProductPct}%)
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
+                          {totals.effectiveProductPct > 0 && (
+                            <span className="font-mono font-medium text-amber-600 dark:text-amber-400">
+                              {totals.activeMembershipCode
+                                ? `Mem #${totals.activeMembershipCode}`
+                                : totals.activeMembershipTier || "Membership"}
+                            </span>
+                          )}
+                          {p.sku && (
+                            <span className="font-mono">
+                              {totals.effectiveProductPct > 0 ? "· " : ""}SKU:{" "}
+                              {p.sku}
+                            </span>
+                          )}
+                          <span>
+                            {totals.effectiveProductPct > 0 || p.sku
+                              ? "· "
+                              : ""}
+                            {formatCurrency(p.unitPrice)} each
+                          </span>
+                        </div>
                       </div>
-                      <div className="text-[10px] text-muted-foreground font-mono">
-                        {p.sku ? `SKU: ${p.sku} | ` : ""}
-                        {formatCurrency(p.unitPrice)} each
+
+                      <div className="flex items-start gap-1.5 shrink-0">
+                        <div className="text-right font-mono text-xs tabular-nums">
+                          {totals.effectiveProductPct > 0 ? (
+                            <div className="flex flex-col items-end">
+                              <span className="text-muted-foreground line-through text-[10px]">
+                                {formatCurrency(p.unitPrice * p.quantity)}
+                              </span>
+                              <span className="text-amber-600 dark:text-amber-400 font-bold">
+                                {formatCurrency(
+                                  Math.max(
+                                    0,
+                                    p.unitPrice *
+                                      p.quantity *
+                                      (1 - totals.effectiveProductPct / 100),
+                                  ),
+                                )}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="font-semibold text-foreground">
+                              {formatCurrency(p.unitPrice * p.quantity)}
+                            </span>
+                          )}
+                        </div>
+
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6 -mt-0.5 text-muted-foreground hover:text-destructive cursor-pointer shrink-0"
+                          onClick={() =>
+                            dispatch(removeProductFromBasket(p.productId))
+                          }
+                          aria-label="Remove product"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
                       </div>
-                      <div className="mt-1">
+                    </div>
+
+                    {/* Bottom row: Staff attribution (left) | Quantity stepper (right) */}
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/50">
+                      <div className="min-w-0 flex-1">
                         <StaffAttributionSelect
                           branchId={currentBranchId}
                           label="Sold by"
@@ -784,12 +857,11 @@ export function SaleBasketPanel({
                           }
                         />
                       </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <div className="flex items-center border border-border rounded">
+
+                      <div className="flex items-center border border-border rounded bg-background shrink-0">
                         <button
                           type="button"
-                          className="h-5 w-5 flex items-center justify-center text-muted-foreground hover:bg-muted"
+                          className="h-5 w-5 flex items-center justify-center text-muted-foreground hover:bg-muted cursor-pointer"
                           onClick={() =>
                             dispatch(
                               updateProductBasketQuantity({
@@ -798,6 +870,7 @@ export function SaleBasketPanel({
                               }),
                             )
                           }
+                          aria-label="Decrease product quantity"
                         >
                           <Minus className="h-2.5 w-2.5" />
                         </button>
@@ -806,7 +879,7 @@ export function SaleBasketPanel({
                         </span>
                         <button
                           type="button"
-                          className="h-5 w-5 flex items-center justify-center text-muted-foreground hover:bg-muted"
+                          className="h-5 w-5 flex items-center justify-center text-muted-foreground hover:bg-muted cursor-pointer"
                           onClick={() =>
                             dispatch(
                               updateProductBasketQuantity({
@@ -815,23 +888,11 @@ export function SaleBasketPanel({
                               }),
                             )
                           }
+                          aria-label="Increase product quantity"
                         >
                           <Plus className="h-2.5 w-2.5" />
                         </button>
                       </div>
-                      <span className="font-mono font-medium w-14 text-right">
-                        {formatCurrency(p.unitPrice * p.quantity)}
-                      </span>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                        onClick={() =>
-                          dispatch(removeProductFromBasket(p.productId))
-                        }
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
                     </div>
                   </div>
                 ))}
