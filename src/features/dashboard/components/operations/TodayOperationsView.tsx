@@ -2,7 +2,15 @@
 
 import React from "react";
 import Link from "next/link";
-import { CalendarClock, ArrowRight, AlertTriangle } from "lucide-react";
+import {
+  CalendarClock,
+  ArrowRight,
+  AlertTriangle,
+  Users,
+  Clock,
+  CheckCircle2,
+  Activity,
+} from "lucide-react";
 import { DashboardOperationsData } from "../../types/dashboard.types";
 import { cn } from "@/lib/utils";
 
@@ -97,55 +105,79 @@ export function TodayOperationsView({
 
       {/* Operations Summary Metric Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 mb-6">
-        <div className="p-3 rounded-xl bg-muted/40 border border-border/60">
-          <span className="text-[11px] font-semibold text-muted-foreground block">
-            Bookings Today
-          </span>
+        {/* Bookings Today */}
+        <div className="p-3 rounded-xl bg-card border border-border/60 flex flex-col h-full items-start justify-between group hover:border-primary/50 transition-colors">
+          <div className="flex items-center gap-2">
+            <CalendarClock className="w-4 h-4 text-muted-foreground" />
+            <span className="text-[11px] font-semibold text-muted-foreground block">
+              Bookings Today
+            </span>
+          </div>
           <span className="text-xl font-extrabold text-foreground font-mono mt-0.5 block">
             {summary.todayAppointmentsCount}
           </span>
         </div>
 
-        <div className="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20">
-          <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 block">
-            Present Staff
-          </span>
+        {/* Present Staff */}
+        <div className="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20 flex flex-col h-full items-start justify-between group hover:border-emerald-500/40 transition-colors">
+          <div className="flex items-center gap-2">
+            <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 block">
+              Present Staff
+            </span>
+          </div>
           <span className="text-xl font-extrabold text-emerald-700 dark:text-emerald-400 font-mono mt-0.5 block">
             {summary.presentStaffCount} / {summary.totalBranchStaff}
           </span>
         </div>
 
-        <div className="p-3 rounded-xl bg-purple-500/5 border border-purple-500/20">
-          <span className="text-[11px] font-semibold text-purple-700 dark:text-purple-400 block">
-            Clocked In Now
-          </span>
+        {/* Clocked In Now */}
+        <div className="p-3 rounded-xl bg-purple-500/5 border border-purple-500/20 flex flex-col h-full items-start justify-between group hover:border-purple-500/40 transition-colors">
+          <div className="flex items-center gap-2">
+            <Clock className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+            <span className="text-[11px] font-semibold text-purple-700 dark:text-purple-400 block">
+              Clocked In Now
+            </span>
+          </div>
           <span className="text-xl font-extrabold text-purple-700 dark:text-purple-400 font-mono mt-0.5 block">
             {summary.clockedInNowCount}
           </span>
         </div>
 
-        <div className="p-3 rounded-xl bg-blue-500/5 border border-blue-500/20">
-          <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-400 block">
-            Available Floor Staff
-          </span>
+        {/* Available Floor Staff */}
+        <div className="p-3 rounded-xl bg-blue-500/5 border border-blue-500/20 flex flex-col h-full items-start justify-between group hover:border-blue-500/40 transition-colors">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-400 block">
+              Available Floor Staff
+            </span>
+          </div>
           <span className="text-xl font-extrabold text-blue-700 dark:text-blue-400 font-mono mt-0.5 block">
             {summary.availableStaffCount}
           </span>
         </div>
 
-        <div className="p-3 rounded-xl bg-amber-500/5 border border-amber-500/20">
-          <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 block">
-            Late Check-ins
-          </span>
+        {/* Late Check-ins */}
+        <div className="p-3 rounded-xl bg-amber-500/5 border border-amber-500/20 flex flex-col h-full items-start justify-between group hover:border-amber-500/40 transition-colors">
+          <div className="flex items-center gap-2">
+            <Activity className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 block">
+              Late Check-ins
+            </span>
+          </div>
           <span className="text-xl font-extrabold text-amber-700 dark:text-amber-400 font-mono mt-0.5 block">
             {summary.lateStaffCount}
           </span>
         </div>
 
-        <div className="p-3 rounded-xl bg-rose-500/5 border border-rose-500/20">
-          <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-400 block">
-            Approved Leave
-          </span>
+        {/* Approved Leave */}
+        <div className="p-3 rounded-xl bg-rose-500/5 border border-rose-500/20 flex flex-col h-full items-start justify-between group hover:border-rose-500/40 transition-colors">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+            <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-400 block">
+              Approved Leave
+            </span>
+          </div>
           <span className="text-xl font-extrabold text-rose-700 dark:text-rose-400 font-mono mt-0.5 block">
             {summary.onLeaveStaffCount}
           </span>
