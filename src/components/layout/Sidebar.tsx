@@ -92,7 +92,7 @@ const navGroups: SidebarGroup[] = [
     title: "Supply Chain",
     items: [
       { name: "Inventory", href: "/inventory", icon: Package },
-      { name: "Suppliers", href: "/suppliers", icon: Truck },
+      { name: "Suppliers & Procurement", href: "/procurement", icon: Truck },
     ],
   },
   {

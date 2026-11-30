@@ -31,8 +31,9 @@ export const routePermissions = {
   "/coupons": "coupons.view",
   "/loyalty": "loyalty.view",
   "/inventory": "inventory.view",
-  "/suppliers": "procurement.suppliers.view",
-  "/procurement": "procurement.orders.view",
+  // Procurement hub - requires either suppliers or orders permission
+  "/suppliers": ["procurement.suppliers.view", "procurement.orders.view"],
+  "/procurement": ["procurement.suppliers.view", "procurement.orders.view"],
   "/activity-logs": "logs.view",
   "/audit-logs": "logs.view",
   "/notifications": "logs.view",
