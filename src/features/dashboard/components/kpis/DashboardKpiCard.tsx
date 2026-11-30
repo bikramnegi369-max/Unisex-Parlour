@@ -63,7 +63,7 @@ export function DashboardKpiCard({
   const content = (
     <div
       className={cn(
-        "relative min-w-0 flex flex-col justify-between p-4 sm:p-5 rounded-2xl bg-card border border-border/80 shadow-2xs hover:shadow-md transition-all duration-200 group select-none",
+        "relative min-w-0 h-full flex flex-col justify-between p-4 sm:p-5 rounded-2xl bg-card border border-border/80 shadow-2xs hover:shadow-md transition-all duration-200 group select-none",
         href && "cursor-pointer hover:border-primary/40",
       )}
       title={tooltip}
