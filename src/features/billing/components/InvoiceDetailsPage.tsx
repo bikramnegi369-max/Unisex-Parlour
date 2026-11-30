@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -40,7 +40,6 @@ import {
   useCancelInvoice,
   useCorrectInvoiceAttribution,
   useConfirmWalkInServiceFulfillment,
-  useRefundUnusedMembership,
 } from "../hooks/useBillingMutations";
 import {
   InvoiceStatusBadge,
@@ -63,11 +62,7 @@ import {
   getWalkInFulfillmentStatus,
 } from "../api/billing.api";
 import { useSubscriptions } from "@/features/subscriptions/hooks/useSubscriptions";
-import type {
-  InvoiceLineItem,
-  AppliedDiscount,
-  PaymentMethod,
-} from "../types/billing.types";
+import type { InvoiceLineItem, AppliedDiscount } from "../types/billing.types";
 import { StaffAttributionSelect } from "@/features/employees/components/StaffAttributionSelect";
 import {
   Tag,
@@ -118,12 +113,6 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
   const [isWalkInFulfillmentDialogOpen, setIsWalkInFulfillmentDialogOpen] =
     useState(false);
   const [walkInFulfillmentReason, setWalkInFulfillmentReason] = useState("");
-  const [isMembershipRefundOpen, setIsMembershipRefundOpen] = useState(false);
-  const [membershipRefundLine, setMembershipRefundLine] =
-    useState<InvoiceLineItem | null>(null);
-  const [membershipRefundReason, setMembershipRefundReason] = useState("");
-  const [membershipRefundMethod, setMembershipRefundMethod] =
-    useState<PaymentMethod>("cash");
   const [isReturnDialogOpen, setIsReturnDialogOpen] = useState(false);
 
   const queryClient = useQueryClient();
@@ -145,7 +134,6 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
   const cancelMutation = useCancelInvoice();
   const attributionMutation = useCorrectInvoiceAttribution();
   const walkInFulfillmentMutation = useConfirmWalkInServiceFulfillment();
-  const membershipRefundMutation = useRefundUnusedMembership();
 
   const canCheckout = hasPermission(user, "billing.checkout");
   const canApplyCoupons = hasPermission(user, "coupons.apply");
@@ -204,65 +192,11 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
     window.print();
   };
 
-  const handleRefundUnusedMembership = async () => {
-    if (!invoice) return;
-    const branchId = invoice.branchId || invoice.branch?.id;
-    const lineId = membershipRefundLine?.id || membershipRefundLine?._id;
-    if (!branchId || !lineId || membershipRefundReason.trim().length < 3) {
-      toast.error("Provide a refund reason before continuing.");
-      return;
-    }
-    try {
-      await membershipRefundMutation.mutateAsync({
-        invoiceId: invoice.id,
-        payload: {
-          branchId,
-          lineId,
-          refundPaymentMethod: membershipRefundMethod,
-          reason: membershipRefundReason.trim(),
-          idempotencyKey: `membership-refund:${invoice.id}:${lineId}`,
-        },
-      });
-      toast.success(
-        "Membership refund recorded. No payment processor was called.",
-      );
-      setIsMembershipRefundOpen(false);
-      setMembershipRefundLine(null);
-      setMembershipRefundReason("");
-      await refetch();
-    } catch (error: unknown) {
-      const axiosError = error as {
-        response?: { data?: { message?: string } };
-        message?: string;
-      };
-      toast.error(
-        axiosError.response?.data?.message ||
-          axiosError.message ||
-          "Unable to record the membership refund.",
-      );
-    }
-  };
-
   const walkInServiceLines = useMemo(
     () =>
       (invoice?.lines || invoice?.items || []).filter(
         (line: { lineType?: string; id?: string; _id?: string }) =>
           line.lineType === "service" && Boolean(line.id || line._id),
-      ),
-    [invoice?.lines, invoice?.items],
-  );
-  const refundableMembershipLines = useMemo(
-    () =>
-      (invoice?.lines || invoice?.items || []).filter(
-        (line: {
-          lineType?: string;
-          customerMembershipId?: string | null;
-          returnedQuantity?: number;
-          quantity?: number;
-        }) =>
-          line.lineType === "membership" &&
-          Boolean(line.customerMembershipId) &&
-          Number(line.returnedQuantity || 0) < Number(line.quantity || 1),
       ),
     [invoice?.lines, invoice?.items],
   );
@@ -529,7 +463,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground mt-2">
-                Created {formatDateTime(invoice.createdAt)} • Branch:{" "}
+                Created {formatDateTime(invoice.createdAt)} Branch:{" "}
                 {invoice.branch?.name || getBranchName(invoice.branchId)}
               </p>
             </div>
@@ -562,26 +496,6 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                 </Button>
               </>
             )}
-            {isFinalized &&
-              hasRefundableBalance &&
-              invoice.paymentStatus === "paid" &&
-              canRefundPayments &&
-              refundableMembershipLines.map((line: InvoiceLineItem) => (
-                <Button
-                  key={line.id || line._id || line.customerMembershipId}
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setMembershipRefundLine(line);
-                    setMembershipRefundReason("");
-                    setIsMembershipRefundOpen(true);
-                  }}
-                  className="text-xs h-9 px-3.5 gap-1.5 font-semibold rounded-xl"
-                >
-                  <XCircle className="h-3.5 w-3.5" />
-                  <span>Refund Membership</span>
-                </Button>
-              ))}
             {isFinalized &&
               !invoice.appointmentId &&
               walkInServiceLines.length > 0 &&
@@ -643,7 +557,6 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
             <span className="font-medium text-foreground">
               Customer: {invoice.customer?.name || "Walk-in Guest"}
             </span>
-            <span>•</span>
             <span>
               {invoice.items.length}{" "}
               {invoice.items.length === 1 ? "service" : "services"}
@@ -740,7 +653,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
               <div className="mt-2 space-y-1.5 text-xs text-muted-foreground">
                 <div className="flex items-center gap-2">
                   <Phone className="h-3.5 w-3.5 text-muted-foreground/70 shrink-0" />
-                  <span>{invoice.customer?.phone || "—"}</span>
+                  <span>{invoice.customer?.phone || "â€”"}</span>
                 </div>
                 {invoice.customer?.email && (
                   <div className="flex items-center gap-2">
@@ -835,7 +748,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                     invoice.coupon.calculatedDiscountAmount > 0 && (
                       <div className="flex justify-between text-emerald-600 dark:text-emerald-400 pl-3 text-xs items-center py-0.5 bg-emerald-500/10 rounded-md font-medium">
                         <span className="flex items-center gap-1 font-mono">
-                          ↳ Coupon (
+                          â†³ Coupon (
                           {invoice.coupon.codeUpper || invoice.coupon.code})
                         </span>
                         <span className="font-semibold font-mono">
@@ -850,7 +763,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                   {invoice.lineDiscountsTotal !== undefined &&
                     invoice.lineDiscountsTotal > 0 && (
                       <div className="flex justify-between text-muted-foreground pl-3 text-xs items-center py-0.5 bg-muted/20 rounded-md">
-                        <span>↳ Manual Line Discounts</span>
+                        <span>â†³ Manual Line Discounts</span>
                         <span className="font-medium text-foreground font-mono">
                           -{formatCurrency(invoice.lineDiscountsTotal)}
                         </span>
@@ -860,7 +773,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                   {invoice.invoiceDiscountsTotal !== undefined &&
                     invoice.invoiceDiscountsTotal > 0 && (
                       <div className="flex justify-between text-muted-foreground pl-3 text-xs items-center py-0.5 bg-muted/20 rounded-md">
-                        <span>↳ Manual Invoice Discounts</span>
+                        <span>â†³ Manual Invoice Discounts</span>
                         <span className="font-medium text-foreground font-mono">
                           -{formatCurrency(invoice.invoiceDiscountsTotal)}
                         </span>
@@ -1186,7 +1099,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                         </div>
                       ) : (
                         <span className="text-muted-foreground/50 text-xs font-mono">
-                          —
+                          â€”
                         </span>
                       )}
                     </td>
@@ -1246,7 +1159,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                         </div>
                       ) : (
                         <span className="text-muted-foreground/40 text-[11px] font-mono">
-                          —
+                          â€”
                         </span>
                       )}
                     </td>
@@ -1414,7 +1327,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                     <span className="font-semibold text-emerald-600 dark:text-emerald-400 font-mono">
                       {subCoveredAmount > 0
                         ? `-${formatCurrency(subCoveredAmount)}`
-                        : "—"}
+                        : "â€”"}
                     </span>
                   </div>
                   <div className="text-right">
@@ -1994,87 +1907,6 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
               className="text-xs font-semibold"
             >
               {cancelMutation.isPending ? "Cancelling..." : "Confirm Cancel"}
-            </Button>
-          </div>
-        </div>
-      </Dialog>
-
-      <Dialog
-        isOpen={isMembershipRefundOpen}
-        onClose={() => {
-          if (!membershipRefundMutation.isPending) {
-            setIsMembershipRefundOpen(false);
-          }
-        }}
-        title="Record Unused Membership Refund"
-        className="max-w-md"
-      >
-        <div className="space-y-4">
-          <div className="rounded-lg border border-amber-300/70 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-            This records the refund and cancels the membership in this system.
-            It does not send money or contact a payment processor. Only continue
-            after the refund has been issued through your approved payment
-            method.
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">
-              Refund method
-            </label>
-            <select
-              value={membershipRefundMethod}
-              onChange={(event) =>
-                setMembershipRefundMethod(event.target.value as PaymentMethod)
-              }
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              disabled={membershipRefundMutation.isPending}
-            >
-              <option value="cash">Cash</option>
-              <option value="card">Card</option>
-              <option value="upi">UPI</option>
-              <option value="other">Other</option>
-            </select>
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">
-              Reason
-            </label>
-            <Textarea
-              rows={3}
-              maxLength={500}
-              placeholder="Explain why this unused membership is being refunded..."
-              value={membershipRefundReason}
-              onChange={(event) =>
-                setMembershipRefundReason(event.target.value)
-              }
-              className="text-xs resize-none"
-              disabled={membershipRefundMutation.isPending}
-            />
-          </div>
-          <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsMembershipRefundOpen(false)}
-              disabled={membershipRefundMutation.isPending}
-              className="text-xs"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={handleRefundUnusedMembership}
-              disabled={
-                membershipRefundMutation.isPending ||
-                membershipRefundReason.trim().length < 3
-              }
-              className="text-xs font-semibold"
-            >
-              {membershipRefundMutation.isPending
-                ? "Recording..."
-                : "Confirm Refund Record"}
             </Button>
           </div>
         </div>

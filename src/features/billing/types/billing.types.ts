@@ -11,7 +11,17 @@ export type PaymentMethod = "cash" | "card" | "upi" | "other";
 
 export type PaymentRecordStatus = "recorded" | "voided";
 
-export type InvoiceType = "service" | "membership" | "subscription" | "package" | "retail" | "custom" | string;
+export type InvoiceType =
+  | "service"
+  | "membership"
+  | "subscription"
+  | "package"
+  | "retail"
+  | "custom"
+  | string;
+
+export type RefundScope = "full" | "items" | "amount";
+export type RefundStep = "scope" | "review" | "confirm" | "history";
 
 export interface InvoiceCustomerSummary {
   id: string;
@@ -50,7 +60,11 @@ export interface InvoiceLineItem {
   attribution?: {
     performedBy?: { staffId: string; name: string; staffCode: string } | null;
     soldBy?: { staffId: string; name: string; staffCode: string } | null;
-    renewalHandler?: { staffId: string; name: string; staffCode: string } | null;
+    renewalHandler?: {
+      staffId: string;
+      name: string;
+      staffCode: string;
+    } | null;
   };
   customerMembershipId?: string | null;
   name?: string;
@@ -141,11 +155,13 @@ export interface DiscountHistoryEntry {
   enteredValue: number;
   calculatedDiscount: number;
   reason: string;
-  performedBy: {
-    id: string;
-    name: string;
-    email?: string;
-  } | string;
+  performedBy:
+    | {
+        id: string;
+        name: string;
+        email?: string;
+      }
+    | string;
   performedAt: string;
   beforeSnapshot?: FinancialSnapshot;
   afterSnapshot?: FinancialSnapshot;
@@ -231,18 +247,23 @@ export interface PaymentRecord {
   referenceNote?: string;
   status: PaymentRecordStatus;
   paidAt: string;
-  recordedBy?: {
-    id: string;
-    name: string;
-    email?: string;
-  } | string;
+  recordedBy?:
+    | {
+        id: string;
+        name: string;
+        email?: string;
+      }
+    | string;
   voidedAt?: string | null;
   voidReason?: string | null;
-  voidedBy?: {
-    id: string;
-    name: string;
-    email?: string;
-  } | string | null;
+  voidedBy?:
+    | {
+        id: string;
+        name: string;
+        email?: string;
+      }
+    | string
+    | null;
   createdAt: string;
   updatedAt: string;
   isIdempotentReplay?: boolean;
@@ -258,7 +279,11 @@ export interface CreateInvoicePayload {
     quantity: number;
     appliedSubscriptionId?: string | null;
   }[];
-  productLines?: { productId: string; quantity: number; soldByStaffId?: string | null }[];
+  productLines?: {
+    productId: string;
+    quantity: number;
+    soldByStaffId?: string | null;
+  }[];
   subscriptionLines?: { planId: string; soldByStaffId?: string | null }[];
   membershipLines?: {
     membershipPlanId?: string;
@@ -295,7 +320,11 @@ export interface UpdateDraftInvoicePayload {
     quantity: number;
     appliedSubscriptionId?: string | null;
   }[];
-  productLines?: { productId: string; quantity: number; soldByStaffId?: string | null }[];
+  productLines?: {
+    productId: string;
+    quantity: number;
+    soldByStaffId?: string | null;
+  }[];
   subscriptionLines?: { planId: string }[];
   membershipLines?: {
     membershipPlanId?: string;
@@ -354,7 +383,6 @@ export interface RefundUnusedMembershipPayload {
   reason: string;
   idempotencyKey: string;
 }
-
 
 export interface RecordPaymentPayload {
   amount: number;

@@ -84,26 +84,33 @@ test.describe("Refund Workflow E2E (Self-Contained)", () => {
     await expect(page.getByText("Financial-only")).toBeVisible({
       timeout: 10000,
     });
+    await page
+      .getByRole("button", { name: /Financial-only/ })
+      .first()
+      .click();
 
     // 4. Fill partial financial-only refund (₹100.00 = 10000 paise) and reason
-    const amountInput = page.locator('input[type="number"]').first();
+    const amountInput = page.getByLabel("Amount (₹)");
     await expect(amountInput).toBeVisible({ timeout: 10000 });
     await amountInput.fill("100");
 
-    const reasonInput = page.getByPlaceholder("Reason for refund");
+    const reasonInput = page.getByPlaceholder(
+      "Describe why this refund is being issued",
+    );
     await expect(reasonInput).toBeVisible({ timeout: 10000 });
     await reasonInput.fill("E2E partial refund verification");
 
     // 5. Preview Refund
-    const previewBtn = page.getByRole("button", { name: "Preview Refund" });
+    const previewBtn = page.getByRole("button", { name: /Preview refund/i });
     await expect(previewBtn).toBeEnabled({ timeout: 10000 });
     await previewBtn.click();
     await expect(page.getByText("Refund Preview")).toBeVisible({
       timeout: 15000,
     });
 
-    // 6. Confirm Refund
-    const confirmBtn = page.getByRole("button", { name: /confirm/i }).first();
+    // 6. Review impact, then explicitly confirm the refund
+    await page.getByRole("button", { name: /Continue to confirm/i }).click();
+    const confirmBtn = page.getByRole("button", { name: /Confirm refund/i });
     await expect(confirmBtn).toBeEnabled({ timeout: 10000 });
     await confirmBtn.click();
 
