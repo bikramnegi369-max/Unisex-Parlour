@@ -45,6 +45,7 @@ export function useCreateInvoice() {
             key === "checkout-queue" ||
             key === "appointments" ||
             key === "appointment" ||
+            key === "memberships" ||
             key === "subscriptions" ||
             key === "subscription"
           );
@@ -52,6 +53,7 @@ export function useCreateInvoice() {
       });
       broadcastCrossTabInvalidation("appointments");
       broadcastCrossTabInvalidation("invoices");
+      broadcastCrossTabInvalidation("memberships");
       broadcastCrossTabInvalidation("subscriptions");
     },
   });
@@ -184,6 +186,7 @@ export function useCancelInvoice() {
             key === "customers" ||
             key === "customer" ||
             key === "loyalty-ledger" ||
+            key === "memberships" ||
             key === "subscriptions" ||
             key === "subscription" ||
             (key === "invoice" &&
@@ -196,6 +199,7 @@ export function useCancelInvoice() {
       });
       broadcastCrossTabInvalidation("subscriptions");
       broadcastCrossTabInvalidation("invoices");
+      broadcastCrossTabInvalidation("memberships");
     },
   });
 }

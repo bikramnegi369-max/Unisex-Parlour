@@ -15,6 +15,7 @@ export type CrossTabSyncScope =
   | "services"
   | "employees"
   | "leaves"
+  | "memberships"
   | "subscriptions"
   | "loyalty"
   | "inventory"
@@ -164,6 +165,9 @@ export function useCrossTabSync() {
           }
           if (scope === "subscriptions") {
             return key === "subscriptions" || key === "subscription";
+          }
+          if (scope === "memberships") {
+            return key === "memberships";
           }
           if (scope === "customers") {
             return (

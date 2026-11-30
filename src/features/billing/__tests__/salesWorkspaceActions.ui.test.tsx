@@ -350,6 +350,39 @@ describe("SalesWorkspaceView - Sale CTAs & Dialog Opening Verification", () => {
     expect(screen.getByTestId("initial-customer")).toHaveTextContent("cust-001");
   });
 
+  it("uses icon-only sold subscription and membership actions with hover titles", () => {
+    renderWorkspace();
+
+    fireEvent.click(screen.getByRole("button", { name: /Subscriptions/i }));
+
+    const billSeparatelyButton = screen.getByRole("button", {
+      name: "Bill Separate",
+    });
+    const addSubscriptionButton = screen.getByRole("button", {
+      name: "Add to Basket",
+    });
+    expect(billSeparatelyButton).toHaveAttribute("title", "Bill Separate");
+    expect(addSubscriptionButton).toHaveAttribute("title", "Add to Basket");
+    expect(billSeparatelyButton.textContent).toBe("");
+    expect(addSubscriptionButton.textContent).toBe("");
+
+    fireEvent.click(screen.getByRole("button", { name: /Memberships/i }));
+
+    const viewMembershipButton = screen.getByRole("button", {
+      name: "View Membership Details",
+    });
+    const addMembershipButton = screen.getByRole("button", {
+      name: "Add to Basket",
+    });
+    expect(viewMembershipButton).toHaveAttribute(
+      "title",
+      "View Membership Details",
+    );
+    expect(addMembershipButton).toHaveAttribute("title", "Add to Basket");
+    expect(viewMembershipButton.textContent).toBe("");
+    expect(addMembershipButton.textContent).toBe("");
+  });
+
   it("renders eye action button for appointments and opens AppointmentDetailsDialog with complete appointment details", async () => {
     renderWorkspace();
 

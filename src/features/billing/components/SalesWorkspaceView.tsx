@@ -64,6 +64,7 @@ import {
   CheckCircle2,
   Eye,
   X,
+  FileText,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useUpdateAppointmentStatus } from "@/features/appointments/hooks/useAppointmentMutations";
@@ -1643,12 +1644,10 @@ export function SalesWorkspaceView() {
                                     size="sm"
                                     onClick={() => setSelectedSubForInfo(sub)}
                                     className="h-6 w-6 p-0 text-muted-foreground hover:text-purple-600 dark:hover:text-purple-400 hover:bg-purple-500/10 rounded-md"
+                                    aria-label="View Subscription Package & Plan Details"
                                     title="View Subscription Package & Plan Details"
                                   >
                                     <Eye className="h-3.5 w-3.5" />
-                                    <span className="sr-only">
-                                      View Details
-                                    </span>
                                   </Button>
                                 </div>
                                 {(() => {
@@ -1707,36 +1706,45 @@ export function SalesWorkspaceView() {
                                   onClick={() =>
                                     handleDirectSeparateSubscriptionInvoice(sub)
                                   }
-                                  className="h-7 text-[11px] px-2 text-muted-foreground hover:text-foreground"
+                                  className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                                  aria-label="Bill Separate"
+                                  title="Bill Separate"
                                 >
-                                  Bill Separate
+                                  <FileText className="h-3.5 w-3.5" />
                                 </Button>
 
-                                <Button
-                                  variant={
-                                    isSubInBasket ? "secondary" : "default"
-                                  }
-                                  size="sm"
-                                  disabled={isSubInBasket}
-                                  onClick={() => handleAddSoldSubscription(sub)}
-                                  className={`h-7 text-[11px] px-2.5 gap-1.5 transition-all select-none ${
-                                    isSubInBasket
-                                      ? "bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30 font-medium"
-                                      : "bg-purple-600 hover:bg-purple-700 text-white font-medium shadow-xs"
-                                  }`}
+                                <span
+                                  className="inline-flex"
+                                  title={isSubInBasket ? "In Basket" : undefined}
                                 >
-                                  {isSubInBasket ? (
-                                    <>
+                                  <Button
+                                    variant={
+                                      isSubInBasket ? "secondary" : "default"
+                                    }
+                                    size="sm"
+                                    disabled={isSubInBasket}
+                                    onClick={() => handleAddSoldSubscription(sub)}
+                                    className={`h-7 w-7 p-0 transition-all select-none ${
+                                      isSubInBasket
+                                        ? "bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30 font-medium"
+                                        : "bg-purple-600 hover:bg-purple-700 text-white font-medium shadow-xs"
+                                    }`}
+                                    aria-label={
+                                      isSubInBasket ? "In Basket" : "Add to Basket"
+                                    }
+                                    title={
+                                      isSubInBasket
+                                        ? "In Basket"
+                                        : "Add to Basket"
+                                    }
+                                  >
+                                    {isSubInBasket ? (
                                       <Check className="h-3.5 w-3.5 text-purple-700 dark:text-purple-300" />
-                                      <span>In Basket</span>
-                                    </>
-                                  ) : (
-                                    <>
+                                    ) : (
                                       <Plus className="h-3.5 w-3.5" />
-                                      <span>Add to Basket</span>
-                                    </>
-                                  )}
-                                </Button>
+                                    )}
+                                  </Button>
+                                </span>
                               </div>
                             </div>
                           </div>
@@ -1954,12 +1962,10 @@ export function SalesWorkspaceView() {
                                       size="sm"
                                       onClick={() => setSelectedMemForInfo(cm)}
                                       className="h-6 w-6 p-0 text-muted-foreground hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-500/10 rounded-md"
+                                      aria-label="View Membership Privileges & Beneficiary Details"
                                       title="View Membership Privileges & Beneficiary Details"
                                     >
                                       <Eye className="h-3.5 w-3.5" />
-                                      <span className="sr-only">
-                                        View Details
-                                      </span>
                                     </Button>
                                   </div>
                                   <Badge
@@ -2013,37 +2019,47 @@ export function SalesWorkspaceView() {
                                     variant="outline"
                                     size="sm"
                                     onClick={() => setSelectedMemForInfo(cm)}
-                                    className="h-7 text-[11px] px-2.5 gap-1 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/30 font-medium"
+                                    className="h-7 w-7 p-0 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/30 font-medium"
+                                    aria-label="View Membership Details"
+                                    title="View Membership Details"
                                   >
                                     <Eye className="h-3.5 w-3.5" />
-                                    View Details
                                   </Button>
 
-                                  <Button
-                                    variant={
-                                      isMemInBasket ? "secondary" : "default"
-                                    }
-                                    size="sm"
-                                    disabled={isMemInBasket}
-                                    onClick={() => handleAddSoldMembership(cm)}
-                                    className={`h-7 text-[11px] px-2.5 gap-1.5 transition-all select-none ${
-                                      isMemInBasket
-                                        ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-medium"
-                                        : "bg-amber-600 hover:bg-amber-700 text-white font-medium shadow-xs"
-                                    }`}
+                                  <span
+                                    className="inline-flex"
+                                    title={isMemInBasket ? "In Basket" : undefined}
                                   >
-                                    {isMemInBasket ? (
-                                      <>
+                                    <Button
+                                      variant={
+                                        isMemInBasket ? "secondary" : "default"
+                                      }
+                                      size="sm"
+                                      disabled={isMemInBasket}
+                                      onClick={() => handleAddSoldMembership(cm)}
+                                      className={`h-7 w-7 p-0 transition-all select-none ${
+                                        isMemInBasket
+                                          ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-medium"
+                                          : "bg-amber-600 hover:bg-amber-700 text-white font-medium shadow-xs"
+                                      }`}
+                                      aria-label={
+                                        isMemInBasket
+                                          ? "In Basket"
+                                          : "Add to Basket"
+                                      }
+                                      title={
+                                        isMemInBasket
+                                          ? "In Basket"
+                                          : "Add to Basket"
+                                      }
+                                    >
+                                      {isMemInBasket ? (
                                         <Check className="h-3.5 w-3.5 text-amber-700 dark:text-amber-300" />
-                                        <span>In Basket</span>
-                                      </>
-                                    ) : (
-                                      <>
+                                      ) : (
                                         <Plus className="h-3.5 w-3.5" />
-                                        <span>Add to Basket</span>
-                                      </>
-                                    )}
-                                  </Button>
+                                      )}
+                                    </Button>
+                                  </span>
                                 </div>
                               </div>
                             </div>

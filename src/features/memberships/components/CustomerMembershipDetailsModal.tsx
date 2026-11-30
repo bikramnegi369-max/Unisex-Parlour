@@ -357,11 +357,9 @@ export function CustomerMembershipDetailsModal({
                       </span>
                       <Badge
                         variant="outline"
-                        className="text-[9px] px-1 py-0 h-3.5 border-amber-500/30 text-amber-700 dark:text-amber-300"
+                        className="whitespace-nowrap text-[9px] px-1 py-0 h-3.5 border-amber-500/30 text-amber-700 dark:text-amber-300"
                       >
-                        {isCurrentMemberPrimary
-                          ? "Primary Member"
-                          : "Additional Beneficiary"}
+                        {isCurrentMemberPrimary ? "Primary" : "Beneficiary"}
                       </Badge>
                     </div>
                     <span className="font-semibold text-foreground">

@@ -158,7 +158,9 @@ describe("CustomerMembershipDetailsModal - Multi-Beneficiary & Snapshot Verifica
     expect(screen.getByText("Charlie Smith (Daughter)")).toBeInTheDocument();
 
     // 3. Primary member vs additional beneficiary badges
-    expect(screen.getByText("Primary Member")).toBeInTheDocument();
+    // (matches roster pill convention: "Primary" / "Beneficiary"; may appear
+    //  in both the roster pill and the Member & Payer badge)
+    expect(screen.getAllByText("Primary").length).toBeGreaterThanOrEqual(1);
 
     // 4. Payer attribution
     expect(screen.getByText("Payer / Account Owner")).toBeInTheDocument();
@@ -179,6 +181,6 @@ describe("CustomerMembershipDetailsModal - Multi-Beneficiary & Snapshot Verifica
     fireEvent.click(screen.getByText("Charlie Smith (Daughter)"));
     expect(screen.getByText("25% OFF")).toBeInTheDocument();
     expect(screen.getByText("VIP Lounge Access")).toBeInTheDocument();
-    expect(screen.getByText("Additional Beneficiary")).toBeInTheDocument();
+    expect(screen.getAllByText("Beneficiary").length).toBeGreaterThanOrEqual(1);
   });
 });

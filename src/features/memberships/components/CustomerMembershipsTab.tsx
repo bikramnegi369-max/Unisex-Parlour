@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useDebounce } from "@/hooks/useDebounce";
 import {
   useCustomerMemberships,
@@ -16,7 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { SyncButton } from "@/components/ui/sync-button";
 import {
@@ -28,9 +30,15 @@ import {
   Ban,
   Users,
   Eye,
+  FileText,
+  Receipt,
 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { useBranchContext } from "@/hooks/useBranchContext";
+import { useCreateInvoice } from "@/features/billing/hooks/useBillingMutations";
+import { hasPermission } from "@/lib/permissions";
 import { ManageMembershipBeneficiariesDialog } from "./ManageMembershipBeneficiariesDialog";
 import { CustomerMembershipDetailsModal } from "./CustomerMembershipDetailsModal";
 import { CancelMembershipDialog } from "./CancelMembershipDialog";
@@ -48,6 +56,9 @@ export function CustomerMembershipsTab({
   onSell,
   canSell = true,
 }: CustomerMembershipsTabProps) {
+  const router = useRouter();
+  const { user } = useAuth();
+  const { currentBranchId, isAllBranchesSelected } = useBranchContext();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [page, setPage] = useState(1);
@@ -70,6 +81,42 @@ export function CustomerMembershipsTab({
   });
 
   const cancelMutation = useCancelBeneficiaryMembership();
+  const createInvoiceMutation = useCreateInvoice();
+  const canGenerateInvoice =
+    canSell && hasPermission(user, "billing.checkout");
+  const canViewInvoice = hasPermission(user, "billing.view");
+
+  const handleGenerateInvoice = async (membership: CustomerMembership) => {
+    if (!currentBranchId || isAllBranchesSelected) {
+      toast.error("Please select a specific branch before generating an invoice");
+      return;
+    }
+
+    const payerReference = membership.payerCustomerId || membership.customerId;
+    const payerId =
+      typeof payerReference === "object" && payerReference !== null
+        ? payerReference.id || payerReference._id || ""
+        : String(payerReference || "");
+
+    try {
+      const invoice = await createInvoiceMutation.mutateAsync({
+        branchId: currentBranchId,
+        customerId: payerId,
+        membershipLines: [
+          {
+            customerMembershipId: membership.id,
+            billBeneficiarySeparately: true,
+          },
+        ],
+      });
+      toast.success(`Separate draft invoice #${invoice.invoiceNumber} created!`);
+      router.push(`/billing/${invoice.id}`);
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to create invoice",
+      );
+    }
+  };
 
   const handleConfirmCancel = async (reason: string) => {
     if (!membershipToCancel) return;
@@ -174,7 +221,7 @@ export function CustomerMembershipsTab({
       </div>
 
       <div className="border rounded-md bg-background shadow-sm overflow-hidden">
-        <Table>
+        <Table className="min-w-max">
           <TableHeader>
             <TableRow>
               <TableHead>Membership Code</TableHead>
@@ -211,13 +258,17 @@ export function CustomerMembershipsTab({
                 const isSelf = m.payerCustomerId === m.customerId;
                 const canCancel =
                   m.status === "active" || m.status === "pending_payment";
+                const invoiceId =
+                  typeof m.invoiceId === "object" && m.invoiceId !== null
+                    ? m.invoiceId.id || m.invoiceId._id
+                    : m.invoiceId;
 
                 return (
                   <TableRow key={m.id}>
-                    <TableCell className="font-mono font-medium text-xs">
+                    <TableCell className="font-mono font-medium text-xs whitespace-nowrap">
                       {m.membershipCode}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="whitespace-nowrap">
                       <div className="font-medium text-sm">
                         {m.planSnapshot?.name}
                       </div>
@@ -225,13 +276,13 @@ export function CustomerMembershipsTab({
                         {m.planSnapshot?.tier} Tier
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="whitespace-nowrap">
                       <div className="font-medium text-sm">{benName}</div>
                       <div className="text-xs text-muted-foreground">
                         {m.customer?.phone}
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="whitespace-nowrap">
                       <div className="font-medium text-sm">
                         {m.payer?.name || benName}
                       </div>
@@ -241,7 +292,7 @@ export function CustomerMembershipsTab({
                           : "Gifted / Assigned by Payer"}
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="whitespace-nowrap">
                       <div className="text-xs">
                         {m.startDate
                           ? format(new Date(m.startDate), "MMM d, yyyy")
@@ -252,34 +303,70 @@ export function CustomerMembershipsTab({
                           : "-"}
                       </div>
                     </TableCell>
-                    <TableCell>{getStatusBadge(m.status)}</TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="whitespace-nowrap">
+                      {getStatusBadge(m.status)}
+                    </TableCell>
+                    <TableCell className="text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
                         <Button
-                          size="sm"
+                          size="icon-sm"
                           variant="outline"
+                          aria-label="View Details"
+                          title="View Details"
                           onClick={() => setSelectedDetailsMembership(m)}
-                          className="h-7 text-xs gap-1 cursor-pointer"
+                          className="cursor-pointer"
                         >
-                          <Eye className="w-3.5 h-3.5 text-muted-foreground" />{" "}
-                          View Details
+                          <Eye className="w-3.5 h-3.5 text-muted-foreground" />
                         </Button>
                         <Button
-                          size="sm"
+                          size="icon-sm"
                           variant="outline"
+                          aria-label="Manage Members"
+                          title="Manage Members"
                           onClick={() => setSelectedManageMembershipId(m.id)}
-                          className="h-7 text-xs gap-1 cursor-pointer"
+                          className="cursor-pointer"
                         >
-                          <Users className="w-3.5 h-3.5 text-primary" /> Members
+                          <Users className="w-3.5 h-3.5 text-primary" />
                         </Button>
+                        {canViewInvoice && invoiceId && (
+                          <Link
+                            href={`/billing/${invoiceId}`}
+                            aria-label="View Invoice"
+                            title="View Invoice"
+                            className={buttonVariants({
+                              variant: "outline",
+                              size: "icon-sm",
+                              className: "cursor-pointer",
+                            })}
+                          >
+                            <FileText className="w-3.5 h-3.5 text-primary" />
+                          </Link>
+                        )}
+                        {canGenerateInvoice &&
+                          m.status === "pending_payment" &&
+                          !invoiceId && (
+                            <Button
+                              size="icon-sm"
+                              variant="outline"
+                              aria-label="Generate Invoice"
+                              title="Generate Invoice"
+                              disabled={createInvoiceMutation.isPending}
+                              onClick={() => handleGenerateInvoice(m)}
+                              className="cursor-pointer"
+                            >
+                              <Receipt className="w-3.5 h-3.5 text-emerald-600" />
+                            </Button>
+                          )}
                         {canCancel && (
                           <Button
-                            size="sm"
+                            size="icon-sm"
                             variant="ghost"
+                            aria-label="Cancel Membership"
+                            title="Cancel Membership"
                             onClick={() => setMembershipToCancel(m)}
-                            className="h-7 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive cursor-pointer"
                           >
-                            <Ban className="w-3.5 h-3.5 mr-1" /> Cancel
+                            <Ban className="w-3.5 h-3.5" />
                           </Button>
                         )}
                       </div>

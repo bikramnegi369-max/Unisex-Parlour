@@ -265,6 +265,7 @@ export interface CreateInvoicePayload {
     customerMembershipId?: string;
     customerMembershipIds?: string[];
     membershipPurchaseId?: string;
+    billBeneficiarySeparately?: boolean;
     quantity?: number;
     soldByStaffId?: string | null;
     payerCustomerId?: string;
