@@ -113,6 +113,44 @@ const pendingSettlementContext: RefundContextResponse = {
   ],
 };
 
+const reconciliationContext: RefundContextResponse = {
+  ...refundContext,
+  reconciliationRequired: true,
+  reconciliationReasons: [
+    "CustomerMembership record not found for line 'Membership: Custom Customer Membership' (line-membership).",
+  ],
+  refundableItems: [
+    {
+      ...refundContext.refundableItems[0],
+      lineId: "line-membership",
+      lineType: "membership",
+      name: "Membership: Custom Customer Membership",
+      customerPayablePaise: 349900,
+      lineNetRemainingPaise: 349900,
+      maxRefundablePaise: 0,
+      isEligible: false,
+      ineligibilityReason: "RECONCILIATION_REQUIRED",
+      benefitSummary: {
+        lineId: "line-membership",
+        entitlementId: null,
+        entitlementType: "membership",
+        name: "Membership: Custom Customer Membership",
+        originalNetPaidPaise: 349900,
+        lifetimeConsumedPaise: 0,
+        pendingReservedUsagePaise: 0,
+        previouslySettledRefundsPaise: 0,
+        pendingRefundReservationsPaise: 0,
+        remainingRefundablePaise: 349900,
+        reconciliationRequired: true,
+        reconciliationReasons: [
+          "CustomerMembership record not found for line 'Membership: Custom Customer Membership' (line-membership).",
+        ],
+        usageHistory: [],
+      },
+    },
+  ],
+};
+
 describe("RefundDialog", () => {
   afterEach(() => {
     cleanup();
@@ -206,6 +244,53 @@ describe("RefundDialog", () => {
       "branch-1",
     );
     expect(await screen.findByText("REF-20261130-ABC123")).toBeInTheDocument();
+  });
+
+  it("explains reconciliation-blocked items and allows a financial-only preview", async () => {
+    apiMocks.getRefundContext.mockResolvedValue(reconciliationContext);
+    apiMocks.previewRefund.mockResolvedValue(preview);
+
+    render(
+      <RefundDialog
+        open
+        onOpenChange={vi.fn()}
+        invoiceId="invoice-1"
+        branchId="branch-1"
+      />,
+    );
+
+    expect(
+      await screen.findByRole("status", { name: "Refund reconciliation required" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Membership: Custom Customer Membership"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/CustomerMembership record not found/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Financial-only/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    fireEvent.change(screen.getByLabelText("Amount (₹)"), {
+      target: { value: "100.00" },
+    });
+    fireEvent.change(screen.getByLabelText(/Reason for refund/), {
+      target: { value: "Customer requested refund" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Preview refund/i }));
+
+    await screen.findByText("Refund Preview");
+    expect(apiMocks.previewRefund).toHaveBeenCalledWith(
+      "invoice-1",
+      {
+        refundMode: "financial_only",
+        requestedAmountPaise: 10000,
+        branchId: "branch-1",
+      },
+      "branch-1",
+    );
   });
 
   it("allows a pending manual settlement to be safely retried from history", async () => {

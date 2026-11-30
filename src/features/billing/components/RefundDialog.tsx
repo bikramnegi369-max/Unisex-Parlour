@@ -225,6 +225,9 @@ function RefundDialogContent({
           ? currentMethod
           : data.supportedRefundMethods[0] ?? currentMethod,
       );
+      if (data.reconciliationRequired) {
+        setScope("amount");
+      }
       if (
         data.refundHistory.length > 0 &&
         (!data.eligibility.isEligible ||
@@ -424,7 +427,7 @@ function RefundDialogContent({
 
   const startAnotherRefund = () => {
     invalidatePreview();
-    setScope("full");
+    setScope(context?.reconciliationRequired ? "amount" : "full");
     setSelectedItems({});
     setCustomAmount("");
     setReason("");

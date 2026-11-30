@@ -94,8 +94,50 @@ export function ScopeSection({
   refundableBalance,
   disabled = false,
 }: ScopeSectionProps) {
+  const reconciliationItems = context.refundableItems.filter(
+    (item) =>
+      item.benefitSummary?.reconciliationRequired ||
+      item.ineligibilityReason === "RECONCILIATION_REQUIRED",
+  );
+
   return (
     <div className="space-y-6">
+      {context.reconciliationRequired && (
+        <section
+          aria-label="Refund reconciliation required"
+          className="space-y-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm"
+          role="status"
+        >
+          <div>
+            <p className="font-semibold">Some invoice items need reconciliation</p>
+            <p className="mt-1 text-muted-foreground">
+              Item-linked refunds are unavailable until these records are
+              reconciled. You can continue with a financial-only refund; it
+              won’t change linked memberships or entitlements.
+            </p>
+          </div>
+          {reconciliationItems.length > 0 && (
+            <ul className="space-y-2 rounded-lg border border-amber-500/30 bg-background/60 p-3">
+              {reconciliationItems.map((item) => (
+                <li key={item.lineId}>
+                  <p className="font-medium">{item.name}</p>
+                  {(item.benefitSummary?.reconciliationReasons ?? []).map(
+                    (reason) => (
+                      <p
+                        key={reason}
+                        className="mt-1 text-xs text-muted-foreground"
+                      >
+                        {reason}
+                      </p>
+                    ),
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       <section aria-labelledby="refund-scope-heading" className="space-y-3">
         <div>
           <h3 id="refund-scope-heading" className="text-sm font-semibold">
