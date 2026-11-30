@@ -6,7 +6,6 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { Dialog } from "@/components/ui/dialog";
 import {
   AlertCircle,
-  Calendar,
   ChevronLeft,
   ChevronRight,
   RotateCcw,
@@ -41,6 +40,15 @@ export default function MonthlyMusterRollTab({
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   }, []);
+  const currentYear = Number(currentMonthStr.slice(0, 4));
+  const years = useMemo(
+    () =>
+      Array.from(
+        { length: currentYear - 1899 },
+        (_, index) => currentYear - index,
+      ),
+    [currentYear],
+  );
 
   const urlMonth = searchParams.get("month");
   const isValidMonth =
@@ -179,17 +187,41 @@ export default function MonthlyMusterRollTab({
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              <div className="relative flex-1 sm:w-40 sm:flex-none">
-                <Calendar className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  aria-label="Select month"
-                  type="month"
-                  max={currentMonthStr}
-                  value={monthYear}
-                  onChange={(e) => setMonthYear(e.target.value)}
-                  className="h-9 pl-9"
-                />
-              </div>
+              <Select
+                aria-label="Select month"
+                value={monthYear.slice(5, 7)}
+                onChange={(e) =>
+                  setMonthYear(`${monthYear.slice(0, 4)}-${e.target.value}`)
+                }
+                className="h-9 w-30 shrink-0 sm:w-36"
+              >
+                <option value="01">January</option>
+                <option value="02">February</option>
+                <option value="03">March</option>
+                <option value="04">April</option>
+                <option value="05">May</option>
+                <option value="06">June</option>
+                <option value="07">July</option>
+                <option value="08">August</option>
+                <option value="09">September</option>
+                <option value="10">October</option>
+                <option value="11">November</option>
+                <option value="12">December</option>
+              </Select>
+              <Select
+                aria-label="Select year"
+                value={monthYear.slice(0, 4)}
+                onChange={(e) =>
+                  setMonthYear(`${e.target.value}-${monthYear.slice(5, 7)}`)
+                }
+                className="h-9 w-22 shrink-0 sm:w-28"
+              >
+                {years.map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </Select>
               <Button
                 type="button"
                 variant="outline"
