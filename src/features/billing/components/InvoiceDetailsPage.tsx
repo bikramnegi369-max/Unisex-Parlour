@@ -653,7 +653,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
               <div className="mt-2 space-y-1.5 text-xs text-muted-foreground">
                 <div className="flex items-center gap-2">
                   <Phone className="h-3.5 w-3.5 text-muted-foreground/70 shrink-0" />
-                  <span>{invoice.customer?.phone || "â€”"}</span>
+                  <span>{invoice.customer?.phone || "—"}</span>
                 </div>
                 {invoice.customer?.email && (
                   <div className="flex items-center gap-2">
@@ -1099,7 +1099,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                         </div>
                       ) : (
                         <span className="text-muted-foreground/50 text-xs font-mono">
-                          â€”
+                          —
                         </span>
                       )}
                     </td>
@@ -1159,7 +1159,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                         </div>
                       ) : (
                         <span className="text-muted-foreground/40 text-[11px] font-mono">
-                          â€”
+                          —
                         </span>
                       )}
                     </td>
@@ -1327,7 +1327,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                     <span className="font-semibold text-emerald-600 dark:text-emerald-400 font-mono">
                       {subCoveredAmount > 0
                         ? `-${formatCurrency(subCoveredAmount)}`
-                        : "â€”"}
+                        : "—"}
                     </span>
                   </div>
                   <div className="text-right">
