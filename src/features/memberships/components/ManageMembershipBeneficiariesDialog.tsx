@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { format } from "date-fns";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +10,6 @@ import { ServiceEligibilityField } from "./ServiceEligibilityField";
 import {
   Users,
   UserPlus,
-  ShieldCheck,
   Clock,
   CheckCircle,
   XCircle,
@@ -25,7 +23,10 @@ import {
   useCancelBeneficiaryMembership,
 } from "../hooks/useMemberships";
 import type { Customer } from "@/features/customers/types/customer.types";
-import type { MembershipBenefits } from "../types/membership.types";
+import type {
+  CustomerMembership,
+  MembershipBenefits,
+} from "../types/membership.types";
 import { toast } from "sonner";
 
 interface ManageMembershipBeneficiariesDialogProps {
@@ -39,21 +40,39 @@ export function ManageMembershipBeneficiariesDialog({
   onClose,
   membershipId,
 }: ManageMembershipBeneficiariesDialogProps) {
-  const { data: group, isLoading, isFetching, refetch } = useMembershipPurchaseGroup(membershipId);
+  const {
+    data: group,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useMembershipPurchaseGroup(membershipId);
   const addBeneficiaryMutation = useAddBeneficiaryToMembership();
   const cancelBeneficiaryMutation = useCancelBeneficiaryMembership();
 
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
-  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
+    null,
+  );
   const [isCustomizingBenefits, setIsCustomizingBenefits] = useState(false);
-  const [customBenefits, setCustomBenefits] = useState<Partial<MembershipBenefits>>({});
+  const [customBenefits, setCustomBenefits] = useState<
+    Partial<MembershipBenefits>
+  >({});
 
   if (!isOpen) return null;
 
   const maxBeneficiaries = group?.maxBeneficiaries || 1;
   const enrolledCount = group?.enrolledCount || 0;
-  const isCapacityReached = group?.isCapacityReached ?? (enrolledCount >= maxBeneficiaries);
-  const availableSlots = group?.availableSlots ?? Math.max(0, maxBeneficiaries - enrolledCount);
+  const isCapacityReached =
+    group?.isCapacityReached ?? enrolledCount >= maxBeneficiaries;
+  const availableSlots =
+    group?.availableSlots ?? Math.max(0, maxBeneficiaries - enrolledCount);
+  const currentMembership = group?.members?.find(
+    (m: CustomerMembership) =>
+      m.id === membershipId || (m as { _id?: string })._id === membershipId,
+  );
+  const isTerminalStatus =
+    currentMembership?.status === "cancelled" ||
+    currentMembership?.status === "expired";
 
   const handleAddMember = async () => {
     if (!selectedCustomerId) {
@@ -86,13 +105,16 @@ export function ManageMembershipBeneficiariesDialog({
       const msg =
         err instanceof Error
           ? err.message
-          : (err as { response?: { data?: { message?: string } } })?.response?.data
-              ?.message || "Failed to add beneficiary member.";
+          : (err as { response?: { data?: { message?: string } } })?.response
+              ?.data?.message || "Failed to add beneficiary member.";
       toast.error(msg);
     }
   };
 
-  const handleCancelBeneficiary = async (benMembershipId: string, memberName: string) => {
+  const handleCancelBeneficiary = async (
+    benMembershipId: string,
+    memberName: string,
+  ) => {
     if (
       !window.confirm(
         `Are you sure you want to deactivate membership privileges for ${memberName}? Historical billing and appointment records will be safely preserved.`,
@@ -112,8 +134,8 @@ export function ManageMembershipBeneficiariesDialog({
       const msg =
         err instanceof Error
           ? err.message
-          : (err as { response?: { data?: { message?: string } } })?.response?.data
-              ?.message || "Failed to cancel beneficiary membership.";
+          : (err as { response?: { data?: { message?: string } } })?.response
+              ?.data?.message || "Failed to cancel beneficiary membership.";
       toast.error(msg);
     }
   };
@@ -128,13 +150,19 @@ export function ManageMembershipBeneficiariesDialog({
         );
       case "pending_payment":
         return (
-          <Badge variant="outline" className="text-amber-600 border-amber-500/20 font-medium">
+          <Badge
+            variant="outline"
+            className="text-amber-600 border-amber-500/20 font-medium"
+          >
             <Clock className="w-3 h-3 mr-1" /> Pending
           </Badge>
         );
       case "suspended":
         return (
-          <Badge variant="outline" className="text-purple-600 border-purple-500/20 font-medium">
+          <Badge
+            variant="outline"
+            className="text-purple-600 border-purple-500/20 font-medium"
+          >
             Suspended
           </Badge>
         );
@@ -150,7 +178,12 @@ export function ManageMembershipBeneficiariesDialog({
   };
 
   return (
-    <Dialog isOpen={isOpen} onClose={onClose} title="Manage Membership Beneficiaries" maxWidth="2xl">
+    <Dialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Manage Membership Beneficiaries"
+      maxWidth="2xl"
+    >
       <div className="flex flex-col overflow-hidden max-h-[80vh]">
         {/* Header Summary */}
         <div className="pb-3 border-b flex items-center justify-between">
@@ -196,187 +229,238 @@ export function ManageMembershipBeneficiariesDialog({
 
         {/* Body */}
         <div className="py-4 overflow-y-auto space-y-5 flex-1 pr-1">
-            {isLoading ? (
-              <div className="py-12 text-center text-xs text-muted-foreground">
-                Loading membership beneficiary group...
-              </div>
-            ) : (
-              <>
-                {/* 1. Add Beneficiary Section */}
-                <div className="p-3.5 border rounded-lg bg-muted/20 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                      <UserPlus className="w-4 h-4 text-primary" /> Add New Beneficiary
-                    </span>
-                    <span className="text-[11px] text-muted-foreground">
-                      {isCapacityReached
-                        ? "Capacity Reached (0 slots remaining)"
-                        : `${availableSlots} slot${availableSlots > 1 ? "s" : ""} available`}
-                    </span>
-                  </div>
-
-                  {isCapacityReached ? (
-                    <div className="p-3 rounded-lg border border-amber-500/20 bg-amber-500/10 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
-                      <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                      <div>
-                        <strong>Member Capacity Reached:</strong> This membership plan allows at
-                        most {maxBeneficiaries} beneficiaries, and all {maxBeneficiaries} slots
-                        are currently utilized. To add a new member, an existing member must be
-                        deactivated according to domain rules.
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      <CustomerSelector
-                        value={selectedCustomerId}
-                        onChange={(id, cust) => {
-                          setSelectedCustomerId(id);
-                          setSelectedCustomer(cust || null);
-                        }}
-                      />
-
-                      {/* Optional tailored benefits toggle */}
-                      <div>
-                        <button
-                          type="button"
-                          onClick={() => setIsCustomizingBenefits(!isCustomizingBenefits)}
-                          className="text-xs text-primary font-medium flex items-center gap-1 hover:underline cursor-pointer"
-                        >
-                          {isCustomizingBenefits ? (
-                            <>
-                              <ChevronUp className="w-3.5 h-3.5" /> Use Default Plan Perks
-                            </>
-                          ) : (
-                            <>
-                              <ChevronDown className="w-3.5 h-3.5" /> Customize Perks for this
-                              Beneficiary
-                            </>
-                          )}
-                        </button>
-
-                        {isCustomizingBenefits && (
-                          <div className="mt-2.5 p-3 border rounded-lg bg-card space-y-3">
-                            <ServiceEligibilityField
-                              eligibleCategoryIds={customBenefits.eligibleServiceCategoryIds || []}
-                              eligibleServiceIds={customBenefits.eligibleServiceIds || []}
-                              excludedCategoryIds={customBenefits.excludedServiceCategoryIds || []}
-                              excludedServiceIds={customBenefits.excludedServiceIds || []}
-                              onChange={(updates) => {
-                                setCustomBenefits((prev) => ({ ...prev, ...updates }));
-                              }}
-                            />
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex justify-end">
-                        <Button
-                          size="sm"
-                          onClick={handleAddMember}
-                          disabled={!selectedCustomerId || addBeneficiaryMutation.isPending}
-                          className="gap-1.5 text-xs h-8 cursor-pointer"
-                        >
-                          <UserPlus className="w-3.5 h-3.5" />
-                          {addBeneficiaryMutation.isPending ? "Adding..." : "Confirm & Add Member"}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
+          {isLoading ? (
+            <div className="py-12 text-center text-xs text-muted-foreground">
+              Loading membership beneficiary group...
+            </div>
+          ) : (
+            <>
+              {/* 1. Add Beneficiary Section */}
+              <div className="p-3.5 border rounded-lg bg-muted/20 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    <UserPlus className="w-4 h-4 text-primary" /> Add New
+                    Beneficiary
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    {isCapacityReached
+                      ? "Capacity Reached (0 slots remaining)"
+                      : `${availableSlots} slot${availableSlots > 1 ? "s" : ""} available`}
+                  </span>
                 </div>
 
-                {/* 2. Enrolled Members Listing */}
+                {isTerminalStatus ? (
+                  <div className="p-3 rounded-lg border border-destructive/20 bg-destructive/10 text-xs text-destructive flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div>
+                      <strong>Membership {currentMembership?.status}:</strong>{" "}
+                      This membership is {currentMembership?.status} and can no
+                      longer have members added or modified.
+                    </div>
+                  </div>
+                ) : isCapacityReached ? (
+                  <div className="p-3 rounded-lg border border-amber-500/20 bg-amber-500/10 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <strong>Member Capacity Reached:</strong> This membership
+                      plan allows at most {maxBeneficiaries} beneficiaries, and
+                      all {maxBeneficiaries} slots are currently utilized. To
+                      add a new member, an existing member must be deactivated
+                      according to domain rules.
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <CustomerSelector
+                      value={selectedCustomerId}
+                      onChange={(id, cust) => {
+                        setSelectedCustomerId(id);
+                        setSelectedCustomer(cust || null);
+                      }}
+                    />
+
+                    {/* Optional tailored benefits toggle */}
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setIsCustomizingBenefits(!isCustomizingBenefits)
+                        }
+                        className="text-xs text-primary font-medium flex items-center gap-1 hover:underline cursor-pointer"
+                      >
+                        {isCustomizingBenefits ? (
+                          <>
+                            <ChevronUp className="w-3.5 h-3.5" /> Use Default
+                            Plan Perks
+                          </>
+                        ) : (
+                          <>
+                            <ChevronDown className="w-3.5 h-3.5" /> Customize
+                            Perks for this Beneficiary
+                          </>
+                        )}
+                      </button>
+
+                      {isCustomizingBenefits && (
+                        <div className="mt-2.5 p-3 border rounded-lg bg-card space-y-3">
+                          <ServiceEligibilityField
+                            eligibleCategoryIds={
+                              customBenefits.eligibleServiceCategoryIds || []
+                            }
+                            eligibleServiceIds={
+                              customBenefits.eligibleServiceIds || []
+                            }
+                            excludedCategoryIds={
+                              customBenefits.excludedServiceCategoryIds || []
+                            }
+                            excludedServiceIds={
+                              customBenefits.excludedServiceIds || []
+                            }
+                            onChange={(updates) => {
+                              setCustomBenefits((prev) => ({
+                                ...prev,
+                                ...updates,
+                              }));
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex justify-end">
+                      <Button
+                        size="sm"
+                        onClick={handleAddMember}
+                        disabled={
+                          !selectedCustomerId ||
+                          addBeneficiaryMutation.isPending
+                        }
+                        className="gap-1.5 text-xs h-8 cursor-pointer"
+                      >
+                        <UserPlus className="w-3.5 h-3.5" />
+                        {addBeneficiaryMutation.isPending
+                          ? "Adding..."
+                          : "Confirm & Add Member"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Enrolled Members Listing */}
+              <div className="space-y-2">
+                <span className="text-xs font-semibold text-foreground block uppercase tracking-wider">
+                  Enrolled Beneficiaries ({group?.members?.length || 0})
+                </span>
+
                 <div className="space-y-2">
-                  <span className="text-xs font-semibold text-foreground block uppercase tracking-wider">
-                    Enrolled Beneficiaries ({group?.members?.length || 0})
-                  </span>
+                  {group?.members?.map((member: CustomerMembership, idx: number) => {
+                    const custName =
+                      typeof member.customerId === "object"
+                        ? (member.customerId as { name?: string })?.name
+                        : member.customer?.name || "Customer";
+                    const custPhone =
+                      typeof member.customerId === "object"
+                        ? (member.customerId as { phone?: string })?.phone
+                        : member.customer?.phone || "";
+                    const isPayer =
+                      (typeof member.payerCustomerId === "object"
+                        ? (
+                            member.payerCustomerId as {
+                              _id?: string;
+                              id?: string;
+                            }
+                          )?._id ||
+                          (
+                            member.payerCustomerId as {
+                              _id?: string;
+                              id?: string;
+                            }
+                          )?.id
+                        : member.payerCustomerId) ===
+                      (typeof member.customerId === "object"
+                        ? (member.customerId as { _id?: string; id?: string })
+                            ?._id ||
+                          (member.customerId as { _id?: string; id?: string })
+                            ?.id
+                        : member.customerId);
 
-                  <div className="space-y-2">
-                    {group?.members?.map((member, idx) => {
-                      const custName =
-                        typeof member.customerId === "object"
-                          ? (member.customerId as { name?: string })?.name
-                          : member.customer?.name || "Customer";
-                      const custPhone =
-                        typeof member.customerId === "object"
-                          ? (member.customerId as { phone?: string })?.phone
-                          : member.customer?.phone || "";
-                      const isPayer =
-                        (typeof member.payerCustomerId === "object"
-                          ? (member.payerCustomerId as { _id?: string; id?: string })?._id ||
-                            (member.payerCustomerId as { _id?: string; id?: string })?.id
-                          : member.payerCustomerId) ===
-                        (typeof member.customerId === "object"
-                          ? (member.customerId as { _id?: string; id?: string })?._id ||
-                            (member.customerId as { _id?: string; id?: string })?.id
-                          : member.customerId);
+                    const canDeactivate =
+                      member.status === "active" ||
+                      member.status === "pending_payment";
 
-                      const canDeactivate =
-                        member.status === "active" || member.status === "pending_payment";
-
-                      return (
-                        <div
-                          key={member.id || (member as { _id?: string })._id}
-                          className="p-3 border rounded-lg bg-card flex items-center justify-between shadow-2xs text-xs"
-                        >
-                          <div className="flex items-center gap-2.5 truncate">
-                            <div className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0">
-                              {idx + 1}
-                            </div>
-                            <div className="truncate">
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-semibold text-foreground truncate">
-                                  {custName}
-                                </span>
-                                {isPayer && (
-                                  <Badge
-                                    variant="outline"
-                                    className="text-[9px] py-0 px-1 border-primary/40 text-primary"
-                                  >
-                                    Purchaser
-                                  </Badge>
-                                )}
-                              </div>
-                              <div className="text-[10px] text-muted-foreground">
-                                Code: {member.membershipCode} {custPhone ? `• ${custPhone}` : ""}
-                              </div>
-                            </div>
+                    return (
+                      <div
+                        key={member.id || (member as { _id?: string })._id}
+                        className="p-3 border rounded-lg bg-card flex items-center justify-between shadow-2xs text-xs"
+                      >
+                        <div className="flex items-center gap-2.5 truncate">
+                          <div className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0">
+                            {idx + 1}
                           </div>
-
-                          <div className="flex items-center gap-3 shrink-0">
-                            <div>{getStatusBadge(member.status)}</div>
-                            {canDeactivate && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() =>
-                                  handleCancelBeneficiary(
-                                    member.id || (member as { _id?: string })._id || "",
-                                    custName || "Customer",
-                                  )
-                                }
-                                disabled={cancelBeneficiaryMutation.isPending}
-                                className="h-7 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive cursor-pointer"
-                              >
-                                Deactivate
-                              </Button>
-                            )}
+                          <div className="truncate">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-semibold text-foreground truncate">
+                                {custName}
+                              </span>
+                              {isPayer && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[9px] py-0 px-1 border-primary/40 text-primary"
+                                >
+                                  Purchaser
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="text-[10px] text-muted-foreground">
+                              Code: {member.membershipCode}{" "}
+                              {custPhone ? `• ${custPhone}` : ""}
+                            </div>
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
 
-          {/* Footer */}
-          <div className="pt-3 border-t flex justify-end">
-            <Button variant="outline" size="sm" onClick={onClose} className="text-xs">
-              Close
-            </Button>
-          </div>
+                        <div className="flex items-center gap-3 shrink-0">
+                          <div>{getStatusBadge(member.status)}</div>
+                          {canDeactivate && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() =>
+                                handleCancelBeneficiary(
+                                  member.id ||
+                                    (member as { _id?: string })._id ||
+                                    "",
+                                  custName || "Customer",
+                                )
+                              }
+                              disabled={cancelBeneficiaryMutation.isPending}
+                              className="h-7 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+                            >
+                              Deactivate
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
         </div>
+
+        {/* Footer */}
+        <div className="pt-3 border-t flex justify-end">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onClose}
+            className="text-xs"
+          >
+            Close
+          </Button>
+        </div>
+      </div>
     </Dialog>
   );
 }

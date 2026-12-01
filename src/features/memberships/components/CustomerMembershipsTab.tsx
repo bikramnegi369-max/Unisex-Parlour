@@ -318,16 +318,18 @@ export function CustomerMembershipsTab({
                         >
                           <Eye className="w-3.5 h-3.5 text-muted-foreground" />
                         </Button>
-                        <Button
-                          size="icon-sm"
-                          variant="outline"
-                          aria-label="Manage Members"
-                          title="Manage Members"
-                          onClick={() => setSelectedManageMembershipId(m.id)}
-                          className="cursor-pointer"
-                        >
-                          <Users className="w-3.5 h-3.5 text-primary" />
-                        </Button>
+                        {!["cancelled", "expired"].includes(m.status) && (
+                          <Button
+                            size="icon-sm"
+                            variant="outline"
+                            aria-label="Manage Members"
+                            title="Manage Members"
+                            onClick={() => setSelectedManageMembershipId(m.id)}
+                            className="cursor-pointer"
+                          >
+                            <Users className="w-3.5 h-3.5 text-primary" />
+                          </Button>
+                        )}
                         {canViewInvoice && invoiceId && (
                           <Link
                             href={`/billing/${invoiceId}`}
