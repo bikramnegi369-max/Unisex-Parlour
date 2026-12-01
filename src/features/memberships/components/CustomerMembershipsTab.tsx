@@ -318,7 +318,8 @@ export function CustomerMembershipsTab({
                         >
                           <Eye className="w-3.5 h-3.5 text-muted-foreground" />
                         </Button>
-                        {!["cancelled", "expired"].includes(m.status) && (
+                        {!["cancelled", "expired"].includes(m.status) &&
+                          (m.planSnapshot?.maxBeneficiaries ?? 1) > 1 && (
                           <Button
                             size="icon-sm"
                             variant="outline"
