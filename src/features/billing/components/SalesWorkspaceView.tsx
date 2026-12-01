@@ -730,74 +730,6 @@ export function SalesWorkspaceView() {
     }
   };
 
-  // Handle subscription add
-  const handleAddSubscription = (plan: SubscriptionPlan) => {
-    if (!basket.customer) {
-      toast.error("Please select a customer or appointment first.");
-      return;
-    }
-    dispatch(
-      addSubscriptionToBasket({
-        planId: plan.id,
-        name: plan.name,
-        suggestedPrice: plan.suggestedPrice,
-        validityMonths: plan.validityMonths,
-        entitlements: plan.entitlements,
-      }),
-    );
-
-    // Immediately evaluate and cover eligible services in basket using this plan's entitlements
-    if (Array.isArray(plan.entitlements) && plan.entitlements.length > 0) {
-      dispatch(
-        recalculateSubscriptionCoverage({
-          subscriptions: [
-            {
-              id: plan.id,
-              subscriptionCode: "NEW-SUB",
-              entitlements: plan.entitlements.map((e) => ({
-                serviceId: e.serviceId,
-                remainingQuantity: e.quantity,
-              })),
-            },
-            ...activeSubscriptions.map((s) => ({
-              id: s.id || s._id || "",
-              subscriptionCode: s.subscriptionCode,
-              entitlements: (s.entitlements || []).map((e) => ({
-                serviceId: e.serviceId,
-                remainingQuantity: e.remainingQuantity,
-              })),
-            })),
-          ],
-        }),
-      );
-    }
-
-    toast.success(`Added ${plan.name} to basket.`);
-  };
-
-  // Handle membership add from catalog
-  const handleAddMembership = (plan: MembershipPlanItem) => {
-    if (!basket.customer) {
-      toast.error("Please select a customer or appointment first.");
-      return;
-    }
-    dispatch(
-      addMembershipToBasket({
-        membershipPlanId: plan._id,
-        name: plan.name,
-        code: plan.code,
-        tier: plan.tier || "Standard",
-        price: plan.price,
-        serviceDiscountPercentage:
-          plan.benefits?.serviceDiscountPercentage || 0,
-        productDiscountPercentage:
-          plan.benefits?.productDiscountPercentage || 0,
-        isExistingPending: false,
-      }),
-    );
-    toast.success(`Enrolled ${plan.name} in basket.`);
-  };
-
   // Handle adding existing sold membership awaiting invoice
   const handleAddSoldMembership = (cm: CustomerMembership) => {
     if (!basket.customer) {
@@ -1811,18 +1743,11 @@ export function SalesWorkspaceView() {
                                       setIsSellSubscriptionOpen(true);
                                     }}
                                     className="h-7 text-[11px] px-2.5 gap-1 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950/40 font-medium select-none"
+                                    aria-label="Sell Subscription"
+                                    title="Sell Subscription"
                                   >
-                                    <Sparkles className="h-3 w-3" /> Sell
-                                    Subscription
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => handleAddSubscription(plan)}
-                                    className="h-7 text-[11px] px-2 text-muted-foreground hover:text-foreground font-medium select-none"
-                                    title="Add directly to sale basket"
-                                  >
-                                    <Plus className="h-3.5 w-3.5" /> Add
+                                    <Sparkles className="h-3.5 w-3.5" />
+                                    Sell
                                   </Button>
                                 </div>
                               </div>
@@ -2132,18 +2057,11 @@ export function SalesWorkspaceView() {
                                     setIsSellMembershipOpen(true);
                                   }}
                                   className="h-7 text-[11px] px-2.5 gap-1 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 font-medium select-none"
+                                  aria-label="Sell Membership"
+                                  title="Sell Membership"
                                 >
-                                  <Sparkles className="h-3 w-3" /> Sell
-                                  Membership
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => handleAddMembership(plan)}
-                                  className="h-7 text-[11px] px-2 text-muted-foreground hover:text-foreground font-medium select-none"
-                                  title="Add directly to sale basket"
-                                >
-                                  <Plus className="h-3.5 w-3.5" /> Add
+                                  <Sparkles className="h-3.5 w-3.5" />
+                                  Sell
                                 </Button>
                               </div>
                             </div>

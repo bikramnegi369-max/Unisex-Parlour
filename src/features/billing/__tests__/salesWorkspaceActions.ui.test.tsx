@@ -201,6 +201,23 @@ vi.mock("@/features/subscriptions/hooks/useCreateSubscription", () => ({
   useCreateSubscription: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
+vi.mock("@/features/subscriptions/hooks/useSubscriptionPlans", () => ({
+  useSubscriptionPlans: () => ({
+    data: {
+      data: [
+        {
+          id: "plan-sub-1",
+          name: "Annual Grooming Pass",
+          suggestedPrice: 2999,
+          validityMonths: 12,
+          entitlements: [{ serviceId: "svc-1", quantity: 5 }],
+        },
+      ],
+    },
+    isLoading: false,
+  }),
+}));
+
 const mockAppointments = [
   {
     id: "apt-101",
@@ -219,18 +236,19 @@ vi.mock("../hooks/useBillingQueries", () => ({
     isLoading: false,
   }),
   useMembershipPlans: () => ({
-    data: {
-      data: [
-        {
-          id: "plan-gold",
-          name: "Gold VIP Plan",
-          tier: "Gold",
-          suggestedPrice: 4999,
+    data: [
+      {
+        id: "plan-gold",
+        _id: "plan-gold",
+        name: "Gold VIP Plan",
+        tier: "Gold",
+        price: 4999,
+        benefits: {
           serviceDiscountPercentage: 20,
           productDiscountPercentage: 10,
         },
-      ],
-    },
+      },
+    ],
     isLoading: false,
   }),
 }));
@@ -303,11 +321,11 @@ describe("SalesWorkspaceView - Sale CTAs & Dialog Opening Verification", () => {
     fireEvent.click(catalogToggle);
 
     // 2. In 'Membership Plans Catalog' mode: Sell Membership CTA is still rendered in header
-    const headerSellBtn = screen.getByRole("button", { name: /^Sell Membership$/i });
+    const headerSellBtn = screen.getAllByRole("button", { name: "Sell Membership" })[0];
     expect(headerSellBtn).toBeInTheDocument();
 
     // Find the plan's card action button
-    const cardSellBtn = screen.getByRole("button", { name: /Sell Membership/i });
+    const cardSellBtn = screen.getByTitle("Sell Membership");
     expect(cardSellBtn).toBeInTheDocument();
     fireEvent.click(cardSellBtn);
 
@@ -341,13 +359,21 @@ describe("SalesWorkspaceView - Sale CTAs & Dialog Opening Verification", () => {
     fireEvent.click(catalogToggle);
 
     // 2. In 'Subscription Plans Catalog' mode: Sell Subscription CTA is still rendered in header
-    const sellSubHeaderBtn = screen.getByRole("button", { name: /^Sell Subscription$/i });
+    const sellSubHeaderBtn = screen.getAllByRole("button", { name: "Sell Subscription" })[0];
     expect(sellSubHeaderBtn).toBeInTheDocument();
 
     // Click header sell button
     fireEvent.click(sellSubHeaderBtn);
     expect(screen.getByTestId("mock-create-subscription-dialog")).toBeInTheDocument();
     expect(screen.getByTestId("initial-customer")).toHaveTextContent("cust-001");
+
+    fireEvent.click(screen.getByText("Close Sub Dialog"));
+    const cardSellBtn = screen.getByTitle("Sell Subscription");
+    expect(cardSellBtn).toHaveAccessibleName("Sell Subscription");
+    expect(cardSellBtn).toHaveTextContent("Sell");
+    fireEvent.click(cardSellBtn);
+    expect(screen.getByTestId("mock-create-subscription-dialog")).toBeInTheDocument();
+    expect(screen.getByTestId("initial-plan")).toHaveTextContent("Annual Grooming Pass");
   });
 
   it("uses icon-only sold subscription and membership actions with hover titles", () => {
@@ -381,6 +407,32 @@ describe("SalesWorkspaceView - Sale CTAs & Dialog Opening Verification", () => {
     expect(addMembershipButton).toHaveAttribute("title", "Add to Basket");
     expect(viewMembershipButton.textContent).toBe("");
     expect(addMembershipButton.textContent).toBe("");
+  });
+
+  it("shows sell actions and removes basket actions from both plan catalogs", () => {
+    renderWorkspace();
+
+    fireEvent.click(screen.getByRole("button", { name: /Subscriptions/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Subscription Plans Catalog/i }),
+    );
+
+    const sellSubscriptionButton = screen.getByTitle("Sell Subscription");
+    const addSubscriptionPlanButton = screen.queryByTitle("Add to Basket");
+    expect(sellSubscriptionButton).toHaveAccessibleName("Sell Subscription");
+    expect(sellSubscriptionButton).toHaveTextContent("Sell");
+    expect(addSubscriptionPlanButton).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Memberships/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Membership Plans Catalog/i }),
+    );
+
+    const sellMembershipButton = screen.getByTitle("Sell Membership");
+    const addMembershipPlanButton = screen.queryByTitle("Add to Basket");
+    expect(sellMembershipButton).toHaveAccessibleName("Sell Membership");
+    expect(sellMembershipButton).toHaveTextContent("Sell");
+    expect(addMembershipPlanButton).not.toBeInTheDocument();
   });
 
   it("renders eye action button for appointments and opens AppointmentDetailsDialog with complete appointment details", async () => {
