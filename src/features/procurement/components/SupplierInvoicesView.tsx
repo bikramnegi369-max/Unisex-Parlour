@@ -118,6 +118,7 @@ export default function SupplierInvoicesView() {
       notes: "",
     },
   });
+  const purchaseOrderField = invoiceForm.register("purchaseOrderId");
 
   // Payment Form
   const paymentForm = useForm<SupplierPaymentFormValues>({
@@ -709,7 +710,20 @@ export default function SupplierInvoicesView() {
                 Related Purchase Order
               </label>
               <select
-                {...invoiceForm.register("purchaseOrderId")}
+                {...purchaseOrderField}
+                onChange={(event) => {
+                  purchaseOrderField.onChange(event);
+                  const selectedPO = orders.find(
+                    (po) => po.id === event.target.value,
+                  );
+                  if (selectedPO) {
+                    invoiceForm.setValue(
+                      "totalAmount",
+                      selectedPO.totalAmount,
+                      { shouldDirty: true, shouldValidate: true },
+                    );
+                  }
+                }}
                 className="w-full mt-1 h-9 rounded-md border border-input bg-background px-3 text-xs"
               >
                 <option value="">None / Standalone</option>
