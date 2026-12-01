@@ -163,8 +163,8 @@ export default function AddStaffDeviceMappingDialog({
     >
       <div className="space-y-4">
         <p className="text-xs text-muted-foreground">
-          Associate an internal salon employee with their unique biometric ID registered
-          in the physical attendance provider hardware.
+          Associate an internal salon employee with their exact biometric employee code.
+          E-TimeOffice daily summaries use a shared logical device ID rather than a physical device ID.
         </p>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -239,7 +239,7 @@ export default function AddStaffDeviceMappingDialog({
             </Select>
             {selectedProvider === "eTimeOffice" && (
               <p className="text-xs text-amber-700 bg-amber-50 p-2 rounded">
-                Notice: eTimeOffice live adapter is pending vendor API credentials. Mappings saved here will take effect once live sync is configured.
+                E-TimeOffice daily summaries do not include a machine ID. Keep the shared device ID set to &quot;default&quot; for every E-TimeOffice staff mapping.
               </p>
             )}
             {errors.provider && (
