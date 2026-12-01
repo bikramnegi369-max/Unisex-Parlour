@@ -149,6 +149,8 @@ export interface DashboardOverviewData {
   loyalty?: {
     status: "AVAILABLE" | "FAILED" | "EMPTY" | "UNAVAILABLE";
     pointsEarned: number;
+    pointsReversed?: number;
+    netPointsEarned?: number;
     pointsRedeemed: number;
     error?: string;
   };

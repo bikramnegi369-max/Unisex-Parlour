@@ -32,6 +32,8 @@ interface LoyaltyMembershipsCardProps {
   loyalty?: {
     status: "AVAILABLE" | "FAILED" | "EMPTY" | "UNAVAILABLE";
     pointsEarned: number;
+    pointsReversed?: number;
+    netPointsEarned?: number;
     pointsRedeemed: number;
     error?: string;
   };
@@ -184,11 +186,13 @@ export function LoyaltyMembershipsCard({
                 <span>Loyalty Points</span>
               </span>
               <span className="text-lg font-extrabold font-mono text-foreground mt-1 block">
-                {loyalty.pointsEarned.toLocaleString()} Earned
+                {(loyalty.netPointsEarned ?? loyalty.pointsEarned).toLocaleString()} Net Earned
               </span>
             </div>
             <span className="text-[10px] text-muted-foreground mt-2">
               {loyalty.pointsRedeemed.toLocaleString()} Redeemed
+              {(loyalty.pointsReversed ?? 0) > 0 &&
+                ` • ${loyalty.pointsReversed!.toLocaleString()} Reversed`}
             </span>
           </div>
         )}

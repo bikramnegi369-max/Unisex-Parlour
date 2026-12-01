@@ -27,6 +27,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { toast } from "sonner";
 import { CalendarOff } from "lucide-react";
 import { useLeaves } from "@/features/leaves/hooks/useLeaveQueries";
+import { useBranchSettings } from "@/features/settings/hooks/useSettings";
 import type { Leave } from "@/features/leaves/types/leaves.types";
 import { useCalendarStaffAvailability } from "../hooks/useStaffAvailability";
 import type { Appointment } from "../types/appointment.types";
@@ -58,17 +59,9 @@ interface AppointmentCalendarViewProps {
   onQuickWalkIn?: (staffId: string | null, startTime: string) => void;
 }
 
-// Visual viewport time slots from 08:00 to 20:00 (12 hours)
+// Default visual viewport time slots from 08:00 to 20:00 (12 hours)
 const VIEWPORT_START_HOUR = 8;
 const VIEWPORT_END_HOUR = 20;
-
-const TIME_SLOTS = Array.from(
-  { length: VIEWPORT_END_HOUR - VIEWPORT_START_HOUR + 1 },
-  (_, i) => {
-    const hour = i + VIEWPORT_START_HOUR;
-    return `${hour.toString().padStart(2, "0")}:00`;
-  },
-);
 
 // ---------------------------------------------------------------------------
 // Safe display helpers — the UI must NEVER crash on malformed/partial data.
@@ -456,6 +449,10 @@ export function AppointmentCalendarView({
   };
 
   const { currentBranch, currentBranchId } = useBranchContext();
+  const { data: branchSettings } = useBranchSettings(
+    currentBranchId,
+    !isAllBranches,
+  );
   const [hoveredApptId, setHoveredApptId] = useState<string | null>(null);
   const [hourScale, setHourScale] = useState<number>(120); // 120px gives ideal full visibility for text, codes, and badges
 
@@ -463,24 +460,51 @@ export function AppointmentCalendarView({
     let startHour = VIEWPORT_START_HOUR;
     let endHour = VIEWPORT_END_HOUR;
 
-    // 1. Derive base hours from branch operatingHours if available
-    const oh = (currentBranch as { operatingHours?: Record<string, { isOpen?: boolean; openTime?: string; closeTime?: string }> } | null)?.operatingHours;
+    // 1. Derive base hours from branch operatingHours (prefer live branchSettings over Redux currentBranch)
+    type OperatingHoursMap = Record<
+      string,
+      { isOpen?: boolean; openTime?: string | null; closeTime?: string | null }
+    >;
+    const oh = (
+      branchSettings?.branch?.operatingHours ?? currentBranch?.operatingHours
+    ) as OperatingHoursMap | null | undefined;
     if (oh) {
-      const dayNames = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+      const dayNames = [
+        "sunday",
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+      ] as const;
       const dayKey = dayNames[selectedDate.getDay()];
       const dayCfg = oh[dayKey];
-      if (viewMode === "day" && dayCfg?.isOpen !== false && dayCfg?.openTime && dayCfg?.closeTime) {
+      if (
+        viewMode === "day" &&
+        dayCfg?.isOpen !== false &&
+        dayCfg?.openTime &&
+        dayCfg?.closeTime
+      ) {
         const openMin = parseTimeToMinutes(dayCfg.openTime);
         const closeMin = parseTimeToMinutes(dayCfg.closeTime);
         if (openMin !== null) startHour = Math.floor(openMin / 60);
         if (closeMin !== null) endHour = Math.ceil(closeMin / 60);
       } else {
-        const openHours = Object.values(oh).filter((d) => d && d.isOpen !== false && d.openTime && d.closeTime);
+        const openHours = Object.values(oh).filter(
+          (d) => d && d.isOpen !== false && d.openTime && d.closeTime,
+        );
         if (openHours.length > 0) {
-          const minsOpen = openHours.map((d) => parseTimeToMinutes(d.openTime!)).filter((m): m is number => m !== null);
-          const minsClose = openHours.map((d) => parseTimeToMinutes(d.closeTime!)).filter((m): m is number => m !== null);
-          if (minsOpen.length > 0) startHour = Math.floor(Math.min(...minsOpen) / 60);
-          if (minsClose.length > 0) endHour = Math.ceil(Math.max(...minsClose) / 60);
+          const minsOpen = openHours
+            .map((d) => parseTimeToMinutes(d.openTime!))
+            .filter((m): m is number => m !== null);
+          const minsClose = openHours
+            .map((d) => parseTimeToMinutes(d.closeTime!))
+            .filter((m): m is number => m !== null);
+          if (minsOpen.length > 0)
+            startHour = Math.floor(Math.min(...minsOpen) / 60);
+          if (minsClose.length > 0)
+            endHour = Math.ceil(Math.max(...minsClose) / 60);
         }
       }
     }
@@ -490,7 +514,8 @@ export function AppointmentCalendarView({
       const sMin = parseTimeToMinutes(appt.startTime);
       if (sMin !== null) {
         startHour = Math.min(startHour, Math.floor(sMin / 60));
-        const eMin = parseTimeToMinutes(appt.endTime) ?? sMin + (appt.totalDuration || 30);
+        const eMin =
+          parseTimeToMinutes(appt.endTime) ?? sMin + (appt.totalDuration || 30);
         endHour = Math.max(endHour, Math.ceil(eMin / 60));
       }
     }
@@ -503,8 +528,12 @@ export function AppointmentCalendarView({
       return `${hour.toString().padStart(2, "0")}:00`;
     });
 
-    return { viewportStartHour: startHour, viewportEndHour: endHour, timeSlots: slots };
-  }, [currentBranch, selectedDate, viewMode, appointments]);
+    return {
+      viewportStartHour: startHour,
+      viewportEndHour: endHour,
+      timeSlots: slots,
+    };
+  }, [branchSettings, currentBranch, selectedDate, viewMode, appointments]);
 
   const viewportHeightPx = (viewportEndHour - viewportStartHour) * hourScale;
 
@@ -786,7 +815,13 @@ export function AppointmentCalendarView({
           conflictType: string;
         } | null;
         attendanceDetails?: {
-          status: "present" | "absent" | "review_required" | "not_started" | "on_leave" | "clocked_out";
+          status:
+            | "present"
+            | "absent"
+            | "review_required"
+            | "not_started"
+            | "on_leave"
+            | "clocked_out";
           attendanceDate: string;
           scheduledShiftStart?: string | null;
           scheduledShiftEnd?: string | null;
@@ -804,8 +839,11 @@ export function AppointmentCalendarView({
       for (const lane of calendarAvailabilityData.lanes) {
         const primaryBranch =
           lane.branches?.find(
-            (b: { branchId: string; branchName?: string; isPrimary?: boolean }) =>
-              b.isPrimary,
+            (b: {
+              branchId: string;
+              branchName?: string;
+              isPrimary?: boolean;
+            }) => b.isPrimary,
           ) || lane.branches?.[0];
         merged.set(lane.id, {
           id: lane.id,
@@ -896,7 +934,13 @@ export function AppointmentCalendarView({
         conflictType: string;
       } | null;
       attendanceDetails?: {
-        status: "present" | "absent" | "review_required" | "not_started" | "on_leave" | "clocked_out";
+        status:
+          | "present"
+          | "absent"
+          | "review_required"
+          | "not_started"
+          | "on_leave"
+          | "clocked_out";
         attendanceDate: string;
         scheduledShiftStart?: string | null;
         scheduledShiftEnd?: string | null;
@@ -1226,153 +1270,181 @@ export function AppointmentCalendarView({
                               {lane.name}
                             </span>
                             {/* Render explicit attendance status badge for staff lanes */}
-                            {lane.id !== null && (() => {
-                              if (isCalendarAvailabilityLoading) {
-                                return (
-                                  <span
-                                    className="inline-flex items-center gap-1 text-[9px] font-medium text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border shrink-0 animate-pulse"
-                                    title="Checking attendance..."
-                                    aria-label="Checking attendance"
-                                  >
-                                    <Clock className="h-2.5 w-2.5" />
-                                    Checking...
-                                  </span>
-                                );
-                              }
+                            {lane.id !== null &&
+                              (() => {
+                                if (isCalendarAvailabilityLoading) {
+                                  return (
+                                    <span
+                                      className="inline-flex items-center gap-1 text-[9px] font-medium text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border shrink-0 animate-pulse"
+                                      title="Checking attendance..."
+                                      aria-label="Checking attendance"
+                                    >
+                                      <Clock className="h-2.5 w-2.5" />
+                                      Checking...
+                                    </span>
+                                  );
+                                }
 
-                              if (isCalendarAvailabilityError) {
-                                return (
-                                  <span
-                                    className="inline-flex items-center gap-1 text-[9px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded border border-border shrink-0"
-                                    title="Unable to verify attendance"
-                                    aria-label="Attendance status unknown"
-                                  >
-                                    <AlertTriangle className="h-2.5 w-2.5 text-muted-foreground" />
-                                    Status Unknown
-                                  </span>
-                                );
-                              }
+                                if (isCalendarAvailabilityError) {
+                                  return (
+                                    <span
+                                      className="inline-flex items-center gap-1 text-[9px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded border border-border shrink-0"
+                                      title="Unable to verify attendance"
+                                      aria-label="Attendance status unknown"
+                                    >
+                                      <AlertTriangle className="h-2.5 w-2.5 text-muted-foreground" />
+                                      Status Unknown
+                                    </span>
+                                  );
+                                }
 
-                              const details = lane.attendanceDetails;
-                              const status = details?.status;
+                                const details = lane.attendanceDetails;
+                                const status = details?.status;
 
-                              if (status === "present") {
-                                return (
-                                  <span
-                                    className="inline-flex items-center gap-1 text-[9px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-1.5 py-0.5 rounded border border-emerald-500/30 shrink-0"
-                                    title={details?.clockInTime ? `Present • Clocked in at ${new Date(details.clockInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : "Present • Clocked In"}
-                                    aria-label="Attendance Status: Present"
-                                  >
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse inline-block" />
-                                    Present
-                                  </span>
-                                );
-                              }
+                                if (status === "present") {
+                                  return (
+                                    <span
+                                      className="inline-flex items-center gap-1 text-[9px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-1.5 py-0.5 rounded border border-emerald-500/30 shrink-0"
+                                      title={
+                                        details?.clockInTime
+                                          ? `Present • Clocked in at ${new Date(details.clockInTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                                          : "Present • Clocked In"
+                                      }
+                                      aria-label="Attendance Status: Present"
+                                    >
+                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse inline-block" />
+                                      Present
+                                    </span>
+                                  );
+                                }
 
-                              if (status === "absent") {
-                                return (
-                                  <span
-                                    className="inline-flex items-center gap-1 text-[9px] font-semibold text-rose-700 dark:text-rose-300 bg-rose-500/15 px-1.5 py-0.5 rounded border border-rose-500/30 shrink-0"
-                                    title={details?.scheduledShiftStart ? `Absent • Scheduled shift start was ${details.scheduledShiftStart}` : "Absent • No attendance recorded for scheduled shift"}
-                                    aria-label="Attendance Status: Absent"
-                                  >
-                                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 inline-block" />
-                                    Absent
-                                  </span>
-                                );
-                              }
+                                if (status === "absent") {
+                                  return (
+                                    <span
+                                      className="inline-flex items-center gap-1 text-[9px] font-semibold text-rose-700 dark:text-rose-300 bg-rose-500/15 px-1.5 py-0.5 rounded border border-rose-500/30 shrink-0"
+                                      title={
+                                        details?.scheduledShiftStart
+                                          ? `Absent • Scheduled shift start was ${details.scheduledShiftStart}`
+                                          : "Absent • No attendance recorded for scheduled shift"
+                                      }
+                                      aria-label="Attendance Status: Absent"
+                                    >
+                                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 inline-block" />
+                                      Absent
+                                    </span>
+                                  );
+                                }
 
-                              if (status === "clocked_out") {
-                                return (
-                                  <span
-                                    className="inline-flex items-center gap-1 text-[9px] font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded border border-border shrink-0"
-                                    title={details?.clockOutTime ? `Clocked Out • Clocked out at ${new Date(details.clockOutTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : "Clocked Out"}
-                                    aria-label="Attendance Status: Clocked Out"
-                                  >
-                                    Clocked Out
-                                  </span>
-                                );
-                              }
+                                if (status === "clocked_out") {
+                                  return (
+                                    <span
+                                      className="inline-flex items-center gap-1 text-[9px] font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded border border-border shrink-0"
+                                      title={
+                                        details?.clockOutTime
+                                          ? `Clocked Out • Clocked out at ${new Date(details.clockOutTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                                          : "Clocked Out"
+                                      }
+                                      aria-label="Attendance Status: Clocked Out"
+                                    >
+                                      Clocked Out
+                                    </span>
+                                  );
+                                }
 
-                              if (status === "review_required") {
-                                return (
-                                  <span
-                                    className="inline-flex items-center gap-1 text-[9px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded border border-amber-500/40 shrink-0"
-                                    title={details?.reviewReason || "Attendance Review Required"}
-                                    aria-label="Attendance Status: Review Required"
-                                  >
-                                    <AlertTriangle className="h-2.5 w-2.5 text-amber-600 dark:text-amber-400" />
-                                    Review Req
-                                  </span>
-                                );
-                              }
+                                if (status === "review_required") {
+                                  return (
+                                    <span
+                                      className="inline-flex items-center gap-1 text-[9px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded border border-amber-500/40 shrink-0"
+                                      title={
+                                        details?.reviewReason ||
+                                        "Attendance Review Required"
+                                      }
+                                      aria-label="Attendance Status: Review Required"
+                                    >
+                                      <AlertTriangle className="h-2.5 w-2.5 text-amber-600 dark:text-amber-400" />
+                                      Review Req
+                                    </span>
+                                  );
+                                }
 
-                              if (status === "on_leave") {
-                                return (
-                                  <span
-                                    className="inline-flex items-center gap-1 text-[9px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded border border-amber-500/40 shrink-0"
-                                    title={lane.leaveInfo?.reason || "On Approved Leave"}
-                                    aria-label="Attendance Status: On Leave"
-                                  >
-                                    <CalendarOff className="h-2.5 w-2.5" />
-                                    On Leave
-                                  </span>
-                                );
-                              }
+                                if (status === "on_leave") {
+                                  return (
+                                    <span
+                                      className="inline-flex items-center gap-1 text-[9px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded border border-amber-500/40 shrink-0"
+                                      title={
+                                        lane.leaveInfo?.reason ||
+                                        "On Approved Leave"
+                                      }
+                                      aria-label="Attendance Status: On Leave"
+                                    >
+                                      <CalendarOff className="h-2.5 w-2.5" />
+                                      On Leave
+                                    </span>
+                                  );
+                                }
 
-                              if (status === "not_started") {
-                                return (
-                                  <span
-                                    className="inline-flex items-center gap-1 text-[9px] font-medium text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border/80 shrink-0"
-                                    title={details?.scheduledShiftStart ? `Not Started • Scheduled shift starts at ${details.scheduledShiftStart}` : "Not Started • Shift not yet started"}
-                                    aria-label="Attendance Status: Not Started"
-                                  >
-                                    <Clock className="h-2.5 w-2.5" />
-                                    Not Started
-                                  </span>
-                                );
-                              }
+                                if (status === "not_started") {
+                                  return (
+                                    <span
+                                      className="inline-flex items-center gap-1 text-[9px] font-medium text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border/80 shrink-0"
+                                      title={
+                                        details?.scheduledShiftStart
+                                          ? `Not Started • Scheduled shift starts at ${details.scheduledShiftStart}`
+                                          : "Not Started • Shift not yet started"
+                                      }
+                                      aria-label="Attendance Status: Not Started"
+                                    >
+                                      <Clock className="h-2.5 w-2.5" />
+                                      Not Started
+                                    </span>
+                                  );
+                                }
 
-                              // Fallback if attendanceDetails is not provided by backend
-                              if (lane.attendanceInfo?.status === "clocked_in") {
-                                return (
-                                  <span
-                                    className="inline-flex items-center gap-1 text-[9px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-1.5 py-0.5 rounded border border-emerald-500/30 shrink-0"
-                                    title="Clocked In"
-                                  >
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse inline-block" />
-                                    Present
-                                  </span>
-                                );
-                              }
-                              if (lane.attendanceInfo?.status === "clocked_out") {
-                                return (
-                                  <span
-                                    className="inline-flex items-center gap-1 text-[9px] font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded border border-border shrink-0"
-                                    title="Clocked Out"
-                                  >
-                                    Clocked Out
-                                  </span>
-                                );
-                              }
-                              if (
-                                (lane.attendanceInfo?.conflictType &&
-                                  lane.attendanceInfo.conflictType !== "none") ||
-                                lane.attendanceInfo?.status === "incomplete"
-                              ) {
-                                return (
-                                  <span
-                                    className="inline-flex items-center gap-1 text-[9px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded border border-amber-500/40 shrink-0"
-                                    title="Attendance Review Required"
-                                  >
-                                    <AlertTriangle className="h-2.5 w-2.5" />
-                                    Review Req
-                                  </span>
-                                );
-                              }
+                                // Fallback if attendanceDetails is not provided by backend
+                                if (
+                                  lane.attendanceInfo?.status === "clocked_in"
+                                ) {
+                                  return (
+                                    <span
+                                      className="inline-flex items-center gap-1 text-[9px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-1.5 py-0.5 rounded border border-emerald-500/30 shrink-0"
+                                      title="Clocked In"
+                                    >
+                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse inline-block" />
+                                      Present
+                                    </span>
+                                  );
+                                }
+                                if (
+                                  lane.attendanceInfo?.status === "clocked_out"
+                                ) {
+                                  return (
+                                    <span
+                                      className="inline-flex items-center gap-1 text-[9px] font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded border border-border shrink-0"
+                                      title="Clocked Out"
+                                    >
+                                      Clocked Out
+                                    </span>
+                                  );
+                                }
+                                if (
+                                  (lane.attendanceInfo?.conflictType &&
+                                    lane.attendanceInfo.conflictType !==
+                                      "none") ||
+                                  lane.attendanceInfo?.status === "incomplete"
+                                ) {
+                                  return (
+                                    <span
+                                      className="inline-flex items-center gap-1 text-[9px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded border border-amber-500/40 shrink-0"
+                                      title="Attendance Review Required"
+                                    >
+                                      <AlertTriangle className="h-2.5 w-2.5" />
+                                      Review Req
+                                    </span>
+                                  );
+                                }
 
-                              return null;
-                            })()}
+                                return null;
+                              })()}
 
                             {/* Show Partial Leave badge when partial-day leave applies */}
                             {lane.isOnLeave && lane.leaveInfo?.isPartialDay && (
@@ -1501,7 +1573,9 @@ export function AppointmentCalendarView({
                             );
                             return;
                           }
-                          if (lane.attendanceDetails?.status === "review_required") {
+                          if (
+                            lane.attendanceDetails?.status === "review_required"
+                          ) {
                             toast.error(
                               `Cannot assign appointment: ${lane.name} requires attendance/roster review.`,
                             );
