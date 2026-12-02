@@ -193,7 +193,7 @@ export default function Header() {
 
   return (
     <header className="relative flex items-center justify-between h-16 px-4 md:px-6 bg-card border-b border-border z-30 shrink-0 select-none shadow-2xs">
-      {/* Left Area: Mobile Menu Toggle & Search Bar */}
+      {/* Left Area: Mobile Menu Toggle */}
       <div className="flex items-center gap-3">
         <button
           onClick={() => dispatch(toggleSidebar())}
@@ -202,31 +202,15 @@ export default function Header() {
         >
           <Menu size={20} />
         </button>
-
-        {/* Global Search Input */}
-        <div className="hidden sm:flex items-center w-72 md:w-80 relative">
-          <Search
-            className="absolute left-3 text-muted-foreground/70 pointer-events-none"
-            size={15}
-          />
-          <input
-            type="text"
-            placeholder="Search appointments, customers, services..."
-            className="w-full pl-9 pr-12 py-1.5 text-xs bg-muted/40 hover:bg-muted/60 focus:bg-background border border-border/80 focus:border-primary rounded-xl outline-none transition-all placeholder:text-muted-foreground/70"
-          />
-          <kbd className="absolute right-3 hidden lg:inline-flex h-5 items-center gap-0.5 rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground pointer-events-none">
-            ⌘K
-          </kbd>
-        </div>
       </div>
 
-      {/* Center Area: Branch Switcher (desktop/tablet header; mobile has dedicated branch switcher in drawer sidebar) */}
-      <div className="hidden md:block">
-        <BranchSwitcher />
-      </div>
-
-      {/* Right Area: Actions, Notifications & Profile */}
+      {/* Right Area: Branch Switcher, Actions, Notifications & Profile */}
       <div className="flex items-center gap-2 sm:gap-3">
+        {/* Branch Switcher (desktop/tablet header; mobile has dedicated branch switcher in drawer sidebar) */}
+        <div className="hidden md:block">
+          <BranchSwitcher />
+        </div>
+
         {/* Theme Switcher Toggle */}
         <button
           onClick={() => dispatch(toggleTheme())}

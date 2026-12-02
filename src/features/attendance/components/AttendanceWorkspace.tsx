@@ -103,10 +103,13 @@ export default function AttendanceWorkspace() {
     branchId: string | null;
     date: string;
   } | null>(null);
+  const today = branchToday(currentBranch?.timezone);
   const date =
     dateSelection?.branchId === currentBranchId
-      ? dateSelection.date
-      : branchToday(currentBranch?.timezone);
+      ? dateSelection.date > today
+        ? today
+        : dateSelection.date
+      : today;
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search, 300);
   const [statusFilter, setStatusFilter] = useState("all");
@@ -246,13 +249,16 @@ export default function AttendanceWorkspace() {
               <Input
                 type="date"
                 value={date}
+                max={today}
                 className="mt-1 h-9"
-                onChange={(event) =>
+                onChange={(event) => {
+                  const nextDate = event.target.value;
+                  if (!nextDate) return;
                   setDateSelection({
                     branchId: currentBranchId,
-                    date: event.target.value,
-                  })
-                }
+                    date: nextDate > today ? today : nextDate,
+                  });
+                }}
               />
             </label>
             <div className="rounded-xl bg-muted/40 border border-border/60 px-3 py-2 text-xs text-muted-foreground">

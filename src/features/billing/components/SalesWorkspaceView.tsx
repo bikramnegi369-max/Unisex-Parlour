@@ -1380,6 +1380,10 @@ export function SalesWorkspaceView() {
                   {Array.isArray(servicesData?.data) &&
                     servicesData.data
                       .filter((svc: Service) => {
+                        if (searchQuery.trim()) {
+                          const q = searchQuery.toLowerCase();
+                          if (!svc.name.toLowerCase().includes(q)) return false;
+                        }
                         if (selectedServiceCategory === "subscribed") {
                           return subscribedServiceIds.has(svc.id);
                         }
@@ -1697,8 +1701,17 @@ export function SalesWorkspaceView() {
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {Array.isArray(subscriptionPlansData?.data) &&
-                        subscriptionPlansData.data.map(
-                          (plan: SubscriptionPlan) => (
+                        subscriptionPlansData.data
+                          .filter((plan: SubscriptionPlan) => {
+                            if (!searchQuery.trim()) return true;
+                            const q = searchQuery.toLowerCase();
+                            return (
+                              plan.name.toLowerCase().includes(q) ||
+                              (plan.description?.toLowerCase().includes(q) ?? false)
+                            );
+                          })
+                          .map(
+                            (plan: SubscriptionPlan) => (
                             <div
                               key={plan.id}
                               className="p-3 rounded-lg border border-purple-200 dark:border-purple-900/50 bg-card text-xs flex flex-col justify-between"
@@ -2006,7 +2019,12 @@ export function SalesWorkspaceView() {
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {Array.isArray(membershipPlansData) &&
-                        membershipPlansData.map((plan: MembershipPlanItem) => (
+                        membershipPlansData
+                          .filter((plan: MembershipPlanItem) => {
+                            if (!searchQuery.trim()) return true;
+                            return plan.name.toLowerCase().includes(searchQuery.toLowerCase());
+                          })
+                          .map((plan: MembershipPlanItem) => (
                           <div
                             key={plan._id}
                             className="p-3 rounded-lg border border-amber-200 dark:border-amber-900/50 bg-card text-xs flex flex-col justify-between"

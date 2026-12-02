@@ -393,16 +393,18 @@ export const InventoryDashboardView: React.FC = () => {
 
         {/* Global Search and Filter Options */}
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative flex-1 sm:w-60 md:w-64">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="text"
-              placeholder="Search product, SKU..."
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="pl-9 h-9 text-xs md:text-sm rounded-lg"
-            />
-          </div>
+          {(activeTab === "stock" || activeTab === "catalogue") && (
+            <div className="relative flex-1 sm:w-60 md:w-64">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="text"
+                placeholder="Search product, SKU..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className="pl-9 h-9 text-xs md:text-sm rounded-lg"
+              />
+            </div>
+          )}
 
           {activeTab === "stock" && (
             <div className="w-36">
