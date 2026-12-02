@@ -39,6 +39,9 @@ export function useCancelSubscription() {
           queryKey: ["invoices"],
         });
         queryClient.invalidateQueries({
+          queryKey: ["billing"],
+        });
+        queryClient.invalidateQueries({
           queryKey: ["customers"],
         });
 

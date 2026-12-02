@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { broadcastCrossTabInvalidation } from "@/lib/api/crossTabSync";
 import {
   getMembershipPlans,
   getMembershipPlan,
@@ -125,6 +126,12 @@ export const useCancelBeneficiaryMembership = () => {
       queryClient.invalidateQueries({ queryKey: [...membershipKeys.all, "customer-memberships"] });
       queryClient.invalidateQueries({ queryKey: membershipKeys.customerMembership(variables.id) });
       queryClient.invalidateQueries({ queryKey: [...membershipKeys.all, "reports"] });
+      queryClient.invalidateQueries({ queryKey: ["appointments"] });
+      queryClient.invalidateQueries({ queryKey: ["billing"] });
+      queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["customers"] });
+      broadcastCrossTabInvalidation("appointments");
+      broadcastCrossTabInvalidation("invoices");
     },
   });
 };
@@ -138,6 +145,12 @@ export const useSuspendBeneficiaryMembership = () => {
       queryClient.invalidateQueries({ queryKey: [...membershipKeys.all, "customer-memberships"] });
       queryClient.invalidateQueries({ queryKey: membershipKeys.customerMembership(variables.id) });
       queryClient.invalidateQueries({ queryKey: [...membershipKeys.all, "reports"] });
+      queryClient.invalidateQueries({ queryKey: ["appointments"] });
+      queryClient.invalidateQueries({ queryKey: ["billing"] });
+      queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["customers"] });
+      broadcastCrossTabInvalidation("appointments");
+      broadcastCrossTabInvalidation("invoices");
     },
   });
 };
