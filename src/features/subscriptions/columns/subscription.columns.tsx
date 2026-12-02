@@ -342,7 +342,7 @@ export const getSubscriptionColumns = ({
             </button>
           )}
 
-          {canEdit && (
+          {canEdit && sub.status !== "cancelled" && (
             <button
               type="button"
               onClick={() => onEdit(sub)}
