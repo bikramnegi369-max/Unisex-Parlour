@@ -283,7 +283,11 @@ export const getSubscriptionColumns = ({
               );
             }
 
-            if (canGenerateInvoice && onGenerateInvoice) {
+            if (
+              sub.status !== "cancelled" &&
+              canGenerateInvoice &&
+              onGenerateInvoice
+            ) {
               if (isInvoiceCancelled) {
                 return (
                   <button
