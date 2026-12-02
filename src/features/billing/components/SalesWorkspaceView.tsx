@@ -299,6 +299,7 @@ export function SalesWorkspaceView() {
       );
     }
   }, [
+    customerSubsData,
     activeSubscriptions,
     basket.appointmentLines.length,
     basket.walkinServiceLines.length,
