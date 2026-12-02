@@ -469,22 +469,21 @@ export function SaleBasketPanel({
                             Plan Quota
                           </Badge>
                         )}
-                        {!aptLine.isCoveredBySubscription &&
-                          (aptLine.membershipDiscountAmount || 0) > 0 && (
+                      </div>
+                      {!aptLine.isCoveredBySubscription &&
+                        totals.effectiveServicePct > 0 && (
+                          <div className="flex items-center gap-1.5 mt-0.5">
                             <Badge
                               variant="outline"
                               className="text-[9px] bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 px-1 py-0 font-bold whitespace-nowrap"
                             >
-                              Member
-                              {aptLine.membershipDiscountPercentage
-                                ? ` (-${aptLine.membershipDiscountPercentage}%)`
-                                : ""}
-                              {aptLine.membershipCode
-                                ? ` · ${aptLine.membershipCode}`
-                                : ""}
+                              Member (-{totals.effectiveServicePct}%)
+                              {(customerBenefitsData?.membershipCode ||
+                                aptLine.membershipCode) &&
+                                ` · ${customerBenefitsData?.membershipCode || aptLine.membershipCode}`}
                             </Badge>
-                          )}
-                      </div>
+                          </div>
+                        )}
                       {aptLine.isCoveredBySubscription ? (
                         <div className="flex items-center gap-2 mt-0.5 text-[10px]">
                           {aptLine.subscriptionCode ? (
@@ -516,7 +515,7 @@ export function SaleBasketPanel({
                           </span>
                           <span className="text-emerald-600 font-bold">₹0</span>
                         </div>
-                      ) : (aptLine.membershipDiscountAmount || 0) > 0 ? (
+                      ) : totals.effectiveServicePct > 0 ? (
                         <div className="flex flex-col items-end">
                           <span className="text-muted-foreground line-through text-[10px]">
                             {formatCurrency(
@@ -528,7 +527,10 @@ export function SaleBasketPanel({
                               Math.max(
                                 0,
                                 aptLine.unitPrice * aptLine.quantity -
-                                  (aptLine.membershipDiscountAmount || 0),
+                                  (aptLine.unitPrice *
+                                    aptLine.quantity *
+                                    totals.effectiveServicePct) /
+                                    100,
                               ),
                             )}
                           </span>
