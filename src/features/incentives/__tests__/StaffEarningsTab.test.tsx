@@ -134,4 +134,33 @@ describe("StaffEarningsTab", () => {
     ));
     expect(listLedgerEntries.mock.calls[0][0]?.branchId).not.toBe("all");
   });
+
+  it("includes non-gated accruals (fulfillmentStatus=not_applicable) in confirmed and net earnings", async () => {
+    vi.spyOn(incentivesApi, "listLedgerEntries").mockResolvedValue({
+      success: true,
+      data: [
+        {
+          ...ledgerEntry("sub-1", 1320000, "not_applicable"),
+          sourceType: "subscription_sale_commission",
+        },
+        {
+          ...ledgerEntry("sub-2", 160000, "not_applicable"),
+          sourceType: "subscription_sale_commission",
+        },
+        ledgerEntry("svc-pending", 50000, "pending"),
+        ledgerEntry("svc-cancelled", 25000, "cancelled"),
+      ],
+      meta: { page: 1, limit: 500, total: 4, totalPages: 1 },
+    });
+    vi.spyOn(incentivesApi, "listRecoveryObligations").mockResolvedValue({
+      success: true,
+      data: [],
+      meta: { page: 1, limit: 500, total: 0, totalPages: 1 },
+    });
+
+    renderTab();
+    expect(await screen.findAllByText("₹14,800.00")).toHaveLength(2);
+    expect(screen.getByText("₹500.00")).toBeInTheDocument();
+    expect(screen.getByText(/4 transactions/)).toBeInTheDocument();
+  });
 });

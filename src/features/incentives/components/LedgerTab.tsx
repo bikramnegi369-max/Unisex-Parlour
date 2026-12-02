@@ -130,6 +130,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
           >
             <option value="all">All Gate Statuses</option>
             <option value="confirmed">Fulfilled</option>
+            <option value="not_applicable">No Service Gate</option>
             <option value="pending">Pending Gate</option>
             <option value="corrected">Corrected</option>
             <option value="cancelled">Cancelled</option>

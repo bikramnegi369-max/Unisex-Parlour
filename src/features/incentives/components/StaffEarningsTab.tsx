@@ -11,6 +11,10 @@ import Link from "next/link";
 import { incentivesApi } from "../api/incentives.api";
 import { IncentiveLedgerEntry, IncentiveRecoveryObligation } from "../types/incentives.types";
 import { useBranchContext } from "@/hooks/useBranchContext";
+import {
+  getIncentiveReferenceId,
+  summarizeStaffIncentives,
+} from "../utils/incentives.metrics";
 
 interface StaffEarningsTabProps {
   staffList: Array<{ _id: string; id?: string; name: string; staffCode?: string }>;
@@ -36,10 +40,6 @@ const loadAllPages = async <T,>(
   );
   return [...firstPage.data, ...remainingPages.flatMap((page) => page.data)];
 };
-
-const getReferenceId = (
-  reference: IncentiveLedgerEntry["staffId"] | IncentiveRecoveryObligation["staffId"],
-) => (typeof reference === "string" ? reference : reference._id);
 
 export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({ staffList = [] }) => {
   const [search, setSearch] = useState("");
@@ -87,47 +87,36 @@ export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({ staffList = 
     }).format((paise || 0) / 100);
   };
 
-  // Aggregate stats per staff member
+  // Group once in O(N + M) and aggregate using shared domain rules
   const staffSummaries = useMemo(() => {
+    const entriesByStaff = new Map<string, IncentiveLedgerEntry[]>();
+    for (const entry of entries) {
+      const id = getIncentiveReferenceId(entry.staffId);
+      if (!id) continue;
+      const list = entriesByStaff.get(id);
+      if (list) list.push(entry);
+      else entriesByStaff.set(id, [entry]);
+    }
+
+    const obligationsByStaff = new Map<string, IncentiveRecoveryObligation[]>();
+    for (const obligation of obligations) {
+      const id = getIncentiveReferenceId(obligation.staffId);
+      if (!id) continue;
+      const list = obligationsByStaff.get(id);
+      if (list) list.push(obligation);
+      else obligationsByStaff.set(id, [obligation]);
+    }
+
     return staffList.map((staff) => {
-      const sId = staff._id || staff.id;
-      const staffEntries = entries.filter((e) => {
-        return String(getReferenceId(e.staffId)) === String(sId);
-      });
-
-      const staffObligations = obligations.filter((o) => {
-        return String(getReferenceId(o.staffId)) === String(sId);
-      });
-
-      const confirmedEarningsPaise = staffEntries
-        .filter((e) => e.entryType === "ACCRUAL" && e.fulfillmentStatus === "confirmed")
-        .reduce((sum, e) => sum + (e.amountInPaise || 0), 0);
-
-      const pendingFulfillmentPaise = staffEntries
-        .filter((e) => e.entryType === "ACCRUAL" && e.fulfillmentStatus === "pending")
-        .reduce((sum, e) => sum + (e.amountInPaise || 0), 0);
-
-      const outstandingClawbackPaise = staffObligations
-        .filter((o) => ["pending", "partially_recovered"].includes(o.status))
-        .reduce(
-          (sum, o) =>
-            sum +
-            Math.max(
-              0,
-              o.originalClawbackInPaise - o.totalRecoveredInPaise,
-            ),
-          0,
-        );
-
-      const netCommissionPositionPaise = confirmedEarningsPaise - outstandingClawbackPaise;
+      const sId = String(staff._id || staff.id || "");
+      const summary = summarizeStaffIncentives(
+        entriesByStaff.get(sId) ?? EMPTY_LEDGER_ENTRIES,
+        obligationsByStaff.get(sId) ?? EMPTY_RECOVERY_OBLIGATIONS,
+      );
 
       return {
         ...staff,
-        confirmedEarningsPaise,
-        pendingFulfillmentPaise,
-        outstandingClawbackPaise,
-        netCommissionPositionPaise,
-        totalTransactions: staffEntries.length,
+        ...summary,
       };
     });
   }, [staffList, entries, obligations]);

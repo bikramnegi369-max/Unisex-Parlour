@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, Clock, Ban, AlertTriangle } from "lucide-react";
 
 interface FulfillmentBadgeProps {
-  status: "pending" | "confirmed" | "corrected" | "cancelled" | string;
+  status: "pending" | "confirmed" | "corrected" | "cancelled" | "not_applicable" | string;
 }
 
 export const FulfillmentBadge: React.FC<FulfillmentBadgeProps> = ({ status }) => {
@@ -15,6 +15,15 @@ export const FulfillmentBadge: React.FC<FulfillmentBadgeProps> = ({ status }) =>
           className="bg-emerald-50 text-emerald-700 border-emerald-200 flex items-center gap-1 font-semibold text-[11px] py-0.5"
         >
           <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Fulfilled
+        </Badge>
+      );
+    case "not_applicable":
+      return (
+        <Badge
+          variant="outline"
+          className="bg-teal-50 text-teal-700 border-teal-200 flex items-center gap-1 font-semibold text-[11px] py-0.5"
+        >
+          <CheckCircle2 className="w-3 h-3 text-teal-600" /> No Service Gate
         </Badge>
       );
     case "pending":

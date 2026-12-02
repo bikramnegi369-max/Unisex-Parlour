@@ -240,4 +240,32 @@ describe("EmployeeIncentivesTab", () => {
     expect(invoiceLink).toBeInTheDocument();
     expect(invoiceLink).toHaveAttribute("href", `/billing/${rawObjectId}`);
   });
+
+  it("includes not_applicable accruals in totals and displays accurate badge and Why? explanation", async () => {
+    vi.spyOn(incentivesApi, "listLedgerEntries").mockResolvedValue({
+      success: true,
+      data: [
+        {
+          ...ledgerEntry("sub-1", "ACCRUAL", 160000, "not_applicable"),
+          sourceType: "subscription_sale_commission",
+        },
+      ],
+      meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+    });
+    vi.spyOn(incentivesApi, "listRecoveryObligations").mockResolvedValue({
+      success: true,
+      data: [],
+      meta: { page: 1, limit: 500, total: 0, totalPages: 1 },
+    });
+
+    renderTab();
+
+    expect(await screen.findByText("No Service Gate")).toBeInTheDocument();
+    expect(screen.getAllByText("₹1,600")).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("button", { name: /why\?/i }));
+    expect(
+      await screen.findByText(/Unlocked for payroll immediately upon payment settlement/i),
+    ).toBeInTheDocument();
+  });
 });

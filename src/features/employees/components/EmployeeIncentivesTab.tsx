@@ -28,6 +28,7 @@ import {
 import { incentivesApi } from "@/features/incentives/api/incentives.api";
 import { IncentiveLedgerEntry, IncentiveRecoveryObligation } from "@/features/incentives/types/incentives.types";
 import { FulfillmentBadge } from "@/features/incentives/components/FulfillmentBadge";
+import { summarizeStaffIncentives } from "@/features/incentives/utils/incentives.metrics";
 import { useBranchContext } from "@/hooks/useBranchContext";
 
 interface EmployeeIncentivesTabProps {
@@ -177,28 +178,15 @@ export function EmployeeIncentivesTab({
   const summaryLedgerEntries: IncentiveLedgerEntry[] = allLedgerEntries || [];
   const obligations: IncentiveRecoveryObligation[] = recoveryData || [];
 
-  // Derived calculations for summary cards
-  const totalEarnedPaise = summaryLedgerEntries
-    .filter((e) => e.entryType === "ACCRUAL" && e.fulfillmentStatus === "confirmed")
-    .reduce((sum, e) => sum + (e.amountInPaise || 0), 0);
+  // Derived calculations for summary cards using shared domain rules
+  const {
+    confirmedEarningsPaise: totalEarnedPaise,
+    pendingFulfillmentPaise: pendingConfirmationPaise,
+    outstandingClawbackPaise: outstandingRecoveryPaise,
+    netCommissionPositionPaise,
+  } = summarizeStaffIncentives(summaryLedgerEntries, obligations);
 
-  const pendingConfirmationPaise = summaryLedgerEntries
-    .filter((e) => e.entryType === "ACCRUAL" && e.fulfillmentStatus === "pending")
-    .reduce((sum, e) => sum + (e.amountInPaise || 0), 0);
-
-  const outstandingRecoveryPaise = obligations
-    .filter((o) => ["pending", "partially_recovered"].includes(o.status))
-    .reduce(
-      (sum, o) =>
-        sum +
-        Math.max(
-          0,
-          o.originalClawbackInPaise - o.totalRecoveredInPaise,
-        ),
-      0,
-    );
-
-  const netCommissionPaise = Math.max(0, totalEarnedPaise - outstandingRecoveryPaise);
+  const netCommissionPaise = Math.max(0, netCommissionPositionPaise);
   const summaryError = ledgerSummaryError || recoveryError;
   const retrySummary = () => {
     void refetchLedgerSummary();
@@ -494,6 +482,18 @@ export function EmployeeIncentivesTab({
                                 {entry.fulfillmentStatus === "confirmed" ? (
                                   <span className="text-emerald-700 font-medium">
                                     &bull; Fully unlocked for payroll because both invoice payment and physical service execution were confirmed.
+                                  </span>
+                                ) : entry.fulfillmentStatus === "not_applicable" ? (
+                                  <span className="text-emerald-700 font-medium">
+                                    &bull; Unlocked for payroll immediately upon payment settlement and issuance/finalization (no service completion gate applies).
+                                  </span>
+                                ) : entry.fulfillmentStatus === "cancelled" ? (
+                                  <span className="text-neutral-600 font-medium">
+                                    &bull; This entry was cancelled or reversed and is excluded from payable earnings.
+                                  </span>
+                                ) : entry.fulfillmentStatus === "corrected" ? (
+                                  <span className="text-blue-700 font-medium">
+                                    &bull; Superseded by a subsequent attribution or fulfillment correction entry.
                                   </span>
                                 ) : (
                                   <span className="text-amber-700 font-medium">
