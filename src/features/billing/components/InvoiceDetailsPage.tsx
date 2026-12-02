@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -308,6 +308,162 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
     }
     return roles;
   };
+  const getAttributionButtonLabel = (item: InvoiceLineItem) => {
+    const roles = getAttributionRoles(item);
+    const hasAssignedRole = roles.some((role) =>
+      role === "renewal_handler"
+        ? Boolean(item.attribution?.renewalHandler)
+        : Boolean(item.attribution?.soldBy),
+    );
+    return hasAssignedRole ? "Edit Source" : "Assign Source";
+  };
+
+  const renderLineDescription = (
+    item: InvoiceLineItem,
+    {
+      quantity,
+      isRedeemed,
+      displayCode,
+      subTargetId,
+      hasLineDiscounts,
+      itemDiscounts,
+    }: {
+      quantity: number;
+      isRedeemed: boolean;
+      displayCode: string | null;
+      subTargetId: string | null;
+      hasLineDiscounts: boolean;
+      itemDiscounts: AppliedDiscount[];
+    },
+  ) => (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <span className="font-bold text-foreground text-sm tracking-tight">
+          {item.name || item.productName || item.serviceName}
+        </span>
+        {item.lineType === "product" && (
+          <Badge
+            variant="outline"
+            className="text-[10px] bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20 px-1.5 py-0"
+          >
+            Retail Product
+          </Badge>
+        )}
+        {item.lineType === "subscription" && (
+          <Badge
+            variant="outline"
+            className="text-[10px] bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20 px-1.5 py-0"
+          >
+            Subscription Package
+          </Badge>
+        )}
+        {item.lineType === "membership" && (
+          <Badge
+            variant="outline"
+            className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 px-1.5 py-0"
+          >
+            Membership ({item.membershipTierSnapshot || "VIP"})
+          </Badge>
+        )}
+        {item.isDiscountedByMembership && (
+          <Badge
+            variant="outline"
+            className="text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20 px-1.5 py-0"
+          >
+            Member Benefit: -{formatCurrency(item.membershipDiscountAmount || 0)}
+          </Badge>
+        )}
+        {item.sku && (
+          <span className="text-[11px] text-muted-foreground font-mono">
+            SKU: {item.sku}
+          </span>
+        )}
+        {item.stockUnit && (
+          <span className="text-[10px] bg-muted px-1.5 py-0.5 rounded text-muted-foreground">
+            {item.stockUnit}
+          </span>
+        )}
+        {quantity > 1 && (
+          <Badge
+            variant="secondary"
+            className="text-[10px] px-1.5 py-0 font-mono"
+          >
+            x{quantity}
+          </Badge>
+        )}
+        {typeof item.duration === "number" && item.duration > 0 && (
+          <span className="text-[11px] text-muted-foreground font-mono">
+            ({item.duration}m)
+          </span>
+        )}
+      </div>
+
+      {(item.attribution?.performedBy?.name ||
+        item.attribution?.soldBy?.name ||
+        item.attribution?.renewalHandler?.name) && (
+        <div className="flex items-center gap-2 flex-wrap text-[11px] text-muted-foreground">
+          {item.attribution?.performedBy?.name && (
+            <span className="inline-flex items-center gap-1 bg-muted/60 px-2 py-0.5 rounded-md">
+              <User className="h-3 w-3 shrink-0" />
+              Performed by: <strong className="text-foreground">{item.attribution.performedBy.name}</strong>
+            </span>
+          )}
+          {item.attribution?.soldBy?.name && (
+            <span className="inline-flex items-center gap-1 bg-muted/60 px-2 py-0.5 rounded-md">
+              <User className="h-3 w-3 shrink-0" />
+              Sold by: <strong className="text-foreground">{item.attribution.soldBy.name}</strong>
+            </span>
+          )}
+          {item.attribution?.renewalHandler?.name && (
+            <span className="inline-flex items-center gap-1 bg-muted/60 px-2 py-0.5 rounded-md">
+              <User className="h-3 w-3 shrink-0" />
+              Renewal by: <strong className="text-foreground">{item.attribution.renewalHandler.name}</strong>
+            </span>
+          )}
+        </div>
+      )}
+
+      {(isRedeemed || hasLineDiscounts) && (
+        <div className="flex items-center gap-2 flex-wrap">
+          {isRedeemed && (
+            <div className="inline-flex items-center gap-1.5 text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md">
+              <ShieldCheck className="h-3 w-3 shrink-0" />
+              <span>
+                Redeemed via{" "}
+                {displayCode && subTargetId ? (
+                  <Link
+                    href={`/subscriptions/${subTargetId}`}
+                    className="underline hover:opacity-80 font-bold"
+                  >
+                    {displayCode}
+                  </Link>
+                ) : (
+                  <span>{displayCode || "Subscription"}</span>
+                )}
+              </span>
+            </div>
+          )}
+
+          {hasLineDiscounts &&
+            itemDiscounts.map((disc, dIdx) => (
+              <div
+                key={disc.id || dIdx}
+                className="inline-flex items-center gap-1.5 text-[10px] text-purple-700 dark:text-purple-300 font-semibold bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 rounded-md"
+              >
+                <Tag className="h-3 w-3 shrink-0" />
+                <span>
+                  {disc.name || "Discount"}:{" "}
+                  <strong className="font-mono">
+                    -{formatCurrency(disc.calculatedDiscount ?? disc.amount ?? 0)}
+                  </strong>
+                </span>
+              </div>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+
   const openAttributionDialog = (item: InvoiceLineItem) => {
     const roles = getAttributionRoles(item);
     if (!roles.length) return;
@@ -959,119 +1115,14 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
 
                     {/* Service / Product Description with modern sub-capsule badge styling */}
                     <td className="py-3.5 px-4 align-middle">
-                      <div className="space-y-1.5">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-foreground text-sm tracking-tight">
-                            {item.name || item.productName || item.serviceName}
-                          </span>
-                          {item.lineType === "product" && (
-                            <Badge
-                              variant="outline"
-                              className="text-[10px] bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20 px-1.5 py-0"
-                            >
-                              Retail Product
-                            </Badge>
-                          )}
-                          {item.lineType === "subscription" && (
-                            <Badge
-                              variant="outline"
-                              className="text-[10px] bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20 px-1.5 py-0"
-                            >
-                              Subscription Package
-                            </Badge>
-                          )}
-                          {item.lineType === "membership" && (
-                            <Badge
-                              variant="outline"
-                              className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 px-1.5 py-0"
-                            >
-                              Membership ({item.membershipTierSnapshot || "VIP"}
-                              )
-                            </Badge>
-                          )}
-                          {item.isDiscountedByMembership && (
-                            <Badge
-                              variant="outline"
-                              className="text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20 px-1.5 py-0"
-                            >
-                              Member Benefit: -
-                              {formatCurrency(
-                                item.membershipDiscountAmount || 0,
-                              )}
-                            </Badge>
-                          )}
-                          {item.sku && (
-                            <span className="text-[11px] text-muted-foreground font-mono">
-                              SKU: {item.sku}
-                            </span>
-                          )}
-                          {item.stockUnit && (
-                            <span className="text-[10px] bg-muted px-1.5 py-0.5 rounded text-muted-foreground">
-                              {item.stockUnit}
-                            </span>
-                          )}
-                          {quantity > 1 && (
-                            <Badge
-                              variant="secondary"
-                              className="text-[10px] px-1.5 py-0 font-mono"
-                            >
-                              x{quantity}
-                            </Badge>
-                          )}
-                          {item.duration && (
-                            <span className="text-[11px] text-muted-foreground font-mono">
-                              ({item.duration}m)
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Subscription & Discount Capsule Badges */}
-                        {(isRedeemed || hasLineDiscounts) && (
-                          <div className="flex items-center gap-2 flex-wrap">
-                            {/* Subscription Capsule */}
-                            {isRedeemed && (
-                              <div className="inline-flex items-center gap-1.5 text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md">
-                                <ShieldCheck className="h-3 w-3 shrink-0" />
-                                <span>
-                                  Redeemed via{" "}
-                                  {displayCode && subTargetId ? (
-                                    <Link
-                                      href={`/subscriptions/${subTargetId}`}
-                                      className="underline hover:opacity-80 font-bold"
-                                    >
-                                      {displayCode}
-                                    </Link>
-                                  ) : (
-                                    <span>{displayCode || "Subscription"}</span>
-                                  )}
-                                </span>
-                              </div>
-                            )}
-
-                            {/* Line Discount Capsule */}
-                            {hasLineDiscounts &&
-                              itemDiscounts.map((disc, dIdx) => (
-                                <div
-                                  key={disc.id || dIdx}
-                                  className="inline-flex items-center gap-1.5 text-[10px] text-purple-700 dark:text-purple-300 font-semibold bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 rounded-md"
-                                >
-                                  <Tag className="h-3 w-3 shrink-0" />
-                                  <span>
-                                    {disc.name || "Discount"}:{" "}
-                                    <strong className="font-mono">
-                                      -
-                                      {formatCurrency(
-                                        disc.calculatedDiscount ??
-                                          disc.amount ??
-                                          0,
-                                      )}
-                                    </strong>
-                                  </span>
-                                </div>
-                              ))}
-                          </div>
-                        )}
-                      </div>
+                      {renderLineDescription(item, {
+                        quantity,
+                        isRedeemed,
+                        displayCode,
+                        subTargetId,
+                        hasLineDiscounts,
+                        itemDiscounts,
+                      })}
                     </td>
 
                     {/* Unit Price */}
@@ -1138,7 +1189,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                                 onClick={() => openAttributionDialog(item)}
                                 className="text-[10px] h-7 px-2"
                               >
-                                Source
+                                {getAttributionButtonLabel(item)}
                               </Button>
                             )}
                           {canCheckout && !isRedeemed && (
@@ -1213,69 +1264,14 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                     <span className="w-6 h-6 shrink-0 rounded-md bg-muted text-muted-foreground font-mono font-semibold text-[11px] flex items-center justify-center border border-border/60 mt-0.5">
                       {idx + 1}
                     </span>
-                    <div>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-bold text-foreground text-sm">
-                          {item.serviceName}
-                        </span>
-                        {quantity > 1 && (
-                          <Badge
-                            variant="secondary"
-                            className="text-[10px] px-1.5 py-0 font-mono"
-                          >
-                            x{quantity}
-                          </Badge>
-                        )}
-                        {item.duration && (
-                          <span className="text-[11px] text-muted-foreground font-mono">
-                            ({item.duration}m)
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Subscription Note */}
-                      {isRedeemed && (
-                        <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium flex items-center gap-1.5 mt-1">
-                          <ShieldCheck className="h-3 w-3 shrink-0" />
-                          <span>
-                            Redeemed via{" "}
-                            {displayCode && subTargetId ? (
-                              <Link
-                                href={`/subscriptions/${subTargetId}`}
-                                className="underline hover:opacity-80 font-bold"
-                              >
-                                {displayCode}
-                              </Link>
-                            ) : (
-                              <span>{displayCode || "Subscription"}</span>
-                            )}
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Line Discount Note */}
-                      {hasLineDiscounts && (
-                        <div className="space-y-0.5 mt-1">
-                          {itemDiscounts.map((disc, dIdx) => (
-                            <div
-                              key={disc.id || dIdx}
-                              className="text-[11px] text-purple-700 dark:text-purple-300 font-medium flex items-center gap-1.5"
-                            >
-                              <Tag className="h-3 w-3 shrink-0" />
-                              <span>
-                                {disc.name || "Discount"}:{" "}
-                                <strong className="font-mono">
-                                  -
-                                  {formatCurrency(
-                                    disc.calculatedDiscount ?? disc.amount ?? 0,
-                                  )}
-                                </strong>
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                    {renderLineDescription(item, {
+                      quantity,
+                      isRedeemed,
+                      displayCode,
+                      subTargetId,
+                      hasLineDiscounts,
+                      itemDiscounts,
+                    })}
                   </div>
 
                   {isDraft && (
@@ -1288,7 +1284,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                             onClick={() => openAttributionDialog(item)}
                             className="text-[10px] h-7 px-2"
                           >
-                            Source
+                            {getAttributionButtonLabel(item)}
                           </Button>
                         )}
                       {canCheckout && !isRedeemed && (

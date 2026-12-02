@@ -65,6 +65,7 @@ const mockUser = {
     "billing.view",
     "billing.checkout",
     "billing.void",
+    "billing.attribution.correct",
     "payments.view",
     "payments.receive",
     "payments.refund",
@@ -938,7 +939,105 @@ describe("Billing UI Components & Financial Rules", () => {
       expect(screen.getAllByRole("button", { name: /Record Payment/i }).length).toBeGreaterThanOrEqual(1);
     });
 
+    it("renders retail product name without stray 0 duration and shows attribution chips with Edit Source label", () => {
+      const combinedDraftInvoice: Invoice = {
+        id: "inv-comb-1",
+        invoiceNumber: "INV-2026-COMB",
+        organizationId: "org-1",
+        branchId: "branch-1",
+        customerId: "cust-1",
+        appointmentId: "apt-1",
+        invoiceType: "combined",
+        status: "draft",
+        paymentStatus: "unpaid",
+        items: [
+          {
+            id: "line-svc",
+            lineType: "service",
+            serviceId: "srv-1",
+            serviceName: "Air Brush HD Party Make-up",
+            name: "Air Brush HD Party Make-up",
+            duration: 30,
+            unitPrice: 10000,
+            quantity: 1,
+            lineTotal: 10000,
+            isCoveredBySubscription: false,
+            subscriptionCoveredAmount: 0,
+            customerPayable: 9500,
+            attribution: {
+              performedBy: {
+                staffId: "stf-1",
+                name: "Seema Prabha",
+                staffCode: "STF-0004",
+              },
+              soldBy: null,
+              renewalHandler: null,
+            },
+          },
+          {
+            id: "line-prod",
+            lineType: "product",
+            productId: "prod-1",
+            productName: "OPI Infinite Shine ProStay Nail Lacquer",
+            name: "OPI Infinite Shine ProStay Nail Lacquer",
+            sku: "DEMO-RET-OPIR-015",
+            stockUnit: "bottle",
+            duration: 0,
+            unitPrice: 800,
+            quantity: 1,
+            lineTotal: 800,
+            isCoveredBySubscription: false,
+            subscriptionCoveredAmount: 0,
+            customerPayable: 760,
+            attribution: {
+              performedBy: null,
+              soldBy: {
+                staffId: "stf-1",
+                name: "Seema Prabha",
+                staffCode: "STF-0004",
+              },
+              renewalHandler: null,
+            },
+          },
+        ],
+        subtotal: 10800,
+        discountTotal: 540,
+        grossPayable: 10260,
+        subscriptionCoveredAmount: 0,
+        payableAmount: 10260,
+        amountPaid: 0,
+        amountDue: 10260,
+        createdAt: "2026-10-10T10:00:00Z",
+        updatedAt: "2026-10-10T10:00:00Z",
+      };
 
+      vi.mocked(useInvoice).mockReturnValueOnce({
+        data: combinedDraftInvoice,
+        isLoading: false,
+        isError: false,
+        refetch: vi.fn(),
+      } as unknown as ReturnType<typeof useInvoice>);
+      vi.mocked(useInvoicePayments).mockReturnValueOnce({
+        data: [],
+        isLoading: false,
+        isError: false,
+        refetch: vi.fn(),
+      } as unknown as ReturnType<typeof useInvoicePayments>);
+
+      renderWithProviders(<InvoiceDetailsPage id="inv-comb-1" />);
+
+      // Both desktop table and mobile card list render product name (never stray "0")
+      expect(
+        screen.getAllByText("OPI Infinite Shine ProStay Nail Lacquer").length,
+      ).toBeGreaterThanOrEqual(2);
+      expect(screen.queryByText("0")).toBeNull();
+
+      // Attribution chips and draft Edit Source button appear (only for eligible product line)
+      expect(screen.getAllByText(/Performed by:/i).length).toBeGreaterThanOrEqual(2);
+      expect(screen.getAllByText(/Sold by:/i).length).toBeGreaterThanOrEqual(2);
+      expect(screen.getAllByRole("button", { name: "Edit Source" })).toHaveLength(2);
+      expect(screen.queryByRole("button", { name: "Assign Source" })).toBeNull();
+    });
   });
 
   describe("VoidPaymentDialog Form Validation & Submission", () => {
