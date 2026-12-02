@@ -96,6 +96,23 @@ type CatalogTab =
   | "subscriptions"
   | "memberships";
 
+function IconActionTooltip({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="relative group/tip inline-flex">
+      {children}
+      <span className="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded bg-popover px-2 py-0.5 text-[10px] font-medium text-popover-foreground shadow-md border border-border opacity-0 transition-opacity group-hover/tip:opacity-100 z-20">
+        {label}
+      </span>
+    </div>
+  );
+}
+
 export function SalesWorkspaceView() {
   const router = useRouter();
   const dispatch = useDispatch();
@@ -247,15 +264,24 @@ export function SalesWorkspaceView() {
   );
 
   const activeSubscriptions: Subscription[] = useMemo(() => {
-    return (customerSubsData?.data || []).filter((sub: Subscription) => {
-      return sub.status === "active" || sub.status === "pending_payment";
-    });
+    return (customerSubsData?.data || [])
+      .filter((sub: Subscription) => {
+        return sub.status === "active" || sub.status === "pending_payment";
+      })
+      .sort((a: Subscription, b: Subscription) => {
+        const endA = a.endDate ? new Date(a.endDate).getTime() : Infinity;
+        const endB = b.endDate ? new Date(b.endDate).getTime() : Infinity;
+        if (endA !== endB) return endA - endB;
+        const createdA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const createdB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return createdA - createdB;
+      });
   }, [customerSubsData?.data]);
 
   // Automatically synchronize subscription coverage in the basket whenever customer subscriptions update
   React.useEffect(() => {
     if (
-      activeSubscriptions.length > 0 &&
+      customerSubsData &&
       (basket.walkinServiceLines.length > 0 ||
         basket.appointmentLines.length > 0)
     ) {
@@ -1192,49 +1218,73 @@ export function SalesWorkspaceView() {
 
                           <div className="flex items-center gap-1.5">
                             {!isCompleted ? (
-                              <Button
-                                variant="default"
-                                size="sm"
-                                onClick={() => handleCompleteAppointment(apt)}
-                                disabled={updateStatusMutation.isPending}
-                                className="h-7 text-[11px] px-2.5 gap-1 bg-blue-600 hover:bg-blue-700 text-white shadow-2xs font-semibold"
-                                title="Appointment must be completed before invoicing"
-                              >
-                                <CheckCircle2 className="h-3 w-3" />
-                                <span>Complete Booking</span>
-                              </Button>
+                              <IconActionTooltip label="Complete Booking">
+                                <Button
+                                  variant="default"
+                                  size="sm"
+                                  onClick={() => handleCompleteAppointment(apt)}
+                                  disabled={updateStatusMutation.isPending}
+                                  className="h-7 w-7 p-0 bg-blue-600 hover:bg-blue-700 text-white shadow-2xs"
+                                  aria-label="Complete Booking"
+                                  title="Complete Booking"
+                                >
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </IconActionTooltip>
                             ) : (
                               <>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() =>
-                                    handleDirectSeparateAppointmentInvoice(apt)
+                                <IconActionTooltip label="Bill Separate">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() =>
+                                      handleDirectSeparateAppointmentInvoice(apt)
+                                    }
+                                    className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                                    aria-label="Bill Separate"
+                                    title="Bill Separate"
+                                  >
+                                    <FileText className="h-3.5 w-3.5" />
+                                  </Button>
+                                </IconActionTooltip>
+                                <IconActionTooltip
+                                  label={
+                                    isSelected
+                                      ? "In Basket"
+                                      : hasDraft
+                                        ? "Resume Draft"
+                                        : "Add to Basket"
                                   }
-                                  className="h-7 text-[11px] px-2 text-muted-foreground hover:text-foreground"
                                 >
-                                  Bill Separate
-                                </Button>
-                                <Button
-                                  variant={isSelected ? "secondary" : "default"}
-                                  size="sm"
-                                  onClick={() => handleSelectAppointment(apt)}
-                                  className="h-7 text-[11px] px-2.5 gap-1"
-                                >
-                                  {isSelected ? (
-                                    <>
-                                      <Check className="h-3 w-3 text-emerald-600" />
-                                      <span>In Basket</span>
-                                    </>
-                                  ) : hasDraft ? (
-                                    <span>Resume Draft</span>
-                                  ) : (
-                                    <>
-                                      <Plus className="h-3 w-3" />
-                                      <span>Add to Basket</span>
-                                    </>
-                                  )}
-                                </Button>
+                                  <Button
+                                    variant={isSelected ? "secondary" : "default"}
+                                    size="sm"
+                                    onClick={() => handleSelectAppointment(apt)}
+                                    className="h-7 w-7 p-0"
+                                    aria-label={
+                                      isSelected
+                                        ? "In Basket"
+                                        : hasDraft
+                                          ? "Resume Draft"
+                                          : "Add to Basket"
+                                    }
+                                    title={
+                                      isSelected
+                                        ? "In Basket"
+                                        : hasDraft
+                                          ? "Resume Draft"
+                                          : "Add to Basket"
+                                    }
+                                  >
+                                    {isSelected ? (
+                                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                    ) : hasDraft ? (
+                                      <ShoppingBag className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <Plus className="h-3.5 w-3.5" />
+                                    )}
+                                  </Button>
+                                </IconActionTooltip>
                               </>
                             )}
                           </div>

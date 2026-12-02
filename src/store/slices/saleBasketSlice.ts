@@ -375,15 +375,25 @@ export const saleBasketSlice = createSlice({
         if (!apt.serviceId) continue;
         const pool = remainingEntitlements.get(apt.serviceId);
         if (pool && pool.length > 0) {
-          const firstAvailable = pool.find((item) => item.remaining > 0);
-          if (firstAvailable) {
+          const existingMatch = apt.appliedSubscriptionId
+            ? pool.find(
+                (item) =>
+                  item.id === apt.appliedSubscriptionId && item.remaining > 0,
+              )
+            : undefined;
+          const chosen =
+            existingMatch || pool.find((item) => item.remaining > 0);
+          if (chosen) {
             apt.isCoveredBySubscription = true;
-            apt.appliedSubscriptionId = firstAvailable.id;
-            apt.subscriptionCode = firstAvailable.code;
-            firstAvailable.remaining -= apt.quantity;
+            apt.appliedSubscriptionId = chosen.id;
+            apt.subscriptionCode = chosen.code;
+            chosen.remaining -= apt.quantity;
             continue;
           }
         }
+        apt.isCoveredBySubscription = false;
+        apt.appliedSubscriptionId = null;
+        apt.subscriptionCode = null;
       }
 
       savePersistedState(state);
