@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -370,7 +370,8 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
             variant="outline"
             className="text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20 px-1.5 py-0"
           >
-            Member Benefit: -{formatCurrency(item.membershipDiscountAmount || 0)}
+            Member Benefit: -
+            {formatCurrency(item.membershipDiscountAmount || 0)}
           </Badge>
         )}
         {item.sku && (
@@ -405,19 +406,28 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
           {item.attribution?.performedBy?.name && (
             <span className="inline-flex items-center gap-1 bg-muted/60 px-2 py-0.5 rounded-md">
               <User className="h-3 w-3 shrink-0" />
-              Performed by: <strong className="text-foreground">{item.attribution.performedBy.name}</strong>
+              Performed by:{" "}
+              <strong className="text-foreground">
+                {item.attribution.performedBy.name}
+              </strong>
             </span>
           )}
           {item.attribution?.soldBy?.name && (
             <span className="inline-flex items-center gap-1 bg-muted/60 px-2 py-0.5 rounded-md">
               <User className="h-3 w-3 shrink-0" />
-              Sold by: <strong className="text-foreground">{item.attribution.soldBy.name}</strong>
+              Sold by:{" "}
+              <strong className="text-foreground">
+                {item.attribution.soldBy.name}
+              </strong>
             </span>
           )}
           {item.attribution?.renewalHandler?.name && (
             <span className="inline-flex items-center gap-1 bg-muted/60 px-2 py-0.5 rounded-md">
               <User className="h-3 w-3 shrink-0" />
-              Renewal by: <strong className="text-foreground">{item.attribution.renewalHandler.name}</strong>
+              Renewal by:{" "}
+              <strong className="text-foreground">
+                {item.attribution.renewalHandler.name}
+              </strong>
             </span>
           )}
         </div>
@@ -454,7 +464,10 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                 <span>
                   {disc.name || "Discount"}:{" "}
                   <strong className="font-mono">
-                    -{formatCurrency(disc.calculatedDiscount ?? disc.amount ?? 0)}
+                    -
+                    {formatCurrency(
+                      disc.calculatedDiscount ?? disc.amount ?? 0,
+                    )}
                   </strong>
                 </span>
               </div>
@@ -904,7 +917,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                     invoice.coupon.calculatedDiscountAmount > 0 && (
                       <div className="flex justify-between text-emerald-600 dark:text-emerald-400 pl-3 text-xs items-center py-0.5 bg-emerald-500/10 rounded-md font-medium">
                         <span className="flex items-center gap-1 font-mono">
-                          â†³ Coupon (
+                          Coupon (
                           {invoice.coupon.codeUpper || invoice.coupon.code})
                         </span>
                         <span className="font-semibold font-mono">
@@ -919,7 +932,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                   {invoice.lineDiscountsTotal !== undefined &&
                     invoice.lineDiscountsTotal > 0 && (
                       <div className="flex justify-between text-muted-foreground pl-3 text-xs items-center py-0.5 bg-muted/20 rounded-md">
-                        <span>â†³ Manual Line Discounts</span>
+                        <span>Manual Line Discounts</span>
                         <span className="font-medium text-foreground font-mono">
                           -{formatCurrency(invoice.lineDiscountsTotal)}
                         </span>
@@ -929,7 +942,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                   {invoice.invoiceDiscountsTotal !== undefined &&
                     invoice.invoiceDiscountsTotal > 0 && (
                       <div className="flex justify-between text-muted-foreground pl-3 text-xs items-center py-0.5 bg-muted/20 rounded-md">
-                        <span>â†³ Manual Invoice Discounts</span>
+                        <span>Manual Invoice Discounts</span>
                         <span className="font-medium text-foreground font-mono">
                           -{formatCurrency(invoice.invoiceDiscountsTotal)}
                         </span>
