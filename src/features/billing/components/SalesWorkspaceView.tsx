@@ -218,6 +218,7 @@ export function SalesWorkspaceView() {
     useSubscriptions(
       {
         isInvoiced: "false",
+        status: "pending_payment",
         customerId: currentCustomerId || undefined,
         limit: 50,
       },
