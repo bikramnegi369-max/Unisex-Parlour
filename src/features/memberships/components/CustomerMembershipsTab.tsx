@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -139,18 +139,19 @@ export function CustomerMembershipsTab({
 
   const searchParams = useSearchParams();
   const membershipIdParam = searchParams.get("membershipId");
+  const [dismissedDeepLink, setDismissedDeepLink] = useState(false);
 
-  useEffect(() => {
-    if (!membershipIdParam || !data?.data?.length) return;
-    const found = data.data.find(
-      (m: CustomerMembership) =>
-        m.id === membershipIdParam ||
-        (m as { _id?: string })._id === membershipIdParam,
-    );
-    if (found) {
-      setSelectedDetailsMembership(found);
-    }
-  }, [membershipIdParam, data?.data]);
+  const deepLinkedMembership =
+    !dismissedDeepLink && membershipIdParam && data?.data?.length
+      ? data.data.find(
+          (m: CustomerMembership) =>
+            m.id === membershipIdParam ||
+            (m as { _id?: string })._id === membershipIdParam,
+        ) || null
+      : null;
+
+  const activeDetailsMembership =
+    selectedDetailsMembership || deepLinkedMembership;
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -476,11 +477,14 @@ export function CustomerMembershipsTab({
       )}
 
       {/* Complete Customer Membership Details Modal */}
-      {selectedDetailsMembership && (
+      {activeDetailsMembership && (
         <CustomerMembershipDetailsModal
-          isOpen={Boolean(selectedDetailsMembership)}
-          onClose={() => setSelectedDetailsMembership(null)}
-          membership={selectedDetailsMembership}
+          isOpen={Boolean(activeDetailsMembership)}
+          onClose={() => {
+            setSelectedDetailsMembership(null);
+            setDismissedDeepLink(true);
+          }}
+          membership={activeDetailsMembership}
         />
       )}
 

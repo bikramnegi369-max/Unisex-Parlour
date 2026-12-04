@@ -67,6 +67,7 @@ export interface MembershipMember {
 export interface CustomerMembership {
   id: string;
   _id?: string;
+  members?: MembershipMember[];
   organizationId: string;
   customerId: string | { id?: string; _id?: string; name?: string; phone?: string; email?: string };
   customer?: { id: string; name: string; phone: string; email?: string };
