@@ -141,7 +141,7 @@ export function CustomerMembershipsTab({
   const membershipIdParam = searchParams.get("membershipId");
   const [dismissedDeepLink, setDismissedDeepLink] = useState(false);
 
-  const deepLinkedMembership =
+  const deepLinkedFromList =
     !dismissedDeepLink && membershipIdParam && data?.data?.length
       ? data.data.find(
           (m: CustomerMembership) =>
@@ -150,8 +150,14 @@ export function CustomerMembershipsTab({
         ) || null
       : null;
 
+  const { data: deepLinkedFetched } = useCustomerMembership(
+    !dismissedDeepLink && membershipIdParam && !deepLinkedFromList
+      ? membershipIdParam
+      : "",
+  );
+
   const activeDetailsMembership =
-    selectedDetailsMembership || deepLinkedMembership;
+    selectedDetailsMembership || deepLinkedFromList || deepLinkedFetched || null;
 
   const getStatusBadge = (status: string) => {
     switch (status) {
