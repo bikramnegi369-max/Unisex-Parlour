@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useDebounce } from "@/hooks/useDebounce";
 import {
   useCustomerMemberships,
+  useCustomerMembership,
   useCancelBeneficiaryMembership,
 } from "../hooks/useMemberships";
 import { Badge } from "@/components/ui/badge";
