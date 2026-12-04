@@ -29,6 +29,7 @@ export const mapPlanKeys = (p: RawMembershipPlan): MembershipPlan => ({
 export const mapCustomerMembershipKeys = (
   m: RawCustomerMembership,
 ): CustomerMembership => {
+  if (!m) return m as unknown as CustomerMembership;
   const customerObj =
     typeof m.customerId === "object" && m.customerId !== null
       ? m.customerId
