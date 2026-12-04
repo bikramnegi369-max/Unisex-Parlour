@@ -366,13 +366,26 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
           </Badge>
         )}
         {item.isDiscountedByMembership && (
-          <Badge
-            variant="outline"
-            className="text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20 px-1.5 py-0"
-          >
-            Member Benefit: -
-            {formatCurrency(item.membershipDiscountAmount || 0)}
-          </Badge>
+          item.appliedCustomerMembershipId ? (
+            <Link
+              href={`/memberships?membershipId=${item.appliedCustomerMembershipId}`}
+              className="inline-flex items-center gap-1 text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25 hover:bg-amber-500/20 px-1.5 py-0.5 rounded-md font-medium transition-colors"
+              title="View applied membership details"
+            >
+              <span>
+                Member Benefit: -{formatCurrency(item.membershipDiscountAmount || 0)}
+              </span>
+              <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+            </Link>
+          ) : (
+            <Badge
+              variant="outline"
+              className="text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20 px-1.5 py-0"
+            >
+              Member Benefit: -
+              {formatCurrency(item.membershipDiscountAmount || 0)}
+            </Badge>
+          )
         )}
         {item.sku && (
           <span className="text-[11px] text-muted-foreground font-mono">
