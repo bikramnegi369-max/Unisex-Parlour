@@ -53,6 +53,17 @@ export interface MembershipPurchaseGroup {
   members: CustomerMembership[];
 }
 
+export interface MembershipMember {
+  _id?: string;
+  id?: string;
+  customerId: string | { _id: string; name: string; phone?: string; email?: string };
+  status?: MembershipStatus;
+  isPrimary?: boolean;
+  permittedBranchIds?: string[];
+  benefits?: MembershipBenefits;
+  notes?: string;
+}
+
 export interface CustomerMembership {
   id: string;
   _id?: string;

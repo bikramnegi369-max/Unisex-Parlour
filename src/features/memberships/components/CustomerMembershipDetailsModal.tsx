@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,19 @@ import {
   History,
   BellRing,
   AlertCircle,
+  CheckCircle2,
+  Ban,
+  Sparkles,
 } from "lucide-react";
+
+type BenefitRefItem = string | { _id?: string; id?: string; name?: string };
+
+function resolveBenefitItemLabel(item: BenefitRefItem): string {
+  if (typeof item === "string") {
+    return item.length > 10 ? `#${item.slice(-6)}` : item;
+  }
+  return item?.name || (item?._id ? `#${item._id.slice(-6)}` : "Unknown");
+}
 
 interface CustomerMembershipDetailsModalProps {
   isOpen: boolean;
@@ -49,6 +61,20 @@ export function CustomerMembershipDetailsModal({
   const [selectedMemberTab, setSelectedMemberTab] = useState<number>(0);
   const [activeView, setActiveView] = useState<"details" | "usage">("details");
   const [reminderMessage, setReminderMessage] = useState<string | null>(null);
+
+  // Sync selected beneficiary tab to the clicked membership when modal opens or group loads
+  useEffect(() => {
+    if (!isOpen || !membership?.id || !purchaseGroup?.members?.length) {
+      setSelectedMemberTab(0);
+      return;
+    }
+    const idx = purchaseGroup.members.findIndex(
+      (m: CustomerMembership) =>
+        m.id === membership.id ||
+        (m as { _id?: string })._id === membership.id,
+    );
+    setSelectedMemberTab(idx >= 0 ? idx : 0);
+  }, [isOpen, membership?.id, purchaseGroup?.members]);
 
   // Authoritative Membership Usage History query
   const { data: usageData, isLoading: isLoadingUsage } =
@@ -138,14 +164,16 @@ export function CustomerMembershipDetailsModal({
       (activeMember.payerCustomerId as { _id?: string; id?: string })._id ===
         (activeMember.customerId as { _id?: string; id?: string })._id);
 
-  const permittedBranchNames = (membership.permittedBranchIds || []).map(
-    (bId) => {
-      const found = branches.find(
-        (b) => b.id === bId || (b as { _id?: string })._id === bId,
-      );
-      return found ? found.name : bId;
-    },
-  );
+  const permittedBranchNames = (
+    activeMember.permittedBranchIds ||
+    membership.permittedBranchIds ||
+    []
+  ).map((bId) => {
+    const found = branches.find(
+      (b) => b.id === bId || (b as { _id?: string })._id === bId,
+    );
+    return found ? found.name : bId;
+  });
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -180,21 +208,28 @@ export function CustomerMembershipDetailsModal({
     }
   };
 
+  const activeInvoiceRef = activeMember.invoiceId ?? membership.invoiceId;
   const invoiceObj =
-    typeof membership.invoiceId === "object" && membership.invoiceId !== null
-      ? membership.invoiceId
+    typeof activeInvoiceRef === "object" && activeInvoiceRef !== null
+      ? activeInvoiceRef
       : null;
   const invoiceIdStr = invoiceObj
     ? invoiceObj.id || invoiceObj._id
-    : typeof membership.invoiceId === "string"
-      ? membership.invoiceId
+    : typeof activeInvoiceRef === "string"
+      ? activeInvoiceRef
       : null;
   const invoiceNumber =
     invoiceObj?.invoiceNumber ||
     (invoiceIdStr ? `#${invoiceIdStr.slice(-6).toUpperCase()}` : null);
   const invoicePaymentStatus =
     invoiceObj?.paymentStatus ||
-    (membership.status === "active" ? "paid" : "unpaid");
+    (activeMember.status === "active" ? "paid" : "unpaid");
+
+  const soldByStaff = (
+    activeMember as CustomerMembership & {
+      attribution?: { soldBy?: { name?: string; staffCode?: string } };
+    }
+  )?.attribution?.soldBy;
 
   return (
     <Dialog
@@ -216,7 +251,7 @@ export function CustomerMembershipDetailsModal({
                   {planSnapshot.name}
                 </h3>
                 <p className="text-xs font-mono font-medium text-amber-700 dark:text-amber-400">
-                  {membership.membershipCode}
+                  {activeMember.membershipCode || membership.membershipCode}
                 </p>
               </div>
             </div>
@@ -228,7 +263,7 @@ export function CustomerMembershipDetailsModal({
             >
               {planSnapshot.tier} Tier
             </Badge>
-            {getStatusBadge(membership.status)}
+            {getStatusBadge(activeMember.status || membership.status)}
           </div>
         </div>
 
@@ -284,9 +319,26 @@ export function CustomerMembershipDetailsModal({
             {/* Multi-beneficiary group selector if >1 members */}
             {groupMembers.length > 1 && (
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-primary" />
-                  Enrolled Beneficiaries ({groupMembers.length})
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-primary" />
+                    Enrolled Beneficiaries ({groupMembers.length})
+                  </div>
+                  {purchaseGroup && (
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] font-medium border-border text-muted-foreground"
+                    >
+                      {purchaseGroup.enrolledCount ?? groupMembers.length} /{" "}
+                      {purchaseGroup.maxBeneficiaries ??
+                        planSnapshot.maxBeneficiaries ??
+                        groupMembers.length}{" "}
+                      Active
+                      {typeof purchaseGroup.availableSlots === "number" &&
+                        purchaseGroup.availableSlots > 0 &&
+                        ` • ${purchaseGroup.availableSlots} Slot${purchaseGroup.availableSlots === 1 ? "" : "s"} Available`}
+                    </Badge>
+                  )}
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   {groupMembers.map((m: CustomerMembership, idx: number) => {
@@ -478,58 +530,180 @@ export function CustomerMembershipDetailsModal({
                       </span>
                     )}
                   </div>
+                  {soldByStaff?.name && (
+                    <div className="pt-1 border-t border-border/50">
+                      <span className="text-muted-foreground block text-[11px]">
+                        Sold By
+                      </span>
+                      <span className="text-[11px] font-medium text-foreground">
+                        {soldByStaff.name}
+                        {soldByStaff.staffCode && (
+                          <span className="text-muted-foreground font-mono ml-1">
+                            ({soldByStaff.staffCode})
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
 
             {/* Benefits & Discount Rules */}
-            <div className="p-4 rounded-xl border bg-card space-y-3">
-              <div className="text-xs font-bold text-foreground flex items-center gap-1.5 pb-2 border-b border-border">
-                <Percent className="w-3.5 h-3.5 text-primary" /> Configured
-                Benefits & Privileges
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="p-3 rounded-lg bg-muted/30 border space-y-1">
-                  <span className="text-muted-foreground text-[11px]">
-                    Service Discount
-                  </span>
-                  <div className="text-base font-bold text-foreground">
-                    {activeMemberBenefits?.serviceDiscountPercentage ?? 0}% OFF
-                  </div>
-                  <span className="text-[10px] text-muted-foreground">
-                    Applies automatically to salon treatments & services in
-                    basket
-                  </span>
-                </div>
-                <div className="p-3 rounded-lg bg-muted/30 border space-y-1">
-                  <span className="text-muted-foreground text-[11px]">
-                    Retail Product Discount
-                  </span>
-                  <div className="text-base font-bold text-foreground">
-                    {activeMemberBenefits?.productDiscountPercentage ?? 0}% OFF
-                  </div>
-                  <span className="text-[10px] text-muted-foreground">
-                    Applies automatically to retail inventory items in basket
-                  </span>
-                </div>
-              </div>
+            {(() => {
+              const eligibleServices = (
+                (activeMemberBenefits as { eligibleServiceIds?: BenefitRefItem[] })
+                  ?.eligibleServiceIds || []
+              ).map(resolveBenefitItemLabel);
+              const eligibleCategories = (
+                (
+                  activeMemberBenefits as {
+                    eligibleServiceCategoryIds?: BenefitRefItem[];
+                  }
+                )?.eligibleServiceCategoryIds || []
+              ).map(resolveBenefitItemLabel);
+              const excludedServices = (
+                (activeMemberBenefits as { excludedServiceIds?: BenefitRefItem[] })
+                  ?.excludedServiceIds || []
+              ).map(resolveBenefitItemLabel);
+              const excludedCategories = (
+                (
+                  activeMemberBenefits as {
+                    excludedServiceCategoryIds?: BenefitRefItem[];
+                  }
+                )?.excludedServiceCategoryIds || []
+              ).map(resolveBenefitItemLabel);
 
-              {Array.isArray(activeMemberBenefits?.complimentaryPerks) &&
-                activeMemberBenefits.complimentaryPerks.length > 0 && (
-                  <div className="pt-2 border-t border-border/50">
-                    <span className="text-xs font-semibold text-muted-foreground block mb-1">
-                      Complimentary Perks & Benefits:
+              const hasScopedEligibility =
+                eligibleServices.length > 0 || eligibleCategories.length > 0;
+              const hasExclusions =
+                excludedServices.length > 0 || excludedCategories.length > 0;
+              const scopedCount =
+                eligibleServices.length + eligibleCategories.length;
+
+              return (
+                <div className="p-4 rounded-xl border bg-card space-y-3">
+                  <div className="text-xs font-bold text-foreground flex items-center justify-between gap-1.5 pb-2 border-b border-border">
+                    <span className="flex items-center gap-1.5">
+                      <Percent className="w-3.5 h-3.5 text-primary" />{" "}
+                      Configured Benefits & Privileges
                     </span>
-                    <ul className="list-disc list-inside text-xs space-y-0.5 text-foreground">
-                      {activeMemberBenefits.complimentaryPerks.map(
-                        (perk: string, i: number) => (
-                          <li key={i}>{perk}</li>
-                        ),
-                      )}
-                    </ul>
+                    <span className="text-[11px] font-normal text-muted-foreground">
+                      For {currentMemberName}
+                    </span>
                   </div>
-                )}
-            </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    {/* Service Discount Card */}
+                    <div className="p-3 rounded-lg bg-muted/30 border space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground text-[11px] font-medium">
+                          Service Discount
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] px-1.5 py-0 h-4 ${
+                            hasScopedEligibility
+                              ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                              : "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                          }`}
+                        >
+                          {hasScopedEligibility
+                            ? `Scoped (${scopedCount})`
+                            : "All Services"}
+                        </Badge>
+                      </div>
+                      <div className="text-base font-bold text-foreground">
+                        {activeMemberBenefits?.serviceDiscountPercentage ?? 0}%
+                        OFF
+                      </div>
+                      <p className="text-[10px] text-muted-foreground leading-relaxed">
+                        {hasScopedEligibility
+                          ? "Applies only to the eligible services/categories listed below:"
+                          : "Applies automatically to all salon treatments & services in basket."}
+                      </p>
+
+                      {hasScopedEligibility && (
+                        <div className="flex flex-wrap gap-1 pt-1">
+                          {[...eligibleCategories, ...eligibleServices]
+                            .slice(0, 4)
+                            .map((label, i) => (
+                              <span
+                                key={i}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-background border border-border text-[10px] font-medium text-foreground"
+                              >
+                                <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
+                                {label}
+                              </span>
+                            ))}
+                          {scopedCount > 4 && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-muted text-[10px] text-muted-foreground">
+                              +{scopedCount - 4} more
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {hasExclusions && (
+                        <div className="flex flex-wrap gap-1 pt-1 border-t border-border/50">
+                          {[...excludedCategories, ...excludedServices]
+                            .slice(0, 3)
+                            .map((label, i) => (
+                              <span
+                                key={i}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/20 text-[10px] text-rose-700 dark:text-rose-300"
+                              >
+                                <Ban className="w-2.5 h-2.5 shrink-0" />
+                                Excl: {label}
+                              </span>
+                            ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Retail Product Discount Card */}
+                    <div className="p-3 rounded-lg bg-muted/30 border space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground text-[11px] font-medium">
+                          Retail Product Discount
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] px-1.5 py-0 h-4 border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                        >
+                          All Products
+                        </Badge>
+                      </div>
+                      <div className="text-base font-bold text-foreground">
+                        {activeMemberBenefits?.productDiscountPercentage ?? 0}%
+                        OFF
+                      </div>
+                      <p className="text-[10px] text-muted-foreground leading-relaxed">
+                        Applies automatically to retail inventory items in
+                        basket (independent of service eligibility).
+                      </p>
+                    </div>
+                  </div>
+
+                  {Array.isArray(activeMemberBenefits?.complimentaryPerks) &&
+                    activeMemberBenefits.complimentaryPerks.length > 0 && (
+                      <div className="pt-2 border-t border-border/50">
+                        <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1 mb-1.5">
+                          <Sparkles className="w-3 h-3 text-amber-500" />
+                          Complimentary Perks & Benefits:
+                        </span>
+                        <ul className="list-disc list-inside text-xs space-y-0.5 text-foreground">
+                          {activeMemberBenefits.complimentaryPerks.map(
+                            (perk: string, i: number) => (
+                              <li key={i}>{perk}</li>
+                            ),
+                          )}
+                        </ul>
+                      </div>
+                    )}
+                </div>
+              );
+            })()}
 
             {/* Notes & Audit */}
             {membership.notes && (

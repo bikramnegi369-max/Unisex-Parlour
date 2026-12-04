@@ -254,8 +254,53 @@ export function CustomerMembershipsTab({
               </TableRow>
             ) : (
               data.data.map((m: CustomerMembership) => {
-                const benName = m.customer?.name || "Customer";
-                const isSelf = m.payerCustomerId === m.customerId;
+                const payerId =
+                  typeof m.payerCustomerId === "object" &&
+                  m.payerCustomerId !== null
+                    ? (m.payerCustomerId as { _id?: string; id?: string })._id ||
+                      (m.payerCustomerId as { _id?: string; id?: string }).id
+                    : m.payerCustomerId;
+
+                const nonPrimaryBeneficiaries = (m.members || []).filter(
+                  (mem) => {
+                    const memId =
+                      typeof mem.customerId === "object" &&
+                      mem.customerId !== null
+                        ? mem.customerId._id
+                        : mem.customerId;
+                    return !mem.isPrimary && memId !== payerId;
+                  },
+                );
+
+                const primaryCustomerId =
+                  typeof m.customerId === "object" && m.customerId !== null
+                    ? (m.customerId as { _id?: string; id?: string })._id ||
+                      (m.customerId as { _id?: string; id?: string }).id
+                    : m.customerId;
+
+                const isSelf =
+                  nonPrimaryBeneficiaries.length === 0 &&
+                  payerId === primaryCustomerId;
+
+                const firstBen = nonPrimaryBeneficiaries[0];
+                const firstBenObj =
+                  firstBen &&
+                  typeof firstBen.customerId === "object" &&
+                  firstBen.customerId !== null
+                    ? firstBen.customerId
+                    : null;
+
+                const benName = isSelf
+                  ? null
+                  : firstBen
+                    ? firstBenObj?.name || "Beneficiary"
+                    : m.customer?.name || "Customer";
+                const benPhone = isSelf
+                  ? null
+                  : firstBen
+                    ? firstBenObj?.phone
+                    : m.customer?.phone;
+
                 const canCancel =
                   m.status === "active" || m.status === "pending_payment";
                 const invoiceId =
@@ -277,14 +322,31 @@ export function CustomerMembershipsTab({
                       </div>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      <div className="font-medium text-sm">{benName}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {m.customer?.phone}
-                      </div>
+                      {benName ? (
+                        <>
+                          <div className="font-medium text-sm flex items-center gap-1.5">
+                            <span>{benName}</span>
+                            {nonPrimaryBeneficiaries.length > 1 && (
+                              <Badge variant="outline" className="text-[10px] px-1 py-0 h-4">
+                                +{nonPrimaryBeneficiaries.length - 1} more
+                              </Badge>
+                            )}
+                          </div>
+                          {benPhone && (
+                            <div className="text-xs text-muted-foreground">
+                              {benPhone}
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-xs text-muted-foreground italic">
+                          —
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       <div className="font-medium text-sm">
-                        {m.payer?.name || benName}
+                        {m.payer?.name || m.customer?.name || "Customer"}
                       </div>
                       <div className="text-xs text-muted-foreground">
                         {isSelf
