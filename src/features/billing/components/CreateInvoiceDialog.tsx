@@ -439,16 +439,27 @@ export function CreateInvoiceDialog({
 
   const preliminaryBillAmount = Math.max(0, subtotal - subscriptionCoveredAmount - membershipDiscountPreview);
 
-  const { data: previewData, isLoading: isPreviewLoading } = useRedemptionPreview(
-    customerId && debouncedLoyaltyPoints > 0
+  const {
+    data: previewData,
+    isLoading: isPreviewLoading,
+    error: previewError,
+  } = useRedemptionPreview(
+    customerId && preliminaryBillAmount > 0
       ? {
           customerId,
           billAmount: preliminaryBillAmount,
-          pointsRequested: debouncedLoyaltyPoints,
+          ...(debouncedLoyaltyPoints > 0 ? { pointsRequested: debouncedLoyaltyPoints } : {}),
         }
       : null,
-    { enabled: Boolean(isOpen && customerId && debouncedLoyaltyPoints > 0) }
+    { enabled: Boolean(isOpen && customerId && preliminaryBillAmount > 0) }
   );
+
+  const maxRedeemablePoints =
+    previewData?.maxRedeemablePoints ?? (customer?.loyaltyPoints ?? 0);
+  const exceedsMaxRedeemable =
+    enteredLoyaltyPoints > 0 &&
+    previewData?.maxRedeemablePoints !== undefined &&
+    enteredLoyaltyPoints > previewData.maxRedeemablePoints;
 
   const estimatedPayable =
     previewData?.effectivePayable ??
@@ -1197,7 +1208,7 @@ export function CreateInvoiceDialog({
             )}
 
             {/* Loyalty Redemption */}
-            {previewData?.isEligible && (
+            {previewData?.isEligible && enteredLoyaltyPoints > 0 && !exceedsMaxRedeemable && (
               <div className="flex items-center justify-between text-primary font-medium">
                 <span className="flex items-center gap-1">
                   <Sparkles className="h-3.5 w-3.5" />
@@ -1217,20 +1228,40 @@ export function CreateInvoiceDialog({
                     <Sparkles className="h-3 w-3 text-primary" />
                     Redeem Loyalty Points
                   </span>
-                  <Badge variant="outline" className="text-[10px] text-primary border-primary/30">
-                    Available: {customer.loyaltyPoints ?? 0} pts
-                  </Badge>
+                  <div className="flex items-center gap-1.5">
+                    {previewData?.maxRedeemablePoints !== undefined && (
+                      <Badge variant="secondary" className="text-[10px]">
+                        Max for bill: {previewData.maxRedeemablePoints} pts
+                      </Badge>
+                    )}
+                    <Badge variant="outline" className="text-[10px] text-primary border-primary/30">
+                      Available: {customer.loyaltyPoints ?? 0} pts
+                    </Badge>
+                  </div>
                 </div>
 
                 <Input
                   type="number"
                   min="0"
-                  max={customer.loyaltyPoints ?? 0}
+                  max={maxRedeemablePoints}
                   step="1"
                   placeholder="Enter points to redeem..."
                   {...register("redeemLoyaltyPoints")}
                   className="text-xs h-8"
                 />
+
+                {exceedsMaxRedeemable && (
+                  <p className="text-[11px] text-destructive font-medium">
+                    Requested points ({enteredLoyaltyPoints}) exceeds maximum allowed for this bill (
+                    {previewData?.maxRedeemablePoints} pts).
+                  </p>
+                )}
+
+                {!exceedsMaxRedeemable && previewError && debouncedLoyaltyPoints > 0 && (
+                  <p className="text-[11px] text-destructive font-medium">
+                    {(previewError as Error)?.message || "Unable to preview loyalty redemption."}
+                  </p>
+                )}
 
                 {isPreviewLoading && (
                   <p className="text-[10px] text-muted-foreground italic">

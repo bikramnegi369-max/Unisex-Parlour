@@ -229,19 +229,19 @@ export function SaleBasketPanel({
     const available = customer?.loyaltyPoints ?? 0;
     if (
       available < minThresholdPoints ||
-      totals.grossPayable <= 0 ||
+      totals.payableAmount <= 0 ||
       redemptionRate <= 0
     ) {
       return 0;
     }
     const maxDiscountAllowed =
-      (totals.grossPayable * maxRedemptionPercentage) / 100;
+      (totals.payableAmount * maxRedemptionPercentage) / 100;
     const maxPointsByBill = Math.floor(maxDiscountAllowed / redemptionRate);
     return Math.min(available, maxPointsByBill);
   }, [
     customer?.loyaltyPoints,
     minThresholdPoints,
-    totals.grossPayable,
+    totals.payableAmount,
     maxRedemptionPercentage,
     redemptionRate,
   ]);
@@ -300,12 +300,12 @@ export function SaleBasketPanel({
     }
     return {
       customerId: customerIdForPreview,
-      billAmount: totals.grossPayable,
+      billAmount: totals.payableAmount,
       pointsRequested: basket.redeemLoyaltyPoints,
     };
   }, [
     customerIdForPreview,
-    totals.grossPayable,
+    totals.payableAmount,
     basket.redeemLoyaltyPoints,
     isRedemptionPointsValid,
   ]);
