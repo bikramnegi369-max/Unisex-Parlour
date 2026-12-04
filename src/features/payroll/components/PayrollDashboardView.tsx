@@ -3,7 +3,12 @@
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { payrollApi, PayrollRecord, PayrollPeriod } from "../api/payroll.api";
+import {
+  payrollApi,
+  PayrollRecord,
+  PayrollPeriod,
+  SkippedStaffInfo,
+} from "../api/payroll.api";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { useAuth } from "@/features/auth/hooks/useAuth";
@@ -235,11 +240,18 @@ export function PayrollDashboardView() {
     customEndDate.length > 0;
 
   // Mutations
+  const [skippedStaff, setSkippedStaff] = useState<SkippedStaffInfo[]>([]);
+
   const calculateMutation = useMutation({
     mutationFn: () =>
       payrollApi.calculatePayroll({ payrollPeriodId: selectedPeriodId }),
-    onSuccess: (data) => {
-      toast.success(`Calculated payroll for ${data.length} staff member(s)`);
+    onSuccess: ({ records: calculated, skippedStaff: skipped }) => {
+      setSkippedStaff(skipped);
+      toast.success(
+        `Calculated payroll for ${calculated.length} staff member(s)${
+          skipped.length > 0 ? ` (${skipped.length} skipped)` : ""
+        }`,
+      );
       queryClient.invalidateQueries({ queryKey: ["payroll", "records"] });
     },
     onError: (err: unknown) => {
@@ -1055,6 +1067,37 @@ export function PayrollDashboardView() {
                 <strong>{pagination.total}</strong> records
               </div>
             </div>
+
+            {skippedStaff.length > 0 && (
+              <div
+                role="status"
+                className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-amber-900 space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-semibold">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>
+                      {skippedStaff.length} staff member(s) skipped during payroll calculation
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSkippedStaff([])}
+                    className="text-[11px] font-medium text-amber-700 hover:text-amber-900 underline"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+                <ul className="list-disc pl-6 space-y-0.5 text-amber-800">
+                  {skippedStaff.map((item) => (
+                    <li key={item.staffId}>
+                      <span className="font-semibold">{item.name}</span>
+                      {item.staffCode ? ` (${item.staffCode})` : ""}: {item.reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* Main Table */}
             {isRecordsError ? (

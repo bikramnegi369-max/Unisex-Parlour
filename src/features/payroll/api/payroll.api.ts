@@ -181,6 +181,18 @@ export interface ListRecordsResponse {
   };
 }
 
+export interface SkippedStaffInfo {
+  staffId: string;
+  name: string;
+  staffCode?: string | null;
+  reason: string;
+}
+
+export interface PayrollCalculationResult {
+  records: PayrollRecord[];
+  skippedStaff: SkippedStaffInfo[];
+}
+
 export const payrollApi = {
   // Salary Structure
   setSalaryStructure: async (
@@ -228,11 +240,14 @@ export const payrollApi = {
   calculatePayroll: async (data: {
     payrollPeriodId: string;
     staffIds?: string[];
-  }): Promise<PayrollRecord[]> => {
+  }): Promise<PayrollCalculationResult> => {
     const res = await apiClient.post("/payroll/calculate", data, {
       branchScope: "current",
     });
-    return res.data.data;
+    return {
+      records: res.data.data || [],
+      skippedStaff: res.data.skippedStaff || [],
+    };
   },
 
   // Lifecycle transitions
