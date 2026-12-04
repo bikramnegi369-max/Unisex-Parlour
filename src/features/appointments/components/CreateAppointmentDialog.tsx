@@ -139,6 +139,7 @@ interface CustomServiceBookingSummaryRowProps {
   onRemove: (index: number) => void;
   memberDiscountPercentage?: number;
   isMemberEligible?: boolean;
+  membershipCode?: string;
 }
 
 const CustomServiceBookingSummaryRow = React.memo(
@@ -149,6 +150,7 @@ const CustomServiceBookingSummaryRow = React.memo(
     onRemove,
     memberDiscountPercentage = 0,
     isMemberEligible = false,
+    membershipCode,
   }: CustomServiceBookingSummaryRowProps) {
     const customName = item.name || "Custom Service";
     const customDuration = Number(item.duration) || 0;
@@ -237,6 +239,28 @@ const CustomServiceBookingSummaryRow = React.memo(
             )}
           </div>
         </div>
+
+        {/* Row 3: Dedicated Membership Discount Line */}
+        {isMemberEligible && memberDiscountPercentage > 0 && (
+          <div className="flex items-center justify-between pt-1.5 mt-1.5 border-t border-amber-500/20 text-[11px]">
+            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold">
+              <Sparkles className="h-3 w-3 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span className="font-mono">
+                {membershipCode || "Membership"}
+              </span>
+            </span>
+            <span className="text-amber-700 dark:text-amber-300 font-semibold whitespace-nowrap">
+              -{memberDiscountPercentage}% (-
+              {formatCurrency(
+                Math.max(
+                  0,
+                  Number((customPrice - discountedPrice).toFixed(2)),
+                ),
+              )}
+              )
+            </span>
+          </div>
+        )}
       </div>
     );
   },
@@ -281,6 +305,7 @@ interface RegisteredServiceBookingSummaryRowProps {
   onToggleSubscription: (serviceId: string, subId: string | null) => void;
   memberDiscountPercentage?: number;
   isMemberEligible?: boolean;
+  membershipCode?: string;
 }
 
 const RegisteredServiceBookingSummaryRow = React.memo(
@@ -293,6 +318,7 @@ const RegisteredServiceBookingSummaryRow = React.memo(
     onToggleSubscription,
     memberDiscountPercentage = 0,
     isMemberEligible = false,
+    membershipCode,
   }: RegisteredServiceBookingSummaryRowProps) {
     const srvName = serviceObj?.name || registeredItem.serviceId;
     const basePrice = serviceObj?.pricing?.basePrice ?? 0;
@@ -490,12 +516,6 @@ const RegisteredServiceBookingSummaryRow = React.memo(
                 </div>
               </div>
             )}
-            {!hasSub && isMemberEligible && memberDiscountPercentage > 0 && (
-              <span className="text-[10px] text-amber-700 dark:text-amber-300 font-semibold bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.2 rounded-full inline-flex items-center gap-1">
-                <Sparkles className="h-2.5 w-2.5 text-amber-600 dark:text-amber-400" />
-                Member: -{memberDiscountPercentage}%
-              </span>
-            )}
           </div>
 
           {/* Final Effective Line Amount: Anchored right */}
@@ -535,6 +555,33 @@ const RegisteredServiceBookingSummaryRow = React.memo(
             )}
           </div>
         </div>
+
+        {/* Row 3: Dedicated Membership Discount Line */}
+        {!hasSub && isMemberEligible && memberDiscountPercentage > 0 && (
+          <div className="flex items-center justify-between pt-1.5 mt-1.5 border-t border-amber-500/20 text-[11px]">
+            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold">
+              <Sparkles className="h-3 w-3 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span className="font-mono">
+                {membershipCode || "Membership"}
+              </span>
+            </span>
+            <span className="text-amber-700 dark:text-amber-300 font-semibold whitespace-nowrap">
+              -{memberDiscountPercentage}% (-
+              {formatCurrency(
+                Math.max(
+                  0,
+                  Number(
+                    (
+                      (currentEffectivePrice * memberDiscountPercentage) /
+                      100
+                    ).toFixed(2),
+                  ),
+                ),
+              )}
+              )
+            </span>
+          </div>
+        )}
       </div>
     );
   },
@@ -1272,19 +1319,48 @@ export function CreateAppointmentDialog({
     });
   }, [employees, selectedServiceIds, staffServicesMap, staffAvailabilityMap]);
 
-  // Derived active category: if "subscribed" is selected but customer has no active subscriptions, fall back to "all"
+  // Derived restricted membership eligible service IDs (only when membership has allowlist restrictions)
+  const restrictedMembershipServiceIds = useMemo<Set<string>>(() => {
+    const benefits = customerMembershipBenefits?.hasActiveMembership
+      ? customerMembershipBenefits.planSnapshot?.benefits
+      : null;
+    if (!benefits || !(benefits.serviceDiscountPercentage > 0)) {
+      return new Set();
+    }
+    const hasAllowlist =
+      (benefits.eligibleServiceIds?.length ?? 0) > 0 ||
+      (benefits.eligibleServiceCategoryIds?.length ?? 0) > 0;
+    if (!hasAllowlist) {
+      return new Set();
+    }
+    const ids = new Set<string>();
+    for (const s of services) {
+      if (isServiceEligibleForMembershipBenefits(s, benefits)) {
+        ids.add(s.id);
+      }
+    }
+    return ids;
+  }, [services, customerMembershipBenefits]);
+
+  // Derived active category: if "subscribed" or "membership" is selected but empty, fall back to "all"
   const activeCategoryId =
-    selectedCategoryId === "subscribed" && subscribedServiceIds.size === 0
+    (selectedCategoryId === "subscribed" && subscribedServiceIds.size === 0) ||
+    (selectedCategoryId === "membership" &&
+      restrictedMembershipServiceIds.size === 0)
       ? "all"
       : selectedCategoryId;
 
-  // Filter services by category pill + search text + selected filter + subscribed filter
+  // Filter services by category pill + search text + selected filter + subscribed/membership filter
   const filteredServices = useMemo<Service[]>(() => {
     let result = services;
     if (activeCategoryId === "selected") {
       result = result.filter((s: Service) => selectedServiceIds.includes(s.id));
     } else if (activeCategoryId === "subscribed") {
       result = result.filter((s: Service) => subscribedServiceIds.has(s.id));
+    } else if (activeCategoryId === "membership") {
+      result = result.filter((s: Service) =>
+        restrictedMembershipServiceIds.has(s.id),
+      );
     } else if (activeCategoryId !== "all") {
       result = result.filter((s: Service) => {
         const catId =
@@ -1390,12 +1466,23 @@ export function CreateAppointmentDialog({
       services: Service[];
     }[] = [];
 
-    // Special category grouping when filtered directly to "subscribed"
+    // Special category grouping when filtered directly to "subscribed" or "membership"
     if (activeCategoryId === "subscribed") {
       if (filteredServices.length > 0) {
         groups.push({
           categoryId: "subscribed",
           categoryName: "Subscribed Services",
+          services: filteredServices,
+        });
+      }
+      return groups;
+    }
+
+    if (activeCategoryId === "membership") {
+      if (filteredServices.length > 0) {
+        groups.push({
+          categoryId: "membership",
+          categoryName: "Membership Eligible Services",
           services: filteredServices,
         });
       }
@@ -2453,6 +2540,31 @@ export function CreateAppointmentDialog({
                     </button>
                   )}
 
+                  {/* Dedicated Membership Eligible Filter Pill (only for restricted memberships) */}
+                  {restrictedMembershipServiceIds.size > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategoryId("membership")}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer border flex items-center gap-1 shrink-0 ${
+                        activeCategoryId === "membership"
+                          ? "bg-amber-600 text-white border-amber-600 shadow-xs"
+                          : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/25"
+                      }`}
+                      title={`View services eligible for ${customerMembershipBenefits?.membershipCode || "membership"} discount`}
+                    >
+                      <Sparkles
+                        className={`h-3 w-3 stroke-2 ${
+                          activeCategoryId === "membership"
+                            ? "text-white"
+                            : "text-amber-600 dark:text-amber-300"
+                        }`}
+                      />
+                      <span>
+                        Membership ({restrictedMembershipServiceIds.size})
+                      </span>
+                    </button>
+                  )}
+
                   {selectedServiceIds.length > 0 && (
                     <button
                       type="button"
@@ -2551,6 +2663,8 @@ export function CreateAppointmentDialog({
                     ? "No services selected yet. Pick from the catalog to see them here."
                     : selectedCategoryId === "subscribed"
                       ? "No subscribed services found for this customer."
+                      : selectedCategoryId === "membership"
+                        ? "No membership-eligible services found for this customer."
                       : "No services found matching your filter."}
                 </div>
               ) : (
@@ -2561,6 +2675,7 @@ export function CreateAppointmentDialog({
                     const isSearchingActively = Boolean(serviceSearch.trim());
                     const isSubscribedView =
                       selectedCategoryId === "subscribed" ||
+                      selectedCategoryId === "membership" ||
                       selectedCategoryId === "selected";
                     const isSingleCategoryView =
                       selectedCategoryId !== "all" &&
@@ -3175,6 +3290,9 @@ export function CreateAppointmentDialog({
                             memberDiscountPercentage={
                               isCustomMemberEligible ? generalMemDiscountPct : 0
                             }
+                            membershipCode={
+                              customerMembershipBenefits?.membershipCode
+                            }
                           />
                         );
                       }
@@ -3219,6 +3337,9 @@ export function CreateAppointmentDialog({
                           }
                           isMemberEligible={isMemberEligible}
                           memberDiscountPercentage={memberDiscountPercentage}
+                          membershipCode={
+                            customerMembershipBenefits?.membershipCode
+                          }
                         />
                       );
                     })}
