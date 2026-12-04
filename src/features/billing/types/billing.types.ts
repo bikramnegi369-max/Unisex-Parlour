@@ -81,6 +81,7 @@ export interface InvoiceLineItem {
   subscriptionUsageId?: string | null;
   subscriptionCoveredAmount?: number;
   isDiscountedByMembership?: boolean;
+  appliedCustomerMembershipId?: string | null;
   membershipDiscountAmount?: number;
   customerPayable?: number;
   appliedDiscounts?: AppliedDiscount[];
