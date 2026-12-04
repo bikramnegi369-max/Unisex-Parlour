@@ -354,15 +354,15 @@ export function ManageMembershipBeneficiariesDialog({
                 </span>
 
                 <div className="space-y-2">
-                  {group?.members?.map((member: CustomerMembership, idx: number) => {
+                  {group?.members?.filter(Boolean).map((member: CustomerMembership, idx: number) => {
                     const custName =
-                      typeof member.customerId === "object"
+                      typeof member?.customerId === "object" && member.customerId !== null
                         ? (member.customerId as { name?: string })?.name
-                        : member.customer?.name || "Customer";
+                        : member?.customer?.name || "Customer";
                     const custPhone =
-                      typeof member.customerId === "object"
+                      typeof member?.customerId === "object" && member.customerId !== null
                         ? (member.customerId as { phone?: string })?.phone
-                        : member.customer?.phone || "";
+                        : member?.customer?.phone || "";
                     const isPayer =
                       (typeof member.payerCustomerId === "object"
                         ? (
