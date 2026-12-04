@@ -50,7 +50,10 @@ export const incentivesApi = {
   async getSummary(branchId?: string): Promise<IncentivesSummaryMetrics> {
     const response = await apiClient.get<SingleResponse<IncentivesSummaryMetrics>>(
       "/incentives/summary",
-      { params: branchId ? { branchId } : undefined },
+      {
+        params: branchId ? { branchId } : undefined,
+        branchScope: branchId ? { type: "branch", branchId } : "current",
+      },
     );
     return response.data.data;
   },
@@ -65,7 +68,7 @@ export const incentivesApi = {
   }): Promise<PaginatedResponse<IncentiveScheme>> {
     const response = await apiClient.get<PaginatedResponse<ApiDocument<IncentiveScheme>>>(
       "/incentives/schemes",
-      { params }
+      { params, branchScope: "current" }
     );
     return {
       ...response.data,
@@ -75,7 +78,8 @@ export const incentivesApi = {
 
   async getSchemeById(id: string): Promise<IncentiveScheme> {
     const response = await apiClient.get<SingleResponse<ApiDocument<IncentiveScheme>>>(
-      `/incentives/schemes/${id}`
+      `/incentives/schemes/${id}`,
+      { branchScope: "current" }
     );
     return normalizeDocumentId(response.data.data);
   },
@@ -83,7 +87,8 @@ export const incentivesApi = {
   async createScheme(payload: CreateIncentiveSchemeRequest): Promise<IncentiveScheme> {
     const response = await apiClient.post<SingleResponse<ApiDocument<IncentiveScheme>>>(
       "/incentives/schemes",
-      payload
+      payload,
+      { branchScope: "current" }
     );
     return normalizeDocumentId(response.data.data);
   },
@@ -94,28 +99,35 @@ export const incentivesApi = {
   ): Promise<IncentiveScheme> {
     const response = await apiClient.patch<SingleResponse<ApiDocument<IncentiveScheme>>>(
       `/incentives/schemes/${id}`,
-      payload
+      payload,
+      { branchScope: "current" }
     );
     return normalizeDocumentId(response.data.data);
   },
 
   async activateScheme(id: string): Promise<IncentiveScheme> {
     const response = await apiClient.post<SingleResponse<ApiDocument<IncentiveScheme>>>(
-      `/incentives/schemes/${id}/activate`
+      `/incentives/schemes/${id}/activate`,
+      undefined,
+      { branchScope: "current" }
     );
     return normalizeDocumentId(response.data.data);
   },
 
   async pauseScheme(id: string): Promise<IncentiveScheme> {
     const response = await apiClient.post<SingleResponse<ApiDocument<IncentiveScheme>>>(
-      `/incentives/schemes/${id}/pause`
+      `/incentives/schemes/${id}/pause`,
+      undefined,
+      { branchScope: "current" }
     );
     return normalizeDocumentId(response.data.data);
   },
 
   async archiveScheme(id: string): Promise<IncentiveScheme> {
     const response = await apiClient.post<SingleResponse<ApiDocument<IncentiveScheme>>>(
-      `/incentives/schemes/${id}/archive`
+      `/incentives/schemes/${id}/archive`,
+      undefined,
+      { branchScope: "current" }
     );
     return normalizeDocumentId(response.data.data);
   },
@@ -131,7 +143,7 @@ export const incentivesApi = {
   }): Promise<PaginatedResponse<SchemeAssignment>> {
     const response = await apiClient.get<PaginatedResponse<ApiDocument<SchemeAssignment>>>(
       "/incentives/assignments",
-      { params }
+      { params, branchScope: "current" }
     );
     return {
       ...response.data,
@@ -142,7 +154,8 @@ export const incentivesApi = {
   async createAssignment(payload: SchemeAssignmentRequest): Promise<SchemeAssignment> {
     const response = await apiClient.post<SingleResponse<ApiDocument<SchemeAssignment>>>(
       "/incentives/assignments",
-      payload
+      payload,
+      { branchScope: "current" }
     );
     return normalizeDocumentId(response.data.data);
   },
@@ -153,7 +166,8 @@ export const incentivesApi = {
   ): Promise<CalculationPreviewResponse> {
     const response = await apiClient.post<SingleResponse<CalculationPreviewResponse>>(
       "/incentives/preview",
-      payload
+      payload,
+      { branchScope: "current" }
     );
     return response.data.data;
   },
@@ -197,7 +211,12 @@ export const incentivesApi = {
   }): Promise<PaginatedResponse<IncentiveLedgerEntry>> {
     const response = await apiClient.get<PaginatedResponse<ApiDocument<IncentiveLedgerEntry>>>(
       "/incentives/ledger",
-      { params }
+      {
+        params,
+        branchScope: params?.branchId
+          ? { type: "branch", branchId: params.branchId }
+          : "current",
+      }
     );
     return {
       ...response.data,

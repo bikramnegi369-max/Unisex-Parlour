@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { incentivesApi } from "../api/incentives.api";
+import { useBranchContext } from "@/hooks/useBranchContext";
 import { Select } from "@/components/ui/select";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -21,6 +22,7 @@ interface LedgerTabProps {
 }
 
 export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches = [] }) => {
+  const { currentBranchId } = useBranchContext();
   const [page, setPage] = useState(1);
   const [staffId, setStaffId] = useState<string>("all");
   const [branchId, setBranchId] = useState<string>("all");
@@ -33,7 +35,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
     error,
     refetch,
   } = useQuery({
-    queryKey: ["incentives", "ledger", { page, staffId, branchId, entryType, fulfillmentStatus }],
+    queryKey: ["incentives", "ledger", { currentBranchId, page, staffId, branchId, entryType, fulfillmentStatus }],
     queryFn: () =>
       incentivesApi.listLedgerEntries({
         page,
