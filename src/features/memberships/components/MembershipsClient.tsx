@@ -2,7 +2,8 @@
 
 import { SectionTabs } from "@/components/ui/section-tabs";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { MembershipsOverviewTab } from "@/features/memberships/components/MembershipsOverviewTab";
 import { CustomerMembershipsTab } from "@/features/memberships/components/CustomerMembershipsTab";
 import { MembershipPlansTab } from "@/features/memberships/components/MembershipPlansTab";
@@ -35,9 +36,17 @@ import { toast } from "sonner";
 export function MembershipsClient() {
   const { user } = useAuth();
   const { currentBranchId, isAllBranchesSelected } = useBranchContext();
+  const searchParams = useSearchParams();
+  const membershipIdParam = searchParams.get("membershipId");
   const [activeTab, setActiveTab] = useState<
     "overview" | "memberships" | "plans"
-  >("overview");
+  >(membershipIdParam ? "memberships" : "overview");
+
+  useEffect(() => {
+    if (membershipIdParam) {
+      setActiveTab("memberships");
+    }
+  }, [membershipIdParam]);
   const [isSellOpen, setIsSellOpen] = useState(false);
   const [preselectedPlanId, setPreselectedPlanId] = useState<string | null>(
     null,

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -139,13 +140,43 @@ export function CustomerMembershipsTab({
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "active":
-        return (
+        const searchParams = useSearchParams();
+  const membershipIdParam = searchParams.get("membershipId");
+
+  useEffect(() => {
+    if (!membershipIdParam || !data?.data?.length) return;
+    const found = data.data.find(
+      (m: CustomerMembership) =>
+        m.id === membershipIdParam ||
+        (m as { _id?: string })._id === membershipIdParam,
+    );
+    if (found) {
+      setSelectedDetailsMembership(found);
+    }
+  }, [membershipIdParam, data?.data]);
+
+  return (
           <Badge className="bg-emerald-500/15 text-emerald-600 border-emerald-500/20 font-medium">
             <CheckCircle className="w-3 h-3 mr-1" /> Active
           </Badge>
         );
       case "pending_payment":
-        return (
+        const searchParams = useSearchParams();
+  const membershipIdParam = searchParams.get("membershipId");
+
+  useEffect(() => {
+    if (!membershipIdParam || !data?.data?.length) return;
+    const found = data.data.find(
+      (m: CustomerMembership) =>
+        m.id === membershipIdParam ||
+        (m as { _id?: string })._id === membershipIdParam,
+    );
+    if (found) {
+      setSelectedDetailsMembership(found);
+    }
+  }, [membershipIdParam, data?.data]);
+
+  return (
           <Badge
             variant="outline"
             className="text-amber-600 border-amber-500/20 font-medium"
@@ -154,13 +185,43 @@ export function CustomerMembershipsTab({
           </Badge>
         );
       case "expired":
-        return (
+        const searchParams = useSearchParams();
+  const membershipIdParam = searchParams.get("membershipId");
+
+  useEffect(() => {
+    if (!membershipIdParam || !data?.data?.length) return;
+    const found = data.data.find(
+      (m: CustomerMembership) =>
+        m.id === membershipIdParam ||
+        (m as { _id?: string })._id === membershipIdParam,
+    );
+    if (found) {
+      setSelectedDetailsMembership(found);
+    }
+  }, [membershipIdParam, data?.data]);
+
+  return (
           <Badge variant="secondary" className="text-muted-foreground">
             <Clock className="w-3 h-3 mr-1" /> Expired
           </Badge>
         );
       case "cancelled":
-        return (
+        const searchParams = useSearchParams();
+  const membershipIdParam = searchParams.get("membershipId");
+
+  useEffect(() => {
+    if (!membershipIdParam || !data?.data?.length) return;
+    const found = data.data.find(
+      (m: CustomerMembership) =>
+        m.id === membershipIdParam ||
+        (m as { _id?: string })._id === membershipIdParam,
+    );
+    if (found) {
+      setSelectedDetailsMembership(found);
+    }
+  }, [membershipIdParam, data?.data]);
+
+  return (
           <Badge variant="destructive">
             <XCircle className="w-3 h-3 mr-1" /> Cancelled
           </Badge>
@@ -169,6 +230,21 @@ export function CustomerMembershipsTab({
         return <Badge variant="outline">{status}</Badge>;
     }
   };
+
+  const searchParams = useSearchParams();
+  const membershipIdParam = searchParams.get("membershipId");
+
+  useEffect(() => {
+    if (!membershipIdParam || !data?.data?.length) return;
+    const found = data.data.find(
+      (m: CustomerMembership) =>
+        m.id === membershipIdParam ||
+        (m as { _id?: string })._id === membershipIdParam,
+    );
+    if (found) {
+      setSelectedDetailsMembership(found);
+    }
+  }, [membershipIdParam, data?.data]);
 
   return (
     <div className="space-y-4">
@@ -308,7 +384,22 @@ export function CustomerMembershipsTab({
                     ? m.invoiceId.id || m.invoiceId._id
                     : m.invoiceId;
 
-                return (
+                const searchParams = useSearchParams();
+  const membershipIdParam = searchParams.get("membershipId");
+
+  useEffect(() => {
+    if (!membershipIdParam || !data?.data?.length) return;
+    const found = data.data.find(
+      (m: CustomerMembership) =>
+        m.id === membershipIdParam ||
+        (m as { _id?: string })._id === membershipIdParam,
+    );
+    if (found) {
+      setSelectedDetailsMembership(found);
+    }
+  }, [membershipIdParam, data?.data]);
+
+  return (
                   <TableRow key={m.id}>
                     <TableCell className="font-mono font-medium text-xs whitespace-nowrap">
                       {m.membershipCode}
