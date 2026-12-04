@@ -207,6 +207,14 @@ export const PrintableInvoiceReceipt = React.forwardRef<
                   <span>-{formatCurrency(invoice.invoiceDiscountsTotal!)}</span>
                 </div>
               )}
+              {(invoice.loyaltyDiscountAmount ?? 0) > 0 && (
+                <div className="flex justify-between text-gray-600 pl-3 text-[10px]">
+                  <span>
+                    ↳ Loyalty ({invoice.loyaltyRedeemedPoints ?? invoice.redeemLoyaltyPoints ?? 0} pts):
+                  </span>
+                  <span>-{formatCurrency(invoice.loyaltyDiscountAmount!)}</span>
+                </div>
+              )}
             </>
           );
         })()}
