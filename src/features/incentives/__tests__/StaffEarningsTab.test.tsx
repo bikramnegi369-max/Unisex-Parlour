@@ -82,12 +82,12 @@ describe("StaffEarningsTab", () => {
       .mockImplementation(async (params) => ({
         success: true,
         data: params?.page === 2 ? [ledgerEntry("ledger-2", 500)] : [ledgerEntry("ledger-1", 1000)],
-        meta: { page: params?.page || 1, limit: 500, total: 2, totalPages: 2 },
+        meta: { page: params?.page || 1, limit: 100, total: 2, totalPages: 2 },
       }));
     vi.spyOn(incentivesApi, "listRecoveryObligations").mockResolvedValue({
       success: true,
       data: [obligation],
-      meta: { page: 1, limit: 500, total: 1, totalPages: 1 },
+      meta: { page: 1, limit: 100, total: 1, totalPages: 1 },
     });
 
     renderTab();
@@ -97,7 +97,7 @@ describe("StaffEarningsTab", () => {
     expect(screen.getByText("Net Commission Position")).toBeInTheDocument();
     expect(screen.getByText(/not proof of payroll payment/)).toBeInTheDocument();
     await waitFor(() => expect(listLedgerEntries).toHaveBeenCalledWith(
-      expect.objectContaining({ branchId: "branch-1", page: 2, limit: 500 }),
+      expect.objectContaining({ branchId: "branch-1", page: 2, limit: 100 }),
     ));
   });
 
@@ -105,7 +105,7 @@ describe("StaffEarningsTab", () => {
     vi.spyOn(incentivesApi, "listLedgerEntries").mockResolvedValue({
       success: true,
       data: [ledgerEntry("ledger-1", 1000)],
-      meta: { page: 1, limit: 500, total: 1, totalPages: 1 },
+      meta: { page: 1, limit: 100, total: 1, totalPages: 1 },
     });
     vi.spyOn(incentivesApi, "listRecoveryObligations").mockRejectedValue(
       new Error("Recovery service unavailable"),
@@ -120,17 +120,17 @@ describe("StaffEarningsTab", () => {
     const listLedgerEntries = vi.spyOn(incentivesApi, "listLedgerEntries").mockResolvedValue({
       success: true,
       data: [ledgerEntry("ledger-1", 1000)],
-      meta: { page: 1, limit: 500, total: 1, totalPages: 1 },
+      meta: { page: 1, limit: 100, total: 1, totalPages: 1 },
     });
     vi.spyOn(incentivesApi, "listRecoveryObligations").mockResolvedValue({
       success: true,
       data: [],
-      meta: { page: 1, limit: 500, total: 0, totalPages: 1 },
+      meta: { page: 1, limit: 100, total: 0, totalPages: 1 },
     });
 
     renderTab();
     await waitFor(() => expect(listLedgerEntries).toHaveBeenCalledWith(
-      expect.objectContaining({ branchId: undefined, page: 1, limit: 500 }),
+      expect.objectContaining({ branchId: undefined, page: 1, limit: 100 }),
     ));
     expect(listLedgerEntries.mock.calls[0][0]?.branchId).not.toBe("all");
   });
@@ -150,12 +150,12 @@ describe("StaffEarningsTab", () => {
         ledgerEntry("svc-pending", 50000, "pending"),
         ledgerEntry("svc-cancelled", 25000, "cancelled"),
       ],
-      meta: { page: 1, limit: 500, total: 4, totalPages: 1 },
+      meta: { page: 1, limit: 100, total: 4, totalPages: 1 },
     });
     vi.spyOn(incentivesApi, "listRecoveryObligations").mockResolvedValue({
       success: true,
       data: [],
-      meta: { page: 1, limit: 500, total: 0, totalPages: 1 },
+      meta: { page: 1, limit: 100, total: 0, totalPages: 1 },
     });
 
     renderTab();

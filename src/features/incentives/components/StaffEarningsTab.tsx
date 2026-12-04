@@ -55,7 +55,7 @@ export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({ staffList = 
         incentivesApi.listLedgerEntries({
           branchId: ledgerBranchId,
           page,
-          limit: 500,
+          limit: 100,
         }),
       ),
   });

@@ -24,6 +24,7 @@ interface LedgerTabProps {
 export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches = [] }) => {
   const { currentBranchId } = useBranchContext();
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(15);
   const [staffId, setStaffId] = useState<string>("all");
   const [branchId, setBranchId] = useState<string>("all");
   const [entryType, setEntryType] = useState<IncentiveLedgerEntryType | "all">("all");
@@ -35,11 +36,11 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
     error,
     refetch,
   } = useQuery({
-    queryKey: ["incentives", "ledger", { currentBranchId, page, staffId, branchId, entryType, fulfillmentStatus }],
+    queryKey: ["incentives", "ledger", { currentBranchId, page, limit, staffId, branchId, entryType, fulfillmentStatus }],
     queryFn: () =>
       incentivesApi.listLedgerEntries({
         page,
-        limit: 15,
+        limit,
         staffId: staffId !== "all" ? staffId : undefined,
         branchId: branchId !== "all" ? branchId : undefined,
         entryType: entryType === "all" ? undefined : entryType,
@@ -270,13 +271,18 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
             </table>
           </div>
 
-          {meta.totalPages > 1 && (
+          {meta.total > 0 && (
             <div className="p-3 border-t bg-zinc-50/50">
               <Pagination
                 currentPage={page}
                 totalPages={meta.totalPages}
                 totalItems={meta.total}
                 itemLabel="ledger entries"
+                pageSize={limit}
+                onPageSizeChange={(newLimit) => {
+                  setLimit(newLimit);
+                  setPage(1);
+                }}
                 onPageChange={setPage}
               />
             </div>

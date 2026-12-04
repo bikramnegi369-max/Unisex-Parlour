@@ -35,7 +35,7 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
   const [page, setPage] = useState(1);
   const [selectedObligation, setSelectedObligation] = useState<IncentiveRecoveryObligation | null>(null);
   const [activeAttempt, setActiveAttempt] = useState<IncentiveRecoveryPaymentAttempt | null>(null);
-  const limit = 15;
+  const [limit, setLimit] = useState(15);
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["incentives", "recovery-obligations", { currentBranchId, page, limit, staffId: selectedStaff, status: selectedStatus }],
@@ -417,13 +417,18 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
           </div>
 
           {/* Pagination */}
-          {data?.meta && data.meta.totalPages > 1 && (
+          {data?.meta && data.meta.total > 0 && (
             <div className="p-3 border-t bg-zinc-50/50">
               <Pagination
                 currentPage={page}
                 totalPages={data.meta.totalPages}
                 totalItems={data.meta.total}
                 itemLabel="obligations"
+                pageSize={limit}
+                onPageSizeChange={(newLimit) => {
+                  setLimit(newLimit);
+                  setPage(1);
+                }}
                 onPageChange={setPage}
               />
             </div>

@@ -10,8 +10,6 @@ import {
   Layers,
   Users,
   Calculator,
-  ChevronLeft,
-  ChevronRight,
   ShieldAlert,
   Eye,
   FileText,
@@ -23,6 +21,7 @@ import {
   CalendarCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Pagination } from "@/components/ui/pagination";
 import { PageHeaderBanner } from "@/components/ui/page-header-banner";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { Input } from "@/components/ui/input";
@@ -218,6 +217,8 @@ export const IncentivesDashboardView: React.FC = () => {
       canView && (activeTab === "schemes" || isPreviewOpen || isAssignmentOpen),
   });
 
+  const [assignmentsPage, setAssignmentsPage] = useState(1);
+
   // 3. Fetch Assignments Query
   const {
     data: assignmentsData,
@@ -227,10 +228,18 @@ export const IncentivesDashboardView: React.FC = () => {
     isFetching: isAssignmentsFetching,
     refetch: refetchAssignments,
   } = useQuery({
-    queryKey: ["incentives", "assignments"],
-    queryFn: () => incentivesApi.listAssignments({ limit: 50 }),
+    queryKey: ["incentives", "assignments", assignmentsPage],
+    queryFn: () =>
+      incentivesApi.listAssignments({ page: assignmentsPage, limit: 15 }),
     enabled: canView && activeTab === "assignments",
+    placeholderData: (prev) => prev,
   });
+  const assignmentsMeta = assignmentsData?.meta || {
+    page: 1,
+    limit: 15,
+    total: 0,
+    totalPages: 1,
+  };
 
   // 4. Fetch Staff for Dropdowns
   const { data: staffList = [] } = useQuery({
@@ -730,34 +739,15 @@ export const IncentivesDashboardView: React.FC = () => {
             </div>
 
             {/* Pagination Bar */}
-            {meta.totalPages > 1 && (
-              <div className="p-3 border-t bg-zinc-50/50 flex items-center justify-between text-xs text-muted-foreground">
-                <div>
-                  Showing {schemes.length} of {meta.total} schemes
-                </div>
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-7 w-7"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => p - 1)}
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                  </Button>
-                  <span className="px-2 font-medium text-zinc-900">
-                    Page {page} of {meta.totalPages}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-7 w-7"
-                    disabled={page >= meta.totalPages}
-                    onClick={() => setPage((p) => p + 1)}
-                  >
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
+            {meta.total > 0 && (
+              <div className="p-3 border-t bg-zinc-50/50">
+                <Pagination
+                  currentPage={page}
+                  totalPages={meta.totalPages}
+                  totalItems={meta.total}
+                  itemLabel="schemes"
+                  onPageChange={setPage}
+                />
               </div>
             )}
           </div>
@@ -953,6 +943,20 @@ export const IncentivesDashboardView: React.FC = () => {
                 </tbody>
               </table>
             </div>
+
+            {assignmentsMeta.total > 0 && (
+              <div className="p-3 border-t bg-zinc-50/50">
+                <Pagination
+                  currentPage={assignmentsPage}
+                  totalPages={assignmentsMeta.totalPages}
+                  totalItems={assignmentsMeta.total}
+                  itemLabel="assignments"
+                  pageSize={15}
+                  onPageSizeChange={() => setAssignmentsPage(1)}
+                  onPageChange={setAssignmentsPage}
+                />
+              </div>
+            )}
           </div>
         </div>
       )}
