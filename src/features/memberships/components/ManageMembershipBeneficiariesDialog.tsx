@@ -102,6 +102,7 @@ export function ManageMembershipBeneficiariesDialog({
       setCustomBenefits({});
       refetch();
     } catch (err: unknown) {
+      console.error("[ManageMembershipBeneficiariesDialog] handleAddBeneficiary error:", err);
       const msg =
         err instanceof Error
           ? err.message
@@ -131,6 +132,7 @@ export function ManageMembershipBeneficiariesDialog({
       toast.success(`Membership privileges deactivated for ${memberName}`);
       refetch();
     } catch (err: unknown) {
+      console.error("[ManageMembershipBeneficiariesDialog] handleAddBeneficiary error:", err);
       const msg =
         err instanceof Error
           ? err.message
