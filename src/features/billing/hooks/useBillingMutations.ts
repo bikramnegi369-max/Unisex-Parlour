@@ -236,6 +236,11 @@ export function useRecordPayment() {
               (query.queryKey.includes(variables.invoiceId) ||
                 query.queryKey.some(
                   (k) => Array.isArray(k) && k.includes(variables.invoiceId)
+                ))) ||
+            (key === "invoice-refund-context" &&
+              (query.queryKey.includes(variables.invoiceId) ||
+                query.queryKey.some(
+                  (k) => Array.isArray(k) && k.includes(variables.invoiceId)
                 )))
           );
         },
@@ -276,6 +281,11 @@ export function useVoidPayment() {
                   (k) => Array.isArray(k) && k.includes(variables.invoiceId)
                 ))) ||
             (key === "invoice-payments" &&
+              (query.queryKey.includes(variables.invoiceId) ||
+                query.queryKey.some(
+                  (k) => Array.isArray(k) && k.includes(variables.invoiceId)
+                ))) ||
+            (key === "invoice-refund-context" &&
               (query.queryKey.includes(variables.invoiceId) ||
                 query.queryKey.some(
                   (k) => Array.isArray(k) && k.includes(variables.invoiceId)
