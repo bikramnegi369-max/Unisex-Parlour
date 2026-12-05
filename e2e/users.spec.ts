@@ -26,7 +26,7 @@ test.describe("User Management E2E Integration & Security Flow", () => {
         await bypassButton.click();
         await page.waitForTimeout(1500);
       }
-    } catch (err) {
+    } catch {
       // Ignored
     }
 

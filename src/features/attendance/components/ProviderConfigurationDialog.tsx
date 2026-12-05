@@ -67,9 +67,10 @@ export default function ProviderConfigurationDialog({
       });
       toast.success(`Saved ${providerName} configuration.`);
       onOpenChange(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } }; message?: string };
       toast.error(
-        err?.response?.data?.message || err?.message || "Failed to save provider configuration.",
+        apiErr?.response?.data?.message || apiErr?.message || "Failed to save provider configuration.",
       );
     }
   };

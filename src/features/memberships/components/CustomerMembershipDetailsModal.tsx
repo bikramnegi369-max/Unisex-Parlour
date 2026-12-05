@@ -168,7 +168,7 @@ export function CustomerMembershipDetailsModal({
     activeMember.permittedBranchIds ||
     membership.permittedBranchIds ||
     []
-  ).map((bId) => {
+  ).map((bId: string) => {
     const found = branches.find(
       (b) => b.id === bId || (b as { _id?: string })._id === bId,
     );
