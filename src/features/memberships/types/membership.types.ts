@@ -57,7 +57,7 @@ export interface MembershipMember {
   _id?: string;
   id?: string;
   customerId: string | { _id: string; name: string; phone?: string; email?: string };
-  status?: MembershipStatus;
+  status?: CustomerMembershipStatus;
   isPrimary?: boolean;
   permittedBranchIds?: string[];
   benefits?: MembershipBenefits;

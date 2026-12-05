@@ -37,14 +37,16 @@ export default function ProviderConfigurationDialog({
 
   useEffect(() => {
     if (!open) return;
-    setProviderName(initialConfig?.providerName || supportedProviders[0] || "eTimeOffice");
-    setIntegrationMethod(
-      (initialConfig?.integrationMethod as "webhook" | "polling" | "file") || "webhook",
-    );
-    setEndpointUrl(initialConfig?.endpointUrl || "");
-    setApiKey("");
-    setApiSecret("");
-    setIsActive(initialConfig?.isActive ?? true);
+    queueMicrotask(() => {
+      setProviderName(initialConfig?.providerName || supportedProviders[0] || "eTimeOffice");
+      setIntegrationMethod(
+        (initialConfig?.integrationMethod as "webhook" | "polling" | "file") || "webhook",
+      );
+      setEndpointUrl(initialConfig?.endpointUrl || "");
+      setApiKey("");
+      setApiSecret("");
+      setIsActive(initialConfig?.isActive ?? true);
+    });
   }, [open, initialConfig, supportedProviders]);
 
   const handleSubmit = async (e: React.FormEvent) => {

@@ -2,7 +2,7 @@
 
 import React from "react";
 import { formatCurrency, formatDateTime } from "@/lib/formatters";
-import type { Invoice, Payment } from "../types/billing.types";
+import type { Invoice, PaymentRecord as Payment } from "../types/billing.types";
 
 interface PrintableInvoiceReceiptProps {
   invoice: Invoice;
@@ -256,10 +256,10 @@ export const PrintableInvoiceReceipt = React.forwardRef<
           {payments.map((p, idx) => (
             <div key={p.id || idx} className="flex justify-between text-[9px]">
               <span>
-                {p.paymentNumber} ({(p.method || "other").toUpperCase()} • {p.type === "refund" ? "REFUND" : "PAID"})
+                {p.paymentNumber} ({(p.paymentMethod || "other").toUpperCase()} • {p.amount < 0 ? "REFUND" : "PAID"})
               </span>
               <span className="font-semibold">
-                {p.type === "refund"
+                {p.amount < 0
                   ? `-${formatCurrency(Math.abs(p.amount))}`
                   : formatCurrency(p.amount)}
               </span>

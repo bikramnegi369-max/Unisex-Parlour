@@ -59,7 +59,7 @@ export function useBranches() {
     }
 
     return [];
-  }, [query.data?.branches, user?.branchAccess, user?.organizationId]);
+  }, [query.data, user]);
 
   const effectiveOrganization = useMemo(() => {
     if (query.data?.organization) {
@@ -72,7 +72,7 @@ export function useBranches() {
       };
     }
     return null;
-  }, [query.data?.organization, user?.organizationId]);
+  }, [query.data, user]);
 
   // Populate Redux store when branches are available
   useEffect(() => {

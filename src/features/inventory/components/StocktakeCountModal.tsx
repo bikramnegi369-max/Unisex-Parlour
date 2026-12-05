@@ -57,7 +57,7 @@ export const StocktakeCountModal: React.FC<StocktakeCountModalProps> = ({
           notes: item.notes || "",
         };
       });
-      setCountRows(initialMap);
+      queueMicrotask(() => setCountRows(initialMap));
     }
   }, [stocktake?.items]);
 

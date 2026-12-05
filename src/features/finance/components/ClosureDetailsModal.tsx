@@ -223,7 +223,7 @@ export default function ClosureDetailsModal({
         {closure.discrepancy?.reason && (
           <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl p-4 text-xs space-y-1">
             <span className="font-semibold text-amber-800 dark:text-amber-300 block">
-              Cashier's Difference Explanation:
+              Cashier&apos;s Difference Explanation:
             </span>
             <p className="text-amber-900 dark:text-amber-200 whitespace-pre-wrap">
               {closure.discrepancy.reason}

@@ -41,12 +41,6 @@ export function MembershipsClient() {
   const [activeTab, setActiveTab] = useState<
     "overview" | "memberships" | "plans"
   >(membershipIdParam ? "memberships" : "overview");
-
-  useEffect(() => {
-    if (membershipIdParam) {
-      setActiveTab("memberships");
-    }
-  }, [membershipIdParam]);
   const [isSellOpen, setIsSellOpen] = useState(false);
   const [preselectedPlanId, setPreselectedPlanId] = useState<string | null>(
     null,

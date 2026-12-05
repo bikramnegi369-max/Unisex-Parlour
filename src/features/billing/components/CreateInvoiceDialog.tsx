@@ -255,19 +255,21 @@ export function CreateInvoiceDialog({
     if (initialSubPlanId && subscriptionPlansList.length > 0) {
       const plan = subscriptionPlansList.find((p) => p.id === initialSubPlanId || (p as { _id?: string })._id === initialSubPlanId);
       if (plan && !subscriptionCartItems.some((i) => i.planId === (plan.id || (plan as { _id?: string })._id))) {
-        setSubscriptionCartItems([
-          {
-            planId: plan.id || (plan as { _id?: string })._id || "",
-            name: plan.name,
-            code: (plan as { code?: string }).code || plan.name.slice(0, 4).toUpperCase(),
-            suggestedPrice: plan.suggestedPrice ?? 0,
-            entitlements: plan.entitlements?.map((e) => ({
-              serviceId: typeof e.serviceId === "object" ? (e.serviceId as { _id?: string; id?: string })._id || (e.serviceId as { id?: string }).id || "" : String(e.serviceId),
-              quantity: e.quantity,
-            })),
-          },
-        ]);
-        setActiveCatalogTab("subscriptions");
+        queueMicrotask(() => {
+          setSubscriptionCartItems([
+            {
+              planId: plan.id || (plan as { _id?: string })._id || "",
+              name: plan.name,
+              code: (plan as { code?: string }).code || plan.name.slice(0, 4).toUpperCase(),
+              suggestedPrice: plan.suggestedPrice ?? 0,
+              entitlements: plan.entitlements?.map((e) => ({
+                serviceId: typeof e.serviceId === "object" ? (e.serviceId as { _id?: string; id?: string })._id || (e.serviceId as { id?: string }).id || "" : String(e.serviceId),
+                quantity: e.quantity,
+              })),
+            },
+          ]);
+          setActiveCatalogTab("subscriptions");
+        });
       }
     }
   }, [initialSubPlanId, subscriptionPlansList]);
@@ -277,18 +279,20 @@ export function CreateInvoiceDialog({
     if (initialMemPlanId && membershipPlansList.length > 0) {
       const plan = membershipPlansList.find((p) => p.id === initialMemPlanId || p._id === initialMemPlanId);
       if (plan && membershipCartItems.length === 0) {
-        setMembershipCartItems([
-          {
-            membershipPlanId: plan.id || plan._id,
-            name: plan.name,
-            code: plan.code,
-            tier: plan.tier,
-            price: plan.price ?? 0,
-            serviceDiscountPercentage: plan.benefits?.serviceDiscountPercentage ?? 0,
-            productDiscountPercentage: plan.benefits?.productDiscountPercentage ?? 0,
-          },
-        ]);
-        setActiveCatalogTab("memberships");
+        queueMicrotask(() => {
+          setMembershipCartItems([
+            {
+              membershipPlanId: plan.id || plan._id,
+              name: plan.name,
+              code: plan.code,
+              tier: plan.tier,
+              price: plan.price ?? 0,
+              serviceDiscountPercentage: plan.benefits?.serviceDiscountPercentage ?? 0,
+              productDiscountPercentage: plan.benefits?.productDiscountPercentage ?? 0,
+            },
+          ]);
+          setActiveCatalogTab("memberships");
+        });
       }
     }
   }, [initialMemPlanId, membershipPlansList]);

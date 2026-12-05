@@ -21,26 +21,6 @@ interface RevenueTrendChartProps {
 }
 
 export function RevenueTrendChart({ data, isLoading }: RevenueTrendChartProps) {
-  if (isLoading) {
-    return (
-      <div className="flex flex-col p-4 sm:p-6 rounded-2xl bg-card border border-border/80 shadow-2xs space-y-4 animate-pulse">
-        <div className="flex items-center justify-between">
-          <div className="h-5 w-40 bg-muted rounded-md" />
-          <div className="h-6 w-24 bg-muted/60 rounded-md" />
-        </div>
-        <div className="h-72 w-full bg-muted/30 rounded-xl" />
-      </div>
-    );
-  }
-
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      maximumFractionDigits: 0,
-    }).format(val);
-  };
-
   const formattedData = React.useMemo(() => {
     return (data || []).map((item) => {
       let label = item.date;
@@ -66,6 +46,26 @@ export function RevenueTrendChart({ data, isLoading }: RevenueTrendChartProps) {
     () => (data || []).reduce((acc, curr) => acc + (curr.collections || 0), 0),
     [data],
   );
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-col p-4 sm:p-6 rounded-2xl bg-card border border-border/80 shadow-2xs space-y-4 animate-pulse">
+        <div className="flex items-center justify-between">
+          <div className="h-5 w-40 bg-muted rounded-md" />
+          <div className="h-6 w-24 bg-muted/60 rounded-md" />
+        </div>
+        <div className="h-72 w-full bg-muted/30 rounded-xl" />
+      </div>
+    );
+  }
+
+  const formatCurrency = (val: number) => {
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+      maximumFractionDigits: 0,
+    }).format(val);
+  };
 
   return (
     <div className="flex flex-col p-4 sm:p-6 rounded-2xl bg-card border border-border/80 shadow-2xs select-none">

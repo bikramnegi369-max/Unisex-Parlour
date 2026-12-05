@@ -17,7 +17,12 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { formatCurrency } from "@/lib/formatters";
 import { useInvoices, useCheckoutQueue } from "../hooks/useBillingQueries";
 import { downloadInvoicePdf, getInvoicePayments } from "../api/billing.api";
-import type { Invoice, Payment } from "../types/billing.types";
+import type {
+  Invoice,
+  PaymentRecord as Payment,
+  InvoiceStatus,
+  PaymentStatus,
+} from "../types/billing.types";
 import { getInvoiceColumns } from "../columns/invoice.columns";
 import {
   InvoiceStatusBadge,
@@ -35,11 +40,6 @@ import type { Appointment } from "@/features/appointments/types/appointment.type
 import { useUpdateAppointmentStatus } from "@/features/appointments/hooks/useAppointmentMutations";
 import { SubscriptionVerificationModal } from "@/features/appointments/components/SubscriptionVerificationModal";
 import { requiresSubscriptionVerification } from "@/features/appointments/utils/appointmentSubscription";
-import type {
-  Invoice,
-  InvoiceStatus,
-  PaymentStatus,
-} from "../types/billing.types";
 
 export function InvoiceList() {
   const router = useRouter();
@@ -300,10 +300,18 @@ export function InvoiceList() {
         appliedCustomerMembershipId:
           typeof s.appliedCustomerMembershipId === "string"
             ? s.appliedCustomerMembershipId
-            : (s.appliedCustomerMembershipId as { _id?: string; id?: string } | null)
-                ?._id ||
-              (s.appliedCustomerMembershipId as { _id?: string; id?: string } | null)
-                ?.id ||
+            : (
+                s.appliedCustomerMembershipId as {
+                  _id?: string;
+                  id?: string;
+                } | null
+              )?._id ||
+              (
+                s.appliedCustomerMembershipId as {
+                  _id?: string;
+                  id?: string;
+                } | null
+              )?.id ||
               null,
         membershipCode: s.membershipCode || null,
         membershipDiscountAmount: s.membershipDiscountAmount || 0,
@@ -734,7 +742,7 @@ export function InvoiceList() {
           branchName={getBranchName(receiptInvoiceToPrint.branchId)}
           payments={receiptPaymentsToPrint}
           totalRefunded={receiptPaymentsToPrint
-            .filter((p) => p.type === "refund" && p.status === "completed")
+            .filter((p) => p.amount < 0 && p.status === "recorded")
             .reduce((sum, p) => sum + Math.abs(Number(p.amount || 0)), 0)}
         />
       )}

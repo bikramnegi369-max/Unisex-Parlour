@@ -75,7 +75,7 @@ export default function SupplierObligationsView() {
             Procurement Double-Counting Safeguard
           </span>
           <p className="text-muted-foreground text-xs leading-relaxed">
-            In our P&L and Operating Profit calculations, inventory purchases (<code className="font-mono text-primary">sourceType: "procurement_invoice"</code> for stock/supplies) are strictly excluded from Operating Expense overhead.
+            In our P&amp;L and Operating Profit calculations, inventory purchases (<code className="font-mono text-primary">sourceType: &quot;procurement_invoice&quot;</code> for stock/supplies) are strictly excluded from Operating Expense overhead.
             They are tracked here as <strong>Accounts Payable liabilities</strong> until cash settlement via <code className="font-mono text-primary">SupplierPayment</code>, preventing double counting of inventory assets as operating costs.
             Legitimate non-stock procurement operational expenses (cleaning, plumbing, salon repairs) remain correctly recognized in Operating Expenses.
           </p>

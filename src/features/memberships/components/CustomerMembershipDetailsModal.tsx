@@ -65,7 +65,7 @@ export function CustomerMembershipDetailsModal({
   // Sync selected beneficiary tab to the clicked membership when modal opens or group loads
   useEffect(() => {
     if (!isOpen || !membership?.id || !purchaseGroup?.members?.length) {
-      setSelectedMemberTab(0);
+      queueMicrotask(() => setSelectedMemberTab(0));
       return;
     }
     const idx = purchaseGroup.members.findIndex(
@@ -73,7 +73,7 @@ export function CustomerMembershipDetailsModal({
         m.id === membership.id ||
         (m as { _id?: string })._id === membership.id,
     );
-    setSelectedMemberTab(idx >= 0 ? idx : 0);
+    queueMicrotask(() => setSelectedMemberTab(idx >= 0 ? idx : 0));
   }, [isOpen, membership?.id, purchaseGroup?.members]);
 
   // Authoritative Membership Usage History query
