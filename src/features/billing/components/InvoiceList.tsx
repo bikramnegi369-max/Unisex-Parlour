@@ -16,7 +16,8 @@ import { useBranchContext } from "@/hooks/useBranchContext";
 import { useDebounce } from "@/hooks/useDebounce";
 import { formatCurrency } from "@/lib/formatters";
 import { useInvoices, useCheckoutQueue } from "../hooks/useBillingQueries";
-import { downloadInvoicePdf } from "../api/billing.api";
+import { downloadInvoicePdf, getInvoicePayments } from "../api/billing.api";
+import type { Invoice, Payment } from "../types/billing.types";
 import { getInvoiceColumns } from "../columns/invoice.columns";
 import {
   InvoiceStatusBadge,
@@ -359,8 +360,14 @@ export function InvoiceList() {
     }
   }, []);
 
-  const handlePrintReceipt = useCallback((inv: Invoice) => {
+  const [receiptPaymentsToPrint, setReceiptPaymentsToPrint] = useState<
+    Payment[]
+  >([]);
+
+  const handlePrintReceipt = useCallback(async (inv: Invoice) => {
     setReceiptInvoiceToPrint(inv);
+    const payments = await getInvoicePayments(inv.id).catch(() => []);
+    setReceiptPaymentsToPrint(payments);
     setTimeout(() => {
       window.print();
     }, 150);
@@ -725,6 +732,10 @@ export function InvoiceList() {
         <PrintableInvoiceReceipt
           invoice={receiptInvoiceToPrint}
           branchName={getBranchName(receiptInvoiceToPrint.branchId)}
+          payments={receiptPaymentsToPrint}
+          totalRefunded={receiptPaymentsToPrint
+            .filter((p) => p.type === "refund" && p.status === "completed")
+            .reduce((sum, p) => sum + Math.abs(Number(p.amount || 0)), 0)}
         />
       )}
     </div>
