@@ -342,6 +342,16 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
         <span className="font-bold text-foreground text-sm tracking-tight">
           {item.name || item.productName || item.serviceName}
         </span>
+        {(item.returnedQuantity || 0) > 0 && (
+          <Badge
+            variant="outline"
+            className="text-[10px] bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 px-1.5 py-0 font-semibold"
+          >
+            {(item.returnedQuantity || 0) >= quantity
+              ? "Refunded"
+              : `Refunded (${item.returnedQuantity}/${quantity})`}
+          </Badge>
+        )}
         {item.lineType === "product" && (
           <Badge
             variant="outline"
@@ -1046,6 +1056,16 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                 </span>
               </div>
             </div>
+            {(refundContext?.summary?.completedRefundsPaise || 0) > 0 && (
+              <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl flex items-center justify-between">
+                <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 uppercase tracking-wider">
+                  Total Refunded
+                </span>
+                <span className="text-sm sm:text-base font-black text-rose-700 dark:text-rose-300 font-mono">
+                  -{formatCurrency((refundContext?.summary?.completedRefundsPaise || 0) / 100)}
+                </span>
+              </div>
+            )}
           </div>
         </div>
       </div>
