@@ -1,7 +1,14 @@
 import React from "react";
+import Link from "next/link";
 import { RevenueReportResponse } from "../types/reports.types";
 import { MetricCard } from "./MetricCard";
-import { CreditCard, Banknote, Smartphone, Wallet, ArrowDownLeft } from "lucide-react";
+import {
+  CreditCard,
+  Banknote,
+  Smartphone,
+  Wallet,
+  ExternalLink,
+} from "lucide-react";
 import { Pagination } from "@/components/ui/pagination";
 
 interface RevenueReportViewProps {
@@ -22,7 +29,10 @@ export const RevenueReportView: React.FC<RevenueReportViewProps> = ({
       <div className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[...Array(4)].map((_, i) => (
-            <div key={i} className="h-28 animate-pulse rounded-xl bg-muted/40" />
+            <div
+              key={i}
+              className="h-28 animate-pulse rounded-xl bg-muted/40"
+            />
           ))}
         </div>
       </div>
@@ -31,7 +41,13 @@ export const RevenueReportView: React.FC<RevenueReportViewProps> = ({
 
   if (!data) return null;
 
-  const { summary, tenderBreakdown = [], streams, recentTransactions = [], pagination } = data;
+  const {
+    summary,
+    tenderBreakdown = [],
+    streams,
+    recentTransactions = [],
+    pagination,
+  } = data;
 
   const getTenderIcon = (method: string) => {
     switch (method.toLowerCase()) {
@@ -127,7 +143,9 @@ export const RevenueReportView: React.FC<RevenueReportViewProps> = ({
                     <div className="flex items-center gap-2 font-medium capitalize text-foreground">
                       {getTenderIcon(t.method)}
                       <span>{t.method}</span>
-                      <span className="text-muted-foreground">({t.transactionCount || 0} txns)</span>
+                      <span className="text-muted-foreground">
+                        ({t.transactionCount || 0} txns)
+                      </span>
                     </div>
                     <div className="font-semibold text-foreground">
                       ₹{(t.amount || 0).toLocaleString("en-IN")}{" "}
@@ -139,7 +157,9 @@ export const RevenueReportView: React.FC<RevenueReportViewProps> = ({
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                     <div
                       className="h-full bg-primary"
-                      style={{ width: `${Math.min(100, Math.max(0, t.percentageOfTotal || 0))}%` }}
+                      style={{
+                        width: `${Math.min(100, Math.max(0, t.percentageOfTotal || 0))}%`,
+                      }}
                     />
                   </div>
                 </div>
@@ -154,7 +174,8 @@ export const RevenueReportView: React.FC<RevenueReportViewProps> = ({
             Billed Sales Streams (Line-Item Customer Payable)
           </h4>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            Reflects net billed amounts attributed to each stream on finalized cohort invoices.
+            Reflects net billed amounts attributed to each stream on finalized
+            cohort invoices.
           </p>
           <div className="mt-4 space-y-3 text-xs">
             <div className="flex items-center justify-between border-b border-border/40 pb-2">
@@ -164,7 +185,9 @@ export const RevenueReportView: React.FC<RevenueReportViewProps> = ({
               </span>
             </div>
             <div className="flex items-center justify-between border-b border-border/40 pb-2">
-              <span className="text-muted-foreground">Retail Products Billed</span>
+              <span className="text-muted-foreground">
+                Retail Products Billed
+              </span>
               <span className="font-semibold text-foreground">
                 ₹{(streams?.retailBilled || 0).toLocaleString("en-IN")}
               </span>
@@ -176,7 +199,9 @@ export const RevenueReportView: React.FC<RevenueReportViewProps> = ({
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Subscriptions Billed</span>
+              <span className="text-muted-foreground">
+                Subscriptions Billed
+              </span>
               <span className="font-semibold text-foreground">
                 ₹{(streams?.subscriptionsBilled || 0).toLocaleString("en-IN")}
               </span>
@@ -189,7 +214,8 @@ export const RevenueReportView: React.FC<RevenueReportViewProps> = ({
       <div className="overflow-hidden rounded-xl border border-border/60 bg-card shadow-sm">
         <div className="border-b border-border/40 px-5 py-4">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Finalized Invoices Ledger in Period ({pagination.recentTransactions.total} invoices)
+            Finalized Invoices Ledger in Period (
+            {pagination.recentTransactions.total} invoices)
           </h4>
         </div>
         <div className="overflow-x-auto">
@@ -208,8 +234,20 @@ export const RevenueReportView: React.FC<RevenueReportViewProps> = ({
             <tbody className="divide-y divide-border/30">
               {recentTransactions.map((tx) => (
                 <tr key={tx.invoiceId} className="transition hover:bg-muted/30">
-                  <td className="px-4 py-3 font-semibold text-foreground">{tx.invoiceNumber}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{tx.clientName}</td>
+                  <td className="px-4 py-3 font-semibold text-foreground">
+                    <Link
+                      href={`/billing/${tx.invoiceId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-primary hover:underline"
+                    >
+                      {tx.invoiceNumber}
+                      <ExternalLink className="h-3 w-3 opacity-70" />
+                    </Link>
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground">
+                    {tx.clientName}
+                  </td>
                   <td className="px-4 py-3 text-muted-foreground">{tx.date}</td>
                   <td className="px-4 py-3 text-right font-medium text-foreground">
                     ₹{tx.billedAmount.toLocaleString("en-IN")}
