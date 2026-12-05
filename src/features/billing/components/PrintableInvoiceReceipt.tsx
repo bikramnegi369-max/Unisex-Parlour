@@ -2,17 +2,19 @@
 
 import React from "react";
 import { formatCurrency, formatDateTime } from "@/lib/formatters";
-import type { Invoice } from "../types/billing.types";
+import type { Invoice, Payment } from "../types/billing.types";
 
 interface PrintableInvoiceReceiptProps {
   invoice: Invoice;
   branchName?: string;
+  payments?: Payment[];
+  totalRefunded?: number;
 }
 
 export const PrintableInvoiceReceipt = React.forwardRef<
   HTMLDivElement,
   PrintableInvoiceReceiptProps
->(({ invoice, branchName }, ref) => {
+>(({ invoice, branchName, payments = [], totalRefunded = 0 }, ref) => {
   const isSettled = invoice.amountDue <= 0;
 
   return (
@@ -104,6 +106,7 @@ export const PrintableInvoiceReceipt = React.forwardRef<
                   <span className="font-semibold">
                     {item.name || item.productName || item.serviceName}
                     {item.quantity > 1 ? ` (x${item.quantity})` : ""}
+                    {(item.returnedQuantity || 0) > 0 ? " [REFUNDED]" : ""}
                   </span>
                   <span className="text-right font-medium">
                     {formatCurrency(item.unitPrice * (item.quantity || 1))}
@@ -232,11 +235,38 @@ export const PrintableInvoiceReceipt = React.forwardRef<
           <span>Amount Paid:</span>
           <span>{formatCurrency(invoice.amountPaid)}</span>
         </div>
+        {totalRefunded > 0 && (
+          <div className="flex justify-between font-semibold text-gray-800">
+            <span>Total Refunded:</span>
+            <span>-{formatCurrency(totalRefunded)}</span>
+          </div>
+        )}
         <div className="flex justify-between font-bold">
           <span>Balance Due:</span>
           <span>{formatCurrency(invoice.amountDue)}</span>
         </div>
       </div>
+
+      {/* Payment & Refund History */}
+      {payments.length > 0 && (
+        <div className="py-2.5 border-b border-black/40 space-y-1">
+          <div className="font-bold text-[10px] uppercase tracking-wider">
+            Payment &amp; Refund History
+          </div>
+          {payments.map((p, idx) => (
+            <div key={p.id || idx} className="flex justify-between text-[9px]">
+              <span>
+                {p.paymentNumber} ({(p.method || "other").toUpperCase()} • {p.type === "refund" ? "REFUND" : "PAID"})
+              </span>
+              <span className="font-semibold">
+                {p.type === "refund"
+                  ? `-${formatCurrency(Math.abs(p.amount))}`
+                  : formatCurrency(p.amount)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Footer Notes & Receipt Settlement Notice */}
       <div className="pt-4 text-center space-y-1.5 text-[9px] text-gray-600">

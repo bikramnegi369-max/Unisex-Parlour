@@ -1959,6 +1959,8 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
       <PrintableInvoiceReceipt
         invoice={invoice}
         branchName={invoice.branch?.name || getBranchName(invoice.branchId)}
+        payments={payments}
+        totalRefunded={(refundContext?.summary?.completedRefundsPaise || 0) / 100}
       />
 
       {/* Apply Discount Dialog */}
