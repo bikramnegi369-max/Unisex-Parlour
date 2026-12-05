@@ -126,7 +126,7 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
     >
       <div className="space-y-4">
         <div>
-          <h3 className="text-lg font-bold text-zinc-900">Assign Incentive Scheme</h3>
+          <h3 className="text-lg font-bold text-foreground">Assign Incentive Scheme</h3>
           <p className="text-xs text-muted-foreground">
             Apply an active service commission or verified attendance bonus to a staff member, a branch, or the organization. The most specific active assignment takes precedence.
           </p>
@@ -157,7 +157,7 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
 
         <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-3.5">
           <div className="space-y-1">
-            <label className="text-xs font-medium text-zinc-700">Incentive Scheme *</label>
+            <label className="text-xs font-medium text-foreground">Incentive Scheme *</label>
             <Select id="assignment-scheme" disabled={assignableSchemes.length === 0} {...register("schemeId")}>
               {assignableSchemes.length === 0 ? (
                 <option value="">No supported active schemes</option>
@@ -176,7 +176,7 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label htmlFor="assignment-scope-type" className="text-xs font-medium text-zinc-700">Who does this scheme apply to? *</label>
+              <label htmlFor="assignment-scope-type" className="text-xs font-medium text-foreground">Who does this scheme apply to? *</label>
               <Select
                 id="assignment-scope-type"
                 {...register("scopeType", {
@@ -201,7 +201,7 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
 
             {selectedScopeType === "STAFF" && (
               <div className="space-y-1">
-                <label htmlFor="assignment-staff" className="text-xs font-medium text-zinc-700">Staff Member *</label>
+                <label htmlFor="assignment-staff" className="text-xs font-medium text-foreground">Staff Member *</label>
                 <Select id="assignment-staff" {...register("scopeId")}>
                   {staffList.map((st) => (
                     <option key={st.id} value={st.id}>
@@ -217,7 +217,7 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
 
             {selectedScopeType === "BRANCH" && (
               <div className="space-y-1">
-                <label htmlFor="assignment-branch" className="text-xs font-medium text-zinc-700">Target Branch *</label>
+                <label htmlFor="assignment-branch" className="text-xs font-medium text-foreground">Target Branch *</label>
                 <Select id="assignment-branch" {...register("scopeId")}>
                   {branches.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -234,7 +234,7 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label htmlFor="assignment-start-date" className="text-xs font-medium text-zinc-700">Effective Start Date *</label>
+              <label htmlFor="assignment-start-date" className="text-xs font-medium text-foreground">Effective Start Date *</label>
               <Input id="assignment-start-date" type="date" {...register("startDate")} />
               {errors.startDate && (
                 <p className="text-[11px] text-destructive">{errors.startDate.message}</p>
@@ -242,7 +242,7 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="assignment-end-date" className="text-xs font-medium text-zinc-700">End Date (blank means ongoing)</label>
+              <label htmlFor="assignment-end-date" className="text-xs font-medium text-foreground">End Date (blank means ongoing)</label>
               <Input id="assignment-end-date" type="date" {...register("endDate")} />
               {errors.endDate && (
                 <p className="text-[11px] text-destructive">{errors.endDate.message}</p>
@@ -251,7 +251,7 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="assignment-priority" className="text-xs font-medium text-zinc-700">Priority</label>
+            <label htmlFor="assignment-priority" className="text-xs font-medium text-foreground">Priority</label>
             <Input
               id="assignment-priority"
               type="number"

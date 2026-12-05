@@ -145,7 +145,7 @@ export const SchemeBuilderDialog: React.FC<SchemeBuilderDialogProps> = ({
     >
       <div className="space-y-4">
         <div>
-          <h3 className="text-lg font-bold text-zinc-900">
+          <h3 className="text-lg font-bold text-foreground">
             {isEditing ? "Edit Incentive Scheme" : "Create Incentive Scheme"}
           </h3>
           <p className="text-xs text-muted-foreground">
@@ -164,7 +164,7 @@ export const SchemeBuilderDialog: React.FC<SchemeBuilderDialogProps> = ({
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs font-medium text-zinc-700">Scheme Name *</label>
+                <label className="text-xs font-medium text-foreground">Scheme Name *</label>
                 <Input
                   placeholder="e.g. Senior Stylist Commission 10%"
                   {...register("name")}
@@ -175,7 +175,7 @@ export const SchemeBuilderDialog: React.FC<SchemeBuilderDialogProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-medium text-zinc-700">Scheme Code *</label>
+                <label className="text-xs font-medium text-foreground">Scheme Code *</label>
                 <Input
                   disabled={isEditing}
                   placeholder="e.g. STYLIST_COMM_10"
@@ -189,7 +189,7 @@ export const SchemeBuilderDialog: React.FC<SchemeBuilderDialogProps> = ({
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-medium text-zinc-700">Description</label>
+              <label className="text-xs font-medium text-foreground">Description</label>
               <Textarea
                 rows={2}
                 placeholder="Optional description of the incentive rules..."
@@ -205,7 +205,7 @@ export const SchemeBuilderDialog: React.FC<SchemeBuilderDialogProps> = ({
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs font-medium text-zinc-700">Scheme Type *</label>
+                <label className="text-xs font-medium text-foreground">Scheme Type *</label>
                 <Select
                   disabled={isEditing}
                   {...register("schemeType", {
@@ -225,7 +225,7 @@ export const SchemeBuilderDialog: React.FC<SchemeBuilderDialogProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-medium text-zinc-700">Commission category *</label>
+                <label className="text-xs font-medium text-foreground">Commission category *</label>
                 <Select
                   disabled={isEditing || selectedSchemeType === "ATTENDANCE_BONUS"}
                   {...register("calculationBasis")}
@@ -259,14 +259,14 @@ export const SchemeBuilderDialog: React.FC<SchemeBuilderDialogProps> = ({
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-zinc-700">Minimum verified days *</label>
+                  <label className="text-xs font-medium text-foreground">Minimum verified days *</label>
                   <Input type="number" step="1" min="1" max="31" {...register("minimumAttendanceDays")} />
                   {errors.minimumAttendanceDays && (
                     <p className="text-[11px] text-destructive">{errors.minimumAttendanceDays.message}</p>
                   )}
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-zinc-700">Fixed attendance bonus (₹) *</label>
+                  <label className="text-xs font-medium text-foreground">Fixed attendance bonus (₹) *</label>
                   <Input type="number" step="0.01" min="0.01" {...register("fixedAmountRupees")} />
                   {errors.fixedAmountRupees && (
                     <p className="text-[11px] text-destructive">{errors.fixedAmountRupees.message}</p>
@@ -283,7 +283,7 @@ export const SchemeBuilderDialog: React.FC<SchemeBuilderDialogProps> = ({
           ) : (
             <div className="space-y-3">
               <div className="space-y-1">
-                <label className="text-xs font-medium text-zinc-700">
+                <label className="text-xs font-medium text-foreground">
                   Base fixed commission per eligible {commissionCategoryLabel} line (₹)
                 </label>
                 <Input
@@ -341,10 +341,10 @@ export const SchemeBuilderDialog: React.FC<SchemeBuilderDialogProps> = ({
                   {fields.map((field, idx) => (
                     <div
                       key={field.id}
-                      className="p-2.5 bg-zinc-50 border rounded-lg grid grid-cols-1 sm:grid-cols-12 gap-2 items-end text-xs"
+                      className="p-2.5 bg-muted/50 border border-border rounded-lg grid grid-cols-1 sm:grid-cols-12 gap-2 items-end text-xs"
                     >
                       <div className="sm:col-span-3 space-y-1">
-                        <label className="text-[11px] text-zinc-600 font-medium" htmlFor={`tier-${idx}-min`}>Minimum line revenue (₹)</label>
+                        <label className="text-[11px] text-muted-foreground font-medium" htmlFor={`tier-${idx}-min`}>Minimum line revenue (₹)</label>
                         <Input
                           id={`tier-${idx}-min`}
                           type="number"
@@ -357,7 +357,7 @@ export const SchemeBuilderDialog: React.FC<SchemeBuilderDialogProps> = ({
                         )}
                       </div>
                       <div className="sm:col-span-3 space-y-1">
-                        <label className="text-[11px] text-zinc-600 font-medium" htmlFor={`tier-${idx}-max`}>Maximum line revenue (₹)</label>
+                        <label className="text-[11px] text-muted-foreground font-medium" htmlFor={`tier-${idx}-max`}>Maximum line revenue (₹)</label>
                         <Input
                           id={`tier-${idx}-max`}
                           type="number"
@@ -372,7 +372,7 @@ export const SchemeBuilderDialog: React.FC<SchemeBuilderDialogProps> = ({
                         )}
                       </div>
                       <div className="sm:col-span-2 space-y-1">
-                        <label className="text-[11px] text-zinc-600 font-medium" htmlFor={`tier-${idx}-percentage`}>Commission rate (%)</label>
+                        <label className="text-[11px] text-muted-foreground font-medium" htmlFor={`tier-${idx}-percentage`}>Commission rate (%)</label>
                         <Input
                           id={`tier-${idx}-percentage`}
                           type="number"
@@ -386,7 +386,7 @@ export const SchemeBuilderDialog: React.FC<SchemeBuilderDialogProps> = ({
                         )}
                       </div>
                       <div className="sm:col-span-3 space-y-1">
-                        <label className="text-[11px] text-zinc-600 font-medium" htmlFor={`tier-${idx}-fixed`}>Additional fixed commission (₹)</label>
+                        <label className="text-[11px] text-muted-foreground font-medium" htmlFor={`tier-${idx}-fixed`}>Additional fixed commission (₹)</label>
                         <Input
                           id={`tier-${idx}-fixed`}
                           type="number"

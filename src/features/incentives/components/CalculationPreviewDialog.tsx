@@ -105,7 +105,7 @@ export const CalculationPreviewDialog: React.FC<CalculationPreviewDialogProps> =
     >
       <div className="space-y-4">
         <div>
-          <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
+          <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
             <Calculator className="w-5 h-5 text-primary" /> Incentive Calculation Preview
           </h3>
           <p className="text-xs text-muted-foreground">
@@ -131,7 +131,7 @@ export const CalculationPreviewDialog: React.FC<CalculationPreviewDialogProps> =
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-xs font-medium text-zinc-700">Select Commission Plan</label>
+              <label className="text-xs font-medium text-foreground">Select Commission Plan</label>
               <Select {...register("schemeId")}>
                 <option value="">-- Choose Commission Plan --</option>
                 {previewableSchemes.map((s) => (
@@ -143,7 +143,7 @@ export const CalculationPreviewDialog: React.FC<CalculationPreviewDialogProps> =
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-medium text-zinc-700">Or Resolve by Staff</label>
+              <label className="text-xs font-medium text-foreground">Or Resolve by Staff</label>
               <Select {...register("staffId")}>
                 <option value="">-- Choose Staff --</option>
                 {staffList.map((st) => (
@@ -156,7 +156,7 @@ export const CalculationPreviewDialog: React.FC<CalculationPreviewDialogProps> =
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-medium text-zinc-700">Attributed Revenue (₹)</label>
+            <label className="text-xs font-medium text-foreground">Attributed Revenue (₹)</label>
             <Input
               type="number"
               step="0.01"
@@ -174,19 +174,19 @@ export const CalculationPreviewDialog: React.FC<CalculationPreviewDialogProps> =
         </form>
 
         {result && (
-          <div className="p-3.5 rounded-xl border bg-zinc-50 space-y-2.5">
+          <div className="p-3.5 rounded-xl border border-border bg-muted/50 space-y-2.5">
             <div className="flex items-center justify-between border-b pb-2">
               <div>
                 <div className="text-[10px] text-muted-foreground uppercase tracking-wide font-medium">
                   Applied Scheme
                 </div>
-                <div className="font-semibold text-zinc-900 text-xs">{result.scheme.name}</div>
+                <div className="font-semibold text-foreground text-xs">{result.scheme.name}</div>
               </div>
               <div className="text-right">
                 <div className="text-[10px] text-muted-foreground uppercase tracking-wide font-medium">
                   Applied Rate
                 </div>
-                <div className="font-semibold text-zinc-900 text-xs">{result.snapshot.appliedRate}%</div>
+                <div className="font-semibold text-foreground text-xs">{result.snapshot.appliedRate}%</div>
               </div>
             </div>
 
@@ -215,7 +215,7 @@ export const CalculationPreviewDialog: React.FC<CalculationPreviewDialogProps> =
             </div>
 
             <div className="pt-2 border-t flex items-center justify-between">
-              <span className="text-xs font-semibold text-zinc-900">Calculated Commission:</span>
+              <span className="text-xs font-semibold text-foreground">Calculated Commission:</span>
               <span className="text-sm font-bold text-emerald-600">
                 ₹{(result.earnedCommissionInPaise / 100).toFixed(2)}
               </span>

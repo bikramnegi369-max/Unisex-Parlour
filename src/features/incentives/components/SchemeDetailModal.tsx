@@ -60,7 +60,7 @@ export const SchemeDetailModal: React.FC<SchemeDetailModalProps> = ({
         </div>
 
         {scheme.description && (
-          <div className="p-3 bg-zinc-50 rounded-lg text-zinc-700 text-xs">
+          <div className="p-3 bg-muted/50 border border-border rounded-lg text-muted-foreground text-xs">
             {scheme.description}
           </div>
         )}
@@ -70,14 +70,14 @@ export const SchemeDetailModal: React.FC<SchemeDetailModalProps> = ({
             <span className="text-muted-foreground flex items-center gap-1">
               <Tag className="w-3.5 h-3.5" /> Scheme Type
             </span>
-            <p className="font-semibold text-zinc-900">{schemeTypeLabel}</p>
+            <p className="font-semibold text-foreground">{schemeTypeLabel}</p>
           </div>
 
           <div className="p-3 border rounded-lg space-y-1">
             <span className="text-muted-foreground flex items-center gap-1">
               <Layers className="w-3.5 h-3.5" /> Calculation Basis
             </span>
-            <p className="font-semibold text-zinc-900">{calculationBasisLabel}</p>
+            <p className="font-semibold text-foreground">{calculationBasisLabel}</p>
           </div>
         </div>
 
@@ -90,7 +90,7 @@ export const SchemeDetailModal: React.FC<SchemeDetailModalProps> = ({
           {scheme.rules?.tiers && scheme.rules.tiers.length > 0 && (
             <div className="border rounded-lg overflow-hidden">
               <table className="w-full text-xs">
-                <thead className="bg-zinc-50 border-b">
+                <thead className="bg-muted/50 border-b border-border text-muted-foreground">
                   <tr>
                     <th className="py-1.5 px-3 text-left font-medium text-muted-foreground">
                       Eligible {commissionCategoryLabel} line revenue
@@ -124,7 +124,7 @@ export const SchemeDetailModal: React.FC<SchemeDetailModalProps> = ({
           )}
 
           {scheme.rules?.targetThresholdPaise > 0 && (
-            <div className="flex justify-between text-xs p-2 bg-zinc-50 rounded border">
+            <div className="flex justify-between text-xs p-2 bg-muted/50 rounded border border-border">
               <span className="text-muted-foreground">Monthly Revenue Target:</span>
               <span className="font-semibold">
                 ₹{(scheme.rules.targetThresholdPaise / 100).toFixed(2)}
@@ -133,14 +133,14 @@ export const SchemeDetailModal: React.FC<SchemeDetailModalProps> = ({
           )}
 
           {scheme.rules?.minimumAttendanceDays > 0 && (
-            <div className="flex justify-between text-xs p-2 bg-zinc-50 rounded border">
+            <div className="flex justify-between text-xs p-2 bg-muted/50 rounded border border-border">
               <span className="text-muted-foreground">Minimum Attended Days:</span>
               <span className="font-semibold">{scheme.rules.minimumAttendanceDays} days</span>
             </div>
           )}
 
           {scheme.rules?.fixedAmountPaise > 0 && (
-            <div className="flex justify-between text-xs p-2 bg-zinc-50 rounded border">
+            <div className="flex justify-between text-xs p-2 bg-muted/50 rounded border border-border">
               <span className="text-muted-foreground">
                 {scheme.schemeType === "ATTENDANCE_BONUS"
                   ? "Monthly attendance bonus:"

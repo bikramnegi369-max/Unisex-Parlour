@@ -200,23 +200,23 @@ export function EmployeeIncentivesTab({
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Educational Header Banner */}
-      <div className="bg-linear-to-r from-blue-50/70 via-indigo-50/40 to-white border border-blue-200/70 rounded-2xl p-5 shadow-2xs">
+      <div className="bg-linear-to-r from-blue-500/10 via-indigo-500/5 to-card border border-blue-500/25 rounded-2xl p-5 shadow-2xs">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="p-2.5 rounded-xl bg-blue-600 text-white shadow-xs">
               <Award className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-neutral-900">
+              <h3 className="text-sm font-bold text-foreground">
                 Incentives & Performance Earnings for {employeeName}
               </h3>
-              <p className="text-xs text-neutral-500 mt-0.5">
-                Staff Code: <span className="font-mono font-medium text-neutral-700">{staffCode}</span> &bull;
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Staff Code: <span className="font-mono font-medium text-foreground">{staffCode}</span> &bull;
                 Earnings are calculated on net service and product value upon payment settlement and verified service completion.
               </p>
             </div>
           </div>
-          <Badge variant="outline" className="bg-white/80 border-blue-200 text-blue-700 font-semibold px-3 py-1">
+          <Badge variant="outline" className="bg-card/80 border-blue-500/25 text-blue-700 dark:text-blue-400 font-semibold px-3 py-1">
             Authoritative Records
           </Badge>
         </div>
@@ -233,9 +233,9 @@ export function EmployeeIncentivesTab({
       {/* User-Friendly Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Net Take-Home Incentives */}
-        <Card className="rounded-2xl border-neutral-200/80 shadow-2xs bg-white">
+        <Card className="rounded-2xl border-border shadow-2xs bg-card">
           <CardHeader className="py-3 px-4 flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Net Commission
             </CardTitle>
             <TrendingUp className="w-4 h-4 text-emerald-600" />
@@ -246,36 +246,36 @@ export function EmployeeIncentivesTab({
                 ? "—"
                 : formatRupees(netCommissionPaise)}
             </div>
-            <p className="text-[11px] text-neutral-500 mt-0.5">
+            <p className="text-[11px] text-muted-foreground mt-0.5">
               Approved earnings minus adjustments
             </p>
           </CardContent>
         </Card>
 
         {/* Confirmed / Earned Amount */}
-        <Card className="rounded-2xl border-neutral-200/80 shadow-2xs bg-white">
+        <Card className="rounded-2xl border-border shadow-2xs bg-card">
           <CardHeader className="py-3 px-4 flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Completed Earnings
             </CardTitle>
             <CheckCircle2 className="w-4 h-4 text-blue-600" />
           </CardHeader>
           <CardContent className="px-4 pb-3">
-            <div className="text-2xl font-bold text-neutral-900">
+            <div className="text-2xl font-bold text-foreground">
               {isLedgerSummaryLoading || ledgerSummaryError
                 ? "—"
                 : formatRupees(totalEarnedPaise)}
             </div>
-            <p className="text-[11px] text-neutral-500 mt-0.5">
+            <p className="text-[11px] text-muted-foreground mt-0.5">
               Service completed & payment settled
             </p>
           </CardContent>
         </Card>
 
         {/* Pending Service Completion */}
-        <Card className="rounded-2xl border-neutral-200/80 shadow-2xs bg-white">
+        <Card className="rounded-2xl border-border shadow-2xs bg-card">
           <CardHeader className="py-3 px-4 flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Pending Confirmation
             </CardTitle>
             <Clock className="w-4 h-4 text-amber-500" />
@@ -286,16 +286,16 @@ export function EmployeeIncentivesTab({
                 ? "—"
                 : formatRupees(pendingConfirmationPaise)}
             </div>
-            <p className="text-[11px] text-neutral-500 mt-0.5">
+            <p className="text-[11px] text-muted-foreground mt-0.5">
               Paid invoice awaiting service sign-off
             </p>
           </CardContent>
         </Card>
 
         {/* Amount to Recover from Returns */}
-        <Card className="rounded-2xl border-neutral-200/80 shadow-2xs bg-white">
+        <Card className="rounded-2xl border-border shadow-2xs bg-card">
           <CardHeader className="py-3 px-4 flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Amount to Recover
             </CardTitle>
             <AlertCircle className="w-4 h-4 text-red-500" />
@@ -306,7 +306,7 @@ export function EmployeeIncentivesTab({
                 ? "—"
                 : formatRupees(outstandingRecoveryPaise)}
             </div>
-            <p className="text-[11px] text-neutral-500 mt-0.5">
+            <p className="text-[11px] text-muted-foreground mt-0.5">
               Refund or return commission adjustments
             </p>
           </CardContent>
@@ -314,22 +314,22 @@ export function EmployeeIncentivesTab({
       </div>
 
       {/* Transaction-Level Earnings History Table */}
-      <div className="bg-white border border-neutral-200/80 rounded-2xl overflow-hidden shadow-2xs space-y-0">
-        <div className="p-4 border-b border-neutral-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+      <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-2xs space-y-0">
+        <div className="p-4 border-b border-border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
           <div>
-            <h4 className="text-sm font-bold text-neutral-900">Earnings History</h4>
-            <p className="text-xs text-neutral-500">
+            <h4 className="text-sm font-bold text-foreground">Earnings History</h4>
+            <p className="text-xs text-muted-foreground">
               Transaction-by-transaction log of all commissions, service completions, and adjustments.
             </p>
           </div>
-          <span className="text-xs text-neutral-400 font-mono">
+          <span className="text-xs text-muted-foreground font-mono">
             {meta.total} total records
           </span>
         </div>
 
         {isLedgerLoading ? (
-          <div className="p-12 text-center text-xs text-neutral-400">
-            <div className="w-6 h-6 border-2 border-neutral-900 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+          <div className="p-12 text-center text-xs text-muted-foreground">
+            <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-2" />
             Loading earnings history...
           </div>
         ) : ledgerError ? (
@@ -355,7 +355,7 @@ export function EmployeeIncentivesTab({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="bg-neutral-50/70 border-b border-neutral-100 text-neutral-600 font-semibold uppercase tracking-wider text-[11px]">
+                <tr className="bg-muted/50 border-b border-border text-muted-foreground font-semibold uppercase tracking-wider text-[11px]">
                   <th className="py-3 px-4">Date</th>
                   <th className="py-3 px-4">Activity Type</th>
                   <th className="py-3 px-4">Plan Applied</th>
@@ -364,7 +364,7 @@ export function EmployeeIncentivesTab({
                   <th className="py-3 px-4 text-center">Explanation</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-100">
+              <tbody className="divide-y divide-border">
                 {ledgerEntries.map((entry) => {
                   const isClawback = entry.entryType === "CLAWBACK";
                   const entryId = entry.id || entry._id || "";
@@ -375,8 +375,8 @@ export function EmployeeIncentivesTab({
 
                   return (
                     <React.Fragment key={entryId}>
-                      <tr className="hover:bg-neutral-50/60 transition-colors">
-                        <td className="py-3 px-4 text-neutral-600 whitespace-nowrap">
+                      <tr className="hover:bg-muted/40 transition-colors">
+                        <td className="py-3 px-4 text-muted-foreground whitespace-nowrap">
                           {new Date(entry.createdAt).toLocaleDateString("en-IN", {
                             day: "2-digit",
                             month: "short",
@@ -394,10 +394,10 @@ export function EmployeeIncentivesTab({
                             </Badge>
                           )}
                         </td>
-                        <td className="py-3 px-4 font-medium text-neutral-900 whitespace-nowrap">
+                        <td className="py-3 px-4 font-medium text-foreground whitespace-nowrap">
                           {schemeObj?.name || "Standard Commission"}
                           {schemeObj?.code && (
-                            <div className="text-[10px] font-mono text-neutral-400">{schemeObj.code}</div>
+                            <div className="text-[10px] font-mono text-muted-foreground">{schemeObj.code}</div>
                           )}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
@@ -413,7 +413,7 @@ export function EmployeeIncentivesTab({
                             variant="ghost"
                             size="sm"
                             onClick={() => toggleExplanation(entryId)}
-                            className="h-7 text-xs gap-1 text-neutral-500 hover:text-neutral-900"
+                            className="h-7 text-xs gap-1 text-muted-foreground hover:text-foreground"
                           >
                             <HelpCircle className="w-3.5 h-3.5" />
                             <span>Why?</span>
@@ -426,22 +426,22 @@ export function EmployeeIncentivesTab({
                       {isExpanded && (
                         <tr className="bg-blue-50/30 border-b border-blue-100/60">
                           <td colSpan={6} className="p-4">
-                            <div className="bg-white rounded-xl border border-blue-200/80 p-4 space-y-2 text-xs">
-                              <div className="font-bold text-neutral-900 flex items-center gap-1.5">
+                            <div className="bg-card rounded-xl border border-blue-500/25 p-4 space-y-2 text-xs">
+                              <div className="font-bold text-foreground flex items-center gap-1.5">
                                 <ShieldCheck className="w-4 h-4 text-blue-600" />
                                 Calculation Details & Evidence
                               </div>
-                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-neutral-600">
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-muted-foreground">
                                 <div>
-                                  <span className="font-medium text-neutral-800">Net Sale Value: </span>
+                                  <span className="font-medium text-foreground">Net Sale Value: </span>
                                   {formatRupees(entry.attributedRevenueInPaise || entry.sourceRevenueInPaise || 0)}
                                 </div>
                                 <div>
-                                  <span className="font-medium text-neutral-800">Commission Rate: </span>
+                                  <span className="font-medium text-foreground">Commission Rate: </span>
                                   {entry.calculationSnapshot?.appliedRate ? `${entry.calculationSnapshot.appliedRate}%` : "Fixed Tier"}
                                 </div>
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="font-medium text-neutral-800">Invoice: </span>
+                                  <span className="font-medium text-foreground">Invoice: </span>
                                   {invoiceInfo ? (
                                     <div className="inline-flex items-center gap-1.5 flex-wrap">
                                       <Link
@@ -454,14 +454,14 @@ export function EmployeeIncentivesTab({
                                         <ExternalLink className="w-3 h-3 text-blue-500 opacity-70 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
                                       </Link>
                                       {invoiceInfo.status && (
-                                        <Badge variant="outline" className="text-[10px] uppercase font-mono px-1.5 py-0 bg-white text-neutral-600 border-neutral-300">
+                                        <Badge variant="outline" className="text-[10px] uppercase font-mono px-1.5 py-0 bg-white text-muted-foreground border-border">
                                           {invoiceInfo.status}
                                         </Badge>
                                       )}
                                       <button
                                         type="button"
                                         onClick={() => copyInvoiceNumber(invoiceInfo.displayNumber, entryId)}
-                                        className="p-1 rounded text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer"
+                                        className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer"
                                         title="Copy Invoice Reference"
                                       >
                                         {copiedInvoiceId === entryId ? (
@@ -472,13 +472,13 @@ export function EmployeeIncentivesTab({
                                       </button>
                                     </div>
                                   ) : (
-                                    <span className="font-mono text-neutral-400 italic text-[11px]">
+                                    <span className="font-mono text-muted-foreground italic text-[11px]">
                                       Not applicable (Direct / Attendance bonus)
                                     </span>
                                   )}
                                 </div>
                               </div>
-                              <div className="text-[11px] text-neutral-500 pt-1 border-t border-neutral-100">
+                              <div className="text-[11px] text-muted-foreground pt-1 border-t border-border">
                                 {entry.fulfillmentStatus === "confirmed" ? (
                                   <span className="text-emerald-700 font-medium">
                                     &bull; Fully unlocked for payroll because both invoice payment and physical service execution were confirmed.
@@ -488,7 +488,7 @@ export function EmployeeIncentivesTab({
                                     &bull; Unlocked for payroll immediately upon payment settlement and issuance/finalization (no service completion gate applies).
                                   </span>
                                 ) : entry.fulfillmentStatus === "cancelled" ? (
-                                  <span className="text-neutral-600 font-medium">
+                                  <span className="text-muted-foreground font-medium">
                                     &bull; This entry was cancelled or reversed and is excluded from payable earnings.
                                   </span>
                                 ) : entry.fulfillmentStatus === "corrected" ? (
@@ -515,7 +515,7 @@ export function EmployeeIncentivesTab({
 
         {/* Pagination */}
         {meta.totalPages > 1 && (
-          <div className="p-3 border-t bg-neutral-50/50">
+          <div className="p-3 border-t border-border bg-muted/40">
             <Pagination
               currentPage={page}
               totalPages={meta.totalPages}

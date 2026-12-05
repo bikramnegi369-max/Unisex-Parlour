@@ -134,9 +134,9 @@ export const AdjustmentModal: React.FC<AdjustmentModalProps> = ({
         </div>
 
         {currentStockOnHand !== undefined && (
-          <div className="bg-slate-50 border p-2.5 rounded text-xs flex justify-between">
+          <div className="bg-muted/50 border border-border p-2.5 rounded text-xs flex justify-between">
             <span className="text-muted-foreground">Current Stock on Hand:</span>
-            <span className="font-semibold text-slate-800">
+            <span className="font-semibold text-foreground">
               {currentStockOnHand} {activeProduct?.stockUnit}
             </span>
           </div>

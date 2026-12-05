@@ -354,7 +354,7 @@ export const IncentivesDashboardView: React.FC = () => {
         <div className="p-4 rounded-full bg-destructive/10 text-destructive mb-4">
           <ShieldAlert className="w-10 h-10" />
         </div>
-        <h2 className="text-xl font-bold text-zinc-900 mb-2">
+        <h2 className="text-xl font-bold text-foreground mb-2">
           Access Restricted
         </h2>
         <p className="text-sm text-muted-foreground max-w-md">
@@ -444,7 +444,7 @@ export const IncentivesDashboardView: React.FC = () => {
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Net Accrued */}
-        <Card className="shadow-none border border-neutral-200">
+        <Card className="shadow-none border border-border">
           <CardHeader className="py-3 px-4 flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Net Accrued Commissions
@@ -452,7 +452,7 @@ export const IncentivesDashboardView: React.FC = () => {
             <DollarSign className="w-4 h-4 text-emerald-600" />
           </CardHeader>
           <CardContent className="px-4 pb-3">
-            <div className="text-2xl font-bold text-zinc-900">
+            <div className="text-2xl font-bold text-foreground">
               {isSummaryLoading || isSummaryError
                 ? "—"
                 : formatRupees(summaryMetrics?.netAccruedPaise || 0)}
@@ -464,7 +464,7 @@ export const IncentivesDashboardView: React.FC = () => {
         </Card>
 
         {/* Pending Fulfillment Gate */}
-        <Card className="shadow-none border border-neutral-200">
+        <Card className="shadow-none border border-border">
           <CardHeader className="py-3 px-4 flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Pending Fulfillment Gate
@@ -484,7 +484,7 @@ export const IncentivesDashboardView: React.FC = () => {
         </Card>
 
         {/* Outstanding Clawbacks */}
-        <Card className="shadow-none border border-neutral-200">
+        <Card className="shadow-none border border-border">
           <CardHeader className="py-3 px-4 flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Outstanding Clawbacks
@@ -504,7 +504,7 @@ export const IncentivesDashboardView: React.FC = () => {
         </Card>
 
         {/* Active Schemes */}
-        <Card className="shadow-none border border-neutral-200">
+        <Card className="shadow-none border border-border">
           <CardHeader className="py-3 px-4 flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Scheme Lifecycle
@@ -512,7 +512,7 @@ export const IncentivesDashboardView: React.FC = () => {
             <Layers className="w-4 h-4 text-blue-500" />
           </CardHeader>
           <CardContent className="px-4 pb-3">
-            <div className="text-2xl font-bold text-zinc-900">
+            <div className="text-2xl font-bold text-foreground">
               {isSummaryLoading || isSummaryError
                 ? "—"
                 : summaryMetrics?.schemes?.active || 0}{" "}
@@ -609,7 +609,7 @@ export const IncentivesDashboardView: React.FC = () => {
           <div className="border rounded-xl bg-card overflow-hidden shadow-none">
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-zinc-50 border-b text-zinc-600 font-medium">
+                <thead className="bg-muted/50 border-b border-border text-muted-foreground font-medium">
                   <tr>
                     <th className="py-3 px-4">Scheme Details</th>
                     <th className="py-3 px-4">Type & Basis</th>
@@ -618,7 +618,7 @@ export const IncentivesDashboardView: React.FC = () => {
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y text-zinc-800">
+                <tbody className="divide-y divide-border text-foreground">
                   {isSchemesError ? (
                     <tr>
                       <td colSpan={5} className="py-8 px-4">
@@ -662,7 +662,7 @@ export const IncentivesDashboardView: React.FC = () => {
                         className="py-12 text-center text-muted-foreground"
                       >
                         <div className="space-y-1">
-                          <p className="font-semibold text-zinc-900">
+                          <p className="font-semibold text-foreground">
                             No incentive schemes found
                           </p>
                           <p className="text-xs">
@@ -675,10 +675,10 @@ export const IncentivesDashboardView: React.FC = () => {
                     schemes.map((s: IncentiveScheme) => (
                       <tr
                         key={s.id}
-                        className="hover:bg-zinc-50/70 transition-colors"
+                        className="hover:bg-muted/40 transition-colors"
                       >
                         <td className="py-3 px-4">
-                          <div className="font-semibold text-zinc-900">
+                          <div className="font-semibold text-foreground">
                             {s.name}
                           </div>
                           <div className="text-[11px] font-mono text-muted-foreground">
@@ -686,7 +686,7 @@ export const IncentivesDashboardView: React.FC = () => {
                           </div>
                         </td>
                         <td className="py-3 px-4">
-                          <div className="font-medium text-zinc-900">
+                          <div className="font-medium text-foreground">
                             {schemeTypeLabels[s.schemeType]}
                           </div>
                           <div className="text-[11px] text-muted-foreground">
@@ -740,7 +740,7 @@ export const IncentivesDashboardView: React.FC = () => {
 
             {/* Pagination Bar */}
             {meta.total > 0 && (
-              <div className="p-3 border-t bg-zinc-50/50">
+              <div className="p-3 border-t border-border bg-muted/40">
                 <Pagination
                   currentPage={page}
                   totalPages={meta.totalPages}
@@ -757,7 +757,7 @@ export const IncentivesDashboardView: React.FC = () => {
       {/* TAB 2: ASSIGNMENT MANAGEMENT */}
       {activeTab === "assignments" && (
         <div className="space-y-4">
-          <div className="bg-zinc-50 border rounded-lg p-3 text-xs text-zinc-700 flex items-center justify-between">
+          <div className="bg-muted/50 border border-border rounded-lg p-3 text-xs text-muted-foreground flex items-center justify-between">
             <div>
               <strong>Authoritative Scope Precedence:</strong> When evaluating
               commission at settlement, the engine matches <code>STAFF</code>{" "}
@@ -779,7 +779,7 @@ export const IncentivesDashboardView: React.FC = () => {
           <div className="border rounded-xl bg-card overflow-hidden shadow-none">
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-zinc-50 border-b text-zinc-600 font-medium">
+                <thead className="bg-muted/50 border-b border-border text-muted-foreground font-medium">
                   <tr>
                     <th className="py-3 px-4">Scheme</th>
                     <th className="py-3 px-4">Scope Level</th>
@@ -789,7 +789,7 @@ export const IncentivesDashboardView: React.FC = () => {
                     <th className="py-3 px-4">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y text-zinc-800">
+                <tbody className="divide-y divide-border text-foreground">
                   {isAssignmentsError ? (
                     <tr>
                       <td colSpan={6} className="py-8 px-4">
@@ -864,8 +864,8 @@ export const IncentivesDashboardView: React.FC = () => {
                             )
                           : null;
                       return (
-                        <tr key={a.id} className="hover:bg-zinc-50/70">
-                          <td className="py-3 px-4 font-semibold text-zinc-900">
+                        <tr key={a.id} className="hover:bg-muted/40 transition-colors">
+                          <td className="py-3 px-4 font-semibold text-foreground">
                             {schemeObj?.name || "Assigned Scheme"}
                             {schemeObj?.code && (
                               <div className="text-[11px] font-mono text-muted-foreground">
@@ -888,7 +888,7 @@ export const IncentivesDashboardView: React.FC = () => {
                               </span>
                             ) : a.scopeType === "STAFF" ? (
                               assignedStaff ? (
-                                <span className="font-sans text-xs text-zinc-900">
+                                <span className="font-sans text-xs text-foreground">
                                   {assignedStaff.name}
                                   {assignedStaff.staffCode && (
                                     <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">
@@ -903,7 +903,7 @@ export const IncentivesDashboardView: React.FC = () => {
                               )
                             ) : a.scopeType === "BRANCH" ? (
                               assignedBranch ? (
-                                <span className="font-sans text-xs text-zinc-900">
+                                <span className="font-sans text-xs text-foreground">
                                   {assignedBranch.name}
                                 </span>
                               ) : (
@@ -930,7 +930,7 @@ export const IncentivesDashboardView: React.FC = () => {
                               className={
                                 a.status === "active"
                                   ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                  : "bg-zinc-100 text-zinc-600"
+                                  : "bg-muted text-muted-foreground"
                               }
                             >
                               {a.status}
@@ -945,7 +945,7 @@ export const IncentivesDashboardView: React.FC = () => {
             </div>
 
             {assignmentsMeta.total > 0 && (
-              <div className="p-3 border-t bg-zinc-50/50">
+              <div className="p-3 border-t border-border bg-muted/40">
                 <Pagination
                   currentPage={assignmentsPage}
                   totalPages={assignmentsMeta.totalPages}
@@ -974,16 +974,16 @@ export const IncentivesDashboardView: React.FC = () => {
       {/* TAB 5: LIFECYCLE & GATE RULES */}
       {activeTab === "lifecycle" && (
         <div className="space-y-6">
-          <Card className="rounded-xl border-neutral-200 p-6 space-y-4 bg-white">
+          <Card className="rounded-xl border-border p-6 space-y-4 bg-card">
             <div className="flex items-start gap-3">
               <div className="p-2.5 rounded-lg bg-blue-50 text-blue-700">
                 <Info className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-semibold text-neutral-900">
+                <h3 className="text-base font-semibold text-foreground">
                   Incentive Settlement & Dual-Gate Architecture
                 </h3>
-                <p className="text-xs text-neutral-500 mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5">
                   How revenue commissions are accrued, verified, and settled in
                   Unisex Parlour ERP.
                 </p>
@@ -991,28 +991,28 @@ export const IncentivesDashboardView: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-              <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/50 space-y-2">
-                <div className="text-xs font-bold text-neutral-900 flex items-center gap-1.5">
-                  <span className="w-5 h-5 rounded-full bg-neutral-900 text-white flex items-center justify-center text-[10px]">
+              <div className="p-4 rounded-lg border border-border bg-muted/50 space-y-2">
+                <div className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[10px]">
                     1
                   </span>
                   Financial Settlement Gate
                 </div>
-                <p className="text-xs text-neutral-600 leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   Incentives are created only when an invoice reaches full
                   financial settlement. Unpaid, pending, or partial invoices
                   never accrue commissions.
                 </p>
               </div>
 
-              <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/50 space-y-2">
-                <div className="text-xs font-bold text-neutral-900 flex items-center gap-1.5">
-                  <span className="w-5 h-5 rounded-full bg-neutral-900 text-white flex items-center justify-center text-[10px]">
+              <div className="p-4 rounded-lg border border-border bg-muted/50 space-y-2">
+                <div className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[10px]">
                     2
                   </span>
                   Physical Fulfillment Gate
                 </div>
-                <p className="text-xs text-neutral-600 leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   For service line items, verified execution is required.
                   Entries begin with{" "}
                   <code className="text-amber-700 bg-amber-50 px-1 py-0.5 rounded font-mono">
@@ -1023,14 +1023,14 @@ export const IncentivesDashboardView: React.FC = () => {
                 </p>
               </div>
 
-              <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/50 space-y-2">
-                <div className="text-xs font-bold text-neutral-900 flex items-center gap-1.5">
-                  <span className="w-5 h-5 rounded-full bg-neutral-900 text-white flex items-center justify-center text-[10px]">
+              <div className="p-4 rounded-lg border border-border bg-muted/50 space-y-2">
+                <div className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[10px]">
                     3
                   </span>
                   Clawbacks & Recovery
                 </div>
-                <p className="text-xs text-neutral-600 leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   Invoice voids or product returns produce immutable{" "}
                   <code className="text-red-700 bg-red-50 px-1 py-0.5 rounded font-mono">
                     CLAWBACK

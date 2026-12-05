@@ -83,7 +83,7 @@ export const AttendanceBonusPanel: React.FC<AttendanceBonusPanelProps> = ({
   if (!canApprove) return null;
 
   return (
-    <Card className="shadow-none border border-neutral-200">
+    <Card className="shadow-none border border-border">
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-sm">
           <CalendarCheck className="h-4 w-4 text-primary" />

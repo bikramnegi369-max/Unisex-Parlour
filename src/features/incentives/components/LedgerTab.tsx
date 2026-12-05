@@ -54,7 +54,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
   return (
     <div className="space-y-4">
       {/* Educational Banner */}
-      <div className="bg-zinc-50 border border-zinc-200/80 rounded-xl p-3.5 text-xs text-zinc-700 flex items-start gap-2.5">
+      <div className="bg-muted/50 border border-border rounded-xl p-3.5 text-xs text-muted-foreground flex items-start gap-2.5">
         <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
         <div className="leading-relaxed">
           <strong>Immutable incentive ledger:</strong> Accruals and clawbacks are append-only and
@@ -156,7 +156,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
         <div className="border rounded-xl bg-card overflow-hidden shadow-none">
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
-              <thead className="bg-zinc-50 border-b text-zinc-600 font-medium">
+              <thead className="bg-muted/50 border-b border-border text-muted-foreground font-medium">
                 <tr>
                   <th className="py-3 px-4">Timestamp & Event</th>
                   <th className="py-3 px-4">Stylist & Branch</th>
@@ -166,7 +166,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
                   <th className="py-3 px-4 text-center">Fulfillment Gate</th>
                 </tr>
               </thead>
-              <tbody className="divide-y text-zinc-800">
+              <tbody className="divide-y divide-border text-foreground">
                 {isLoading ? (
                   <tr>
                     <td colSpan={6} className="py-12 text-center text-muted-foreground">
@@ -199,9 +199,9 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
                     const isClawback = entry.entryType === "CLAWBACK";
 
                     return (
-                      <tr key={entry.id} className="hover:bg-zinc-50/70 transition-colors">
+                      <tr key={entry.id} className="hover:bg-muted/40 transition-colors">
                         <td className="py-3 px-4">
-                          <div className="font-semibold text-zinc-900">
+                          <div className="font-semibold text-foreground">
                             {new Date(entry.createdAt).toLocaleDateString()}{" "}
                             <span className="text-[11px] text-muted-foreground font-normal">
                               {new Date(entry.createdAt).toLocaleTimeString([], {
@@ -216,14 +216,14 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
                         </td>
 
                         <td className="py-3 px-4">
-                          <div className="font-semibold text-zinc-900">{staffName}</div>
+                          <div className="font-semibold text-foreground">{staffName}</div>
                           <div className="text-[11px] text-muted-foreground">
                             {branchName} {staffCode ? `• ${staffCode}` : ""}
                           </div>
                         </td>
 
                         <td className="py-3 px-4">
-                          <div className="font-medium text-zinc-900">{schemeName}</div>
+                          <div className="font-medium text-foreground">{schemeName}</div>
                           <div className="text-[11px] text-muted-foreground">
                             {entry.calculationSnapshot?.appliedRate
                               ? `${entry.calculationSnapshot.appliedRate}% • `
@@ -272,7 +272,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
           </div>
 
           {meta.total > 0 && (
-            <div className="p-3 border-t bg-zinc-50/50">
+            <div className="p-3 border-t border-border bg-muted/40">
               <Pagination
                 currentPage={page}
                 totalPages={meta.totalPages}

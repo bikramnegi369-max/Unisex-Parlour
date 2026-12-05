@@ -157,7 +157,7 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
         );
       case "written_off":
         return (
-          <Badge variant="outline" className="bg-neutral-100 text-neutral-600 border-neutral-200 flex items-center gap-1 font-medium">
+          <Badge variant="outline" className="bg-muted text-muted-foreground border-border flex items-center gap-1 font-medium">
             Written off
           </Badge>
         );
@@ -184,7 +184,7 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
   return (
     <div className="space-y-6">
       {/* Header and Filter Controls */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-4 rounded-xl border border-neutral-200">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-card p-4 rounded-xl border border-border">
         <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
           {/* Staff Filter */}
           <div className="w-full sm:w-52">
@@ -194,7 +194,7 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
                 setSelectedStaff(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg bg-white text-neutral-800 focus:outline-none focus:ring-2 focus:ring-neutral-900"
+              className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
             >
               <option value="">All Staff Members</option>
               {staffList.map((s) => (
@@ -213,7 +213,7 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
                 setSelectedStatus(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg bg-white text-neutral-800 focus:outline-none focus:ring-2 focus:ring-neutral-900"
+              className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
             >
               <option value="">All Statuses</option>
               <option value="pending">Open</option>
@@ -232,14 +232,14 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
                 setSelectedStatus("");
                 setPage(1);
               }}
-              className="text-xs text-neutral-500 hover:text-neutral-800"
+              className="text-xs text-muted-foreground hover:text-foreground"
             >
               Reset Filters
             </Button>
           )}
         </div>
 
-        <div className="text-xs text-neutral-500 flex items-center gap-2">
+        <div className="text-xs text-muted-foreground flex items-center gap-2">
           <ShieldAlert className="w-4 h-4 text-amber-600" />
           <span>Recovery requires a confirmed paid commission and authorized manual receipt confirmation.</span>
         </div>
@@ -252,11 +252,11 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
 
       {/* Main Table / Content */}
       {isLoading ? (
-        <Card className="rounded-xl border-neutral-200">
+        <Card className="rounded-xl border-border">
           <CardContent className="p-12 flex justify-center items-center">
             <div className="flex flex-col items-center gap-3">
-              <div className="w-8 h-8 border-2 border-neutral-900 border-t-transparent rounded-full animate-spin" />
-              <p className="text-sm text-neutral-500 font-medium">Loading recovery obligations...</p>
+              <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+              <p className="text-sm text-muted-foreground font-medium">Loading recovery obligations...</p>
             </div>
           </CardContent>
         </Card>
@@ -280,11 +280,11 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
           }
         />
       ) : (
-        <Card className="rounded-xl border-neutral-200 overflow-hidden shadow-sm">
+        <Card className="rounded-xl border-border overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50/70 text-xs uppercase font-semibold text-neutral-600 tracking-wider">
+                <tr className="border-b border-border bg-muted/50 text-xs uppercase font-semibold text-muted-foreground tracking-wider">
                   <th className="py-3.5 px-4">Date</th>
                   <th className="py-3.5 px-4">Staff Member</th>
                   <th className="py-3.5 px-4">Status</th>
@@ -297,17 +297,17 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
                   <th className="py-3.5 px-4 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-100 bg-white">
+              <tbody className="divide-y divide-border bg-card">
                 {data.data.map((obligation: IncentiveRecoveryObligation) => (
-                  <tr key={obligation.id || obligation._id} className="hover:bg-neutral-50/60 transition-colors">
-                    <td className="py-3 px-4 text-neutral-600 whitespace-nowrap">
+                  <tr key={obligation.id || obligation._id} className="hover:bg-muted/40 transition-colors">
+                    <td className="py-3 px-4 text-muted-foreground whitespace-nowrap">
                       {new Date(obligation.createdAt).toLocaleDateString("en-IN", {
                         day: "2-digit",
                         month: "short",
                         year: "numeric",
                       })}
                     </td>
-                    <td className="py-3 px-4 font-medium text-neutral-900 whitespace-nowrap">
+                    <td className="py-3 px-4 font-medium text-foreground whitespace-nowrap">
                       {getStaffName(obligation.staffId)}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
@@ -322,13 +322,13 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
                     <td className="py-3 px-4 text-right text-amber-700 whitespace-nowrap">
                       {formatRupees(obligation.totalReservedInPaise)}
                     </td>
-                    <td className="py-3 px-4 text-right font-semibold text-neutral-900 whitespace-nowrap">
+                    <td className="py-3 px-4 text-right font-semibold text-foreground whitespace-nowrap">
                       <div>{formatRupees(obligation.collectibleAvailableInPaise || 0)} collectible</div>
-                      <div className="text-[10px] font-normal text-neutral-500">
+                      <div className="text-[10px] font-normal text-muted-foreground">
                         {formatRupees(obligation.remainingAvailableInPaise)} outstanding
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-xs font-mono text-neutral-500 whitespace-nowrap">
+                    <td className="py-3 px-4 text-xs font-mono text-muted-foreground whitespace-nowrap">
                       {typeof obligation.clawbackLedgerId === "object" &&
                       obligation.clawbackLedgerId !== null ? (
                         obligation.clawbackLedgerId.invoiceId ? (
@@ -358,17 +358,17 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
                                   ? "border-amber-200 bg-amber-50 text-amber-800"
                                   : obligation.paymentHistory[0].status === "failed"
                                     ? "border-red-200 bg-red-50 text-red-700"
-                                    : "border-neutral-200 bg-neutral-50 text-neutral-600"
+                                    : "border-border bg-muted text-muted-foreground"
                             }
                           >
                             {obligation.paymentHistory[0].status}
                           </Badge>
-                          <div className="mt-1 text-[10px] text-neutral-500">
+                          <div className="mt-1 text-[10px] text-muted-foreground">
                             {formatRupees(obligation.paymentHistory[0].amountInPaise)} · {obligation.paymentHistory[0].paymentReference}
                           </div>
                         </div>
                       ) : (
-                        <span className="text-neutral-400">No attempts</span>
+                        <span className="text-muted-foreground">No attempts</span>
                       )}
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
@@ -376,6 +376,7 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
                         <Button
                           size="sm"
                           variant="outline"
+                          className="border-border bg-card text-foreground hover:bg-accent hover:text-accent-foreground"
                           disabled={!hasActiveBranch || isActionPending || (
                             (obligation.collectibleAvailableInPaise || 0) <= 0
                             && obligation.paymentHistory?.[0]?.status !== "recorded"
@@ -405,7 +406,7 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
                               : "Not payable"}
                         </Button>
                       ) : (
-                        <span className="text-[10px] text-neutral-500">
+                        <span className="text-[10px] text-muted-foreground">
                           Requires payroll.disburse
                         </span>
                       )}
@@ -418,7 +419,7 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
 
           {/* Pagination */}
           {data?.meta && data.meta.total > 0 && (
-            <div className="p-3 border-t bg-zinc-50/50">
+            <div className="p-3 border-t border-border bg-muted/40">
               <Pagination
                 currentPage={page}
                 totalPages={data.meta.totalPages}
