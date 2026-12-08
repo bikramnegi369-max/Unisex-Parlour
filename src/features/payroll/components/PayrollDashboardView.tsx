@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -42,12 +42,301 @@ import {
   RotateCcw,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   X,
   FilePenLine,
   Printer,
 } from "lucide-react";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/api/errors";
+
+const MONTH_SHORT_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+const MONTH_FULL_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+function PeriodArchivePopover({
+  periods,
+  selectedPeriodId,
+  isOlderSelected,
+  onSelect,
+  onCreatePeriod,
+  isCreatingPeriod,
+}: {
+  periods: PayrollPeriod[];
+  selectedPeriodId: string;
+  isOlderSelected: boolean;
+  onSelect: (p: PayrollPeriod) => void;
+  onCreatePeriod?: (year: number, month: number) => void;
+  isCreatingPeriod?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const years = useMemo(() => {
+    const unique = Array.from(new Set(periods.map((p) => p.year))).sort(
+      (a, b) => b - a,
+    );
+    return unique;
+  }, [periods]);
+
+  const [activeYear, setActiveYear] = useState<number>(
+    () => years[0] ?? new Date().getFullYear(),
+  );
+
+  const effectiveYear = years.includes(activeYear)
+    ? activeYear
+    : (years[0] ?? new Date().getFullYear());
+
+  useEffect(() => {
+    if (!open) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  const selectedPeriod = periods.find(
+    (p) => (p._id || p.id) === selectedPeriodId,
+  );
+
+  const filteredPeriods = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return [];
+    return periods.filter((p) => {
+      const shortMonth = (MONTH_SHORT_NAMES[p.month - 1] || "").toLowerCase();
+      const fullMonth = (MONTH_FULL_NAMES[p.month - 1] || "").toLowerCase();
+      return (
+        p.monthYear.toLowerCase().includes(q) ||
+        shortMonth.includes(q) ||
+        fullMonth.includes(q) ||
+        String(p.year).includes(q) ||
+        p.status.toLowerCase().includes(q)
+      );
+    });
+  }, [periods, search]);
+
+  const statusDot = (status: PayrollPeriod["status"], selected: boolean) => {
+    if (selected) return "bg-primary-foreground";
+    if (status === "closed") return "bg-emerald-500";
+    if (status === "processing") return "bg-amber-500";
+    return "bg-sky-500";
+  };
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        aria-label="Browse all payroll periods"
+        className={`inline-flex items-center gap-1.5 h-8 px-3 text-xs font-semibold rounded-lg border transition-all ${
+          isOlderSelected && selectedPeriod
+            ? "border-primary bg-primary/10 text-primary"
+            : "border-border bg-background text-muted-foreground hover:bg-muted"
+        }`}
+      >
+        <span>
+          {isOlderSelected && selectedPeriod
+            ? selectedPeriod.monthYear
+            : `All Periods (${periods.length})`}
+        </span>
+        <ChevronDown
+          className={`w-3.5 h-3.5 transition-transform ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {open && (
+        <div className="absolute left-0 top-full mt-2 z-50 w-72 rounded-xl border bg-popover text-popover-foreground shadow-lg p-3 space-y-3">
+          {/* Search */}
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search month, year, status..."
+              className="h-8 pl-8 text-xs"
+              autoFocus
+            />
+          </div>
+
+          {search.trim() ? (
+            <div className="max-h-52 overflow-y-auto space-y-1">
+              {filteredPeriods.length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-4">
+                  No matching periods
+                </p>
+              ) : (
+                filteredPeriods.map((p) => {
+                  const pId = p._id || p.id || "";
+                  const isSelected = pId === selectedPeriodId;
+                  return (
+                    <button
+                      key={pId}
+                      type="button"
+                      onClick={() => {
+                        onSelect(p);
+                        setOpen(false);
+                        setSearch("");
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                        isSelected
+                          ? "bg-primary text-primary-foreground"
+                          : "hover:bg-muted"
+                      }`}
+                    >
+                      <span>{p.monthYear}</span>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] capitalize opacity-85">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${statusDot(
+                            p.status,
+                            isSelected,
+                          )}`}
+                        />
+                        {p.status}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          ) : (
+            <>
+              {/* Year Tabs */}
+              <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+                {years.map((yr) => (
+                  <button
+                    key={yr}
+                    type="button"
+                    onClick={() => setActiveYear(yr)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors shrink-0 ${
+                      yr === effectiveYear
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted/60 text-muted-foreground hover:bg-muted"
+                    }`}
+                  >
+                    {yr}
+                  </button>
+                ))}
+              </div>
+
+              {/* 3x4 Month Grid */}
+              <div className="grid grid-cols-3 gap-1.5">
+                {MONTH_SHORT_NAMES.map((label, idx) => {
+                  const monthNum = idx + 1;
+                  const period = periods.find(
+                    (p) => p.year === effectiveYear && p.month === monthNum,
+                  );
+                  if (!period) {
+                    if (!onCreatePeriod) {
+                      return (
+                        <div
+                          key={label}
+                          className="px-2 py-2 rounded-lg border border-dashed border-border/50 text-center text-[11px] text-muted-foreground/40 select-none"
+                        >
+                          {label}
+                        </div>
+                      );
+                    }
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        disabled={isCreatingPeriod}
+                        onClick={() => {
+                          onCreatePeriod(effectiveYear, monthNum);
+                          setOpen(false);
+                        }}
+                        title={`Create ${label} ${effectiveYear} period`}
+                        className="flex flex-col items-center justify-center gap-0.5 px-2 py-1.5 rounded-lg border border-dashed border-border/70 text-xs font-medium text-muted-foreground hover:border-primary hover:text-primary hover:bg-primary/5 transition-all disabled:opacity-50"
+                      >
+                        <span>{label}</span>
+                        <span className="inline-flex items-center gap-0.5 text-[10px] opacity-75">
+                          <Plus className="w-2.5 h-2.5" />
+                          Create
+                        </span>
+                      </button>
+                    );
+                  }
+                  const pId = period._id || period.id || "";
+                  const isSelected = pId === selectedPeriodId;
+                  return (
+                    <button
+                      key={pId}
+                      type="button"
+                      onClick={() => {
+                        onSelect(period);
+                        setOpen(false);
+                      }}
+                      title={`${period.monthYear} • ${period.status}`}
+                      className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1.5 rounded-lg border text-xs font-semibold transition-all ${
+                        isSelected
+                          ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                          : "bg-background hover:bg-muted border-border"
+                      }`}
+                    >
+                      <span>{label}</span>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-normal capitalize opacity-80">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${statusDot(
+                            period.status,
+                            isSelected,
+                          )}`}
+                        />
+                        {period.status}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function PayrollDashboardView() {
   const queryClient = useQueryClient();
@@ -683,11 +972,11 @@ export function PayrollDashboardView() {
   });
 
   const createPeriodMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: (vars: { year: number; month: number } | void) => {
       const now = new Date();
       return payrollApi.createPeriod({
-        year: now.getFullYear(),
-        month: now.getMonth() + 1,
+        year: vars?.year ?? now.getFullYear(),
+        month: vars?.month ?? now.getMonth() + 1,
       });
     },
     onSuccess: (newPeriod) => {
@@ -926,48 +1215,104 @@ export function PayrollDashboardView() {
             </div>
 
             {/* Sub-bar based on Filter Mode */}
-            {periodFilterMode === "period" && (
-              <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                <Calendar className="w-4 h-4 text-muted-foreground shrink-0 ml-1" />
-                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mr-1">
-                  Select Period:
-                </span>
-                {periods.map((p: PayrollPeriod) => {
-                  const pId = p._id || p.id;
-                  const isSelected = pId === selectedPeriodId;
-                  return (
-                    <button
-                      key={pId}
-                      onClick={() => {
-                        setSelectedPeriodId(pId || "");
-                        setSelectedMonthYear(p.monthYear);
-                        setPage(1);
-                      }}
-                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all shrink-0 ${
-                        isSelected
-                          ? "bg-primary text-primary-foreground border-primary shadow-sm"
-                          : "bg-background text-muted-foreground hover:bg-muted"
-                      }`}
-                    >
-                      {p.monthYear}
-                    </button>
-                  );
-                })}
+            {periodFilterMode === "period" &&
+              (() => {
+                const recentPeriods = periods.slice(0, 3);
+                const olderPeriods = periods.slice(3);
+                const isOlderSelected = olderPeriods.some(
+                  (p: PayrollPeriod) => (p._id || p.id) === selectedPeriodId,
+                );
 
-                {canCalculate && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => createPeriodMutation.mutate()}
-                    disabled={createPeriodMutation.isPending}
-                    className="h-8 text-xs shrink-0"
-                  >
-                    <Plus className="w-3.5 h-3.5 mr-1" />
-                    New Period
-                  </Button>
-                )}
-              </div>
-            )}
+                const handleSelectPeriod = (p: PayrollPeriod) => {
+                  const pId = p._id || p.id || "";
+                  setSelectedPeriodId(pId);
+                  setSelectedMonthYear(p.monthYear);
+                  setPage(1);
+                };
+
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Calendar className="w-4 h-4 text-muted-foreground shrink-0 ml-1" />
+                      <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mr-1">
+                        Select Period:
+                      </span>
+
+                      {periods.length === 0 ? (
+                        <span className="text-xs text-muted-foreground italic">
+                          No periods created yet
+                        </span>
+                      ) : (
+                        <>
+                          {recentPeriods.map((p: PayrollPeriod) => {
+                            const pId = p._id || p.id;
+                            const isSelected = pId === selectedPeriodId;
+                            const statusDotColor =
+                              p.status === "closed"
+                                ? "bg-emerald-500"
+                                : p.status === "processing"
+                                  ? "bg-amber-500"
+                                  : "bg-sky-500";
+                            return (
+                              <button
+                                key={pId}
+                                onClick={() => handleSelectPeriod(p)}
+                                title={`Status: ${p.status}`}
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all shrink-0 ${
+                                  isSelected
+                                    ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                                    : "bg-background text-muted-foreground hover:bg-muted"
+                                }`}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                    isSelected
+                                      ? "bg-primary-foreground"
+                                      : statusDotColor
+                                  }`}
+                                />
+                                {p.monthYear}
+                              </button>
+                            );
+                          })}
+
+                          {olderPeriods.length > 0 && (
+                            <PeriodArchivePopover
+                              periods={periods}
+                              selectedPeriodId={selectedPeriodId}
+                              isOlderSelected={isOlderSelected}
+                              onSelect={handleSelectPeriod}
+                              onCreatePeriod={
+                                canCalculate
+                                  ? (year, month) =>
+                                      createPeriodMutation.mutate({
+                                        year,
+                                        month,
+                                      })
+                                  : undefined
+                              }
+                              isCreatingPeriod={createPeriodMutation.isPending}
+                            />
+                          )}
+                        </>
+                      )}
+                    </div>
+
+                    {canCalculate && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => createPeriodMutation.mutate()}
+                        disabled={createPeriodMutation.isPending}
+                        className="h-8 text-xs shrink-0"
+                      >
+                        <Plus className="w-3.5 h-3.5 mr-1" />
+                        New Period
+                      </Button>
+                    )}
+                  </div>
+                );
+              })()}
 
             {periodFilterMode === "custom_range" && (
               <div className="flex flex-wrap items-center gap-3 text-xs pt-1">
@@ -1077,7 +1422,8 @@ export function PayrollDashboardView() {
                   <div className="flex items-center gap-2 font-semibold">
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                     <span>
-                      {skippedStaff.length} staff member(s) skipped during payroll calculation
+                      {skippedStaff.length} staff member(s) skipped during
+                      payroll calculation
                     </span>
                   </div>
                   <button
@@ -1092,7 +1438,8 @@ export function PayrollDashboardView() {
                   {skippedStaff.map((item) => (
                     <li key={item.staffId}>
                       <span className="font-semibold">{item.name}</span>
-                      {item.staffCode ? ` (${item.staffCode})` : ""}: {item.reason}
+                      {item.staffCode ? ` (${item.staffCode})` : ""}:{" "}
+                      {item.reason}
                     </li>
                   ))}
                 </ul>
