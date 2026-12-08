@@ -664,34 +664,6 @@ export function EmployeeRosterTab({ employeeId }: EmployeeRosterTabProps) {
         </div>
       </div>
 
-      {/* Operational State Legend */}
-      <div className="bg-muted/40 border border-border/80 px-4 py-3 rounded-xl flex items-center justify-between flex-wrap gap-2 text-xs">
-        <span className="font-semibold text-muted-foreground">
-          Status Legend:
-        </span>
-        <div className="flex items-center gap-4 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-            <span className="w-2.5 h-2.5 rounded-full bg-muted border border-border" />{" "}
-            Not Scheduled
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 font-medium">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />{" "}
-            Scheduled & Available
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-blue-700 dark:text-blue-300 font-medium">
-            <span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Booked
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300 font-medium">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> On
-            Approved Leave
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-orange-700 dark:text-orange-300 font-medium">
-            <span className="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse" />{" "}
-            Review Required
-          </span>
-        </div>
-      </div>
-
       {/* Loading indicator when fetching roster for effective branch */}
       {isLoading ? (
         <div className="p-12 text-center bg-card border border-border rounded-2xl flex flex-col items-center justify-center">

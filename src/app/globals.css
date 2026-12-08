@@ -238,6 +238,10 @@
     color-scheme: dark;
   }
 
+  th {
+    white-space: nowrap;
+  }
+
   body {
     @apply bg-background text-foreground;
 

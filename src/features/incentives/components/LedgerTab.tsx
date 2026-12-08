@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
+import { ExternalLink } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { incentivesApi } from "../api/incentives.api";
 import { useBranchContext } from "@/hooks/useBranchContext";
@@ -156,9 +158,10 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
         <div className="border rounded-xl bg-card overflow-hidden shadow-none">
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
-              <thead className="bg-muted/50 border-b border-border text-muted-foreground font-medium">
+              <thead className="bg-muted/50 border-b border-border text-muted-foreground font-medium whitespace-nowrap">
                 <tr>
                   <th className="py-3 px-4">Timestamp & Event</th>
+                  <th className="py-3 px-4">Invoice</th>
                   <th className="py-3 px-4">Stylist & Branch</th>
                   <th className="py-3 px-4">Scheme & Basis</th>
                   <th className="py-3 px-4">Attributed Revenue</th>
@@ -169,13 +172,13 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
               <tbody className="divide-y divide-border text-foreground">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-muted-foreground">
+                    <td colSpan={7} className="py-12 text-center text-muted-foreground">
                       Loading append-only incentive ledger...
                     </td>
                   </tr>
                 ) : entries.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12">
+                    <td colSpan={7} className="py-12">
                       <EmptyState
                         icon={BookOpen}
                         title="No ledger entries found"
@@ -195,24 +198,49 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
                       typeof entry.schemeId === "object" ? entry.schemeId.name : "Scheme";
                     const schemeCode =
                       typeof entry.schemeId === "object" ? entry.schemeId.code : null;
+                    const invoiceId =
+                      typeof entry.invoiceId === "object" && entry.invoiceId !== null
+                        ? entry.invoiceId._id
+                        : typeof entry.invoiceId === "string"
+                          ? entry.invoiceId
+                          : null;
+                    const invoiceLabel =
+                      typeof entry.invoiceId === "object" && entry.invoiceId !== null
+                        ? entry.invoiceId.invoiceNumber || `Invoice #${entry.invoiceId._id.slice(-6)}`
+                        : invoiceId
+                          ? `Invoice #${invoiceId.slice(-6)}`
+                          : null;
 
                     const isClawback = entry.entryType === "CLAWBACK";
 
                     return (
                       <tr key={entry.id} className="hover:bg-muted/40 transition-colors">
-                        <td className="py-3 px-4">
+                        <td className="py-3 px-4 whitespace-nowrap">
                           <div className="font-semibold text-foreground">
-                            {new Date(entry.createdAt).toLocaleDateString()}{" "}
-                            <span className="text-[11px] text-muted-foreground font-normal">
-                              {new Date(entry.createdAt).toLocaleTimeString([], {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
-                            </span>
+                            {new Date(entry.createdAt).toLocaleDateString()}
                           </div>
-                          <div className="text-[10px] font-mono text-muted-foreground truncate max-w-35">
-                            {entry.idempotencyKey}
+                          <div className="text-[11px] text-muted-foreground font-normal">
+                            {new Date(entry.createdAt).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
                           </div>
+                        </td>
+
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          {invoiceId && invoiceLabel ? (
+                            <Link
+                              href={`/billing/${invoiceId}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                            >
+                              <span>{invoiceLabel}</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </Link>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
                         </td>
 
                         <td className="py-3 px-4">

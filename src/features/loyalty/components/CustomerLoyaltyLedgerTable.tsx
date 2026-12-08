@@ -6,6 +6,7 @@ import { formatDateTime } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ChevronLeft, ChevronRight, History } from "lucide-react";
+import { Pagination } from "@/components/ui/pagination";
 import { useCustomerLoyaltyLedger } from "../hooks/useLoyaltyQueries";
 import type { LoyaltyLedgerTransaction, LoyaltyTransactionType } from "../types/loyalty.types";
 import { LOYALTY_CONFIG } from "../config/loyalty.config";
@@ -206,35 +207,13 @@ export function CustomerLoyaltyLedgerTable({
       </div>
 
       {/* Pagination Controls */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between text-xs px-1 pt-1">
-          <span className="text-muted-foreground">
-            Page {page} of {totalPages}
-          </span>
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page <= 1}
-              className="h-7 px-2"
-            >
-              <ChevronLeft className="h-3.5 w-3.5 mr-1" />
-              Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={page >= totalPages}
-              className="h-7 px-2"
-            >
-              Next
-              <ChevronRight className="h-3.5 w-3.5 ml-1" />
-            </Button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        currentPage={page}
+        totalPages={totalPages}
+        totalItems={Number(meta?.total) || transactions.length}
+        itemLabel="transactions"
+        onPageChange={setPage}
+      />
     </div>
   );
 }

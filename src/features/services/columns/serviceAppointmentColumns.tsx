@@ -106,12 +106,18 @@ export function buildServiceAppointmentColumns(
       header: "Service Price",
       cell: ({ row }) => {
         const appt = row.original;
-        const matchingService = appt.services?.find(
-          (s) =>
-            s.serviceId === serviceId ||
+        const matchingService = appt.services?.find((s) => {
+          const rawId =
+            typeof s.serviceId === "object" && s.serviceId !== null
+              ? (s.serviceId as { _id?: string; id?: string })._id ||
+                (s.serviceId as { _id?: string; id?: string }).id
+              : s.serviceId;
+          return (
+            rawId === serviceId ||
             (s as { _id?: string })._id === serviceId ||
             (s as { id?: string }).id === serviceId
-        );
+          );
+        });
         const price = matchingService ? matchingService.price : 0;
         return (
           <div className="text-xs font-bold text-foreground">

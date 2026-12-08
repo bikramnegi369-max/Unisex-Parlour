@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Pagination } from "@/components/ui/pagination";
 import { toast } from "sonner";
 import {
   CreditCard,
@@ -65,6 +66,8 @@ export function CustomerSubscriptionsTab({
   );
 
   const router = useRouter();
+  const [page, setPage] = useState(1);
+  const limit = 10;
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [redeemSubscriptionTarget, setRedeemSubscriptionTarget] =
     useState<Subscription | null>(null);
@@ -72,7 +75,8 @@ export function CustomerSubscriptionsTab({
   // Enterprise pattern: Fetch subscriptions associated with this customer
   const { data, isLoading, isFetching, isError, refetch } = useSubscriptions({
     customerId,
-    limit: 50,
+    page,
+    limit,
   });
 
   const { data: servicesData } = useServices({ limit: "all" });
@@ -711,6 +715,14 @@ export function CustomerSubscriptionsTab({
           })}
         </div>
       )}
+
+      <Pagination
+        currentPage={page}
+        totalPages={data?.meta?.totalPages || 1}
+        totalItems={data?.meta?.total ?? filteredSubscriptions.length}
+        itemLabel="subscriptions"
+        onPageChange={setPage}
+      />
 
       {/* Sell Subscription Dialog with Pre-selected Customer */}
       {isCreateOpen && (
