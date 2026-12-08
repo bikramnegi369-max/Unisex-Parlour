@@ -196,8 +196,21 @@ export function ApplyDiscountDialog({
 
     if (targetLines.length === 0) return null;
 
+    const getPreLoyaltyBase = (l: (typeof targetLines)[number]) =>
+      Math.max(
+        0,
+        Number(
+          (
+            (l.lineTotal ?? 0) -
+            (l.membershipDiscountAmount ?? 0) -
+            (l.lineDiscountTotal ?? 0) -
+            (l.allocatedInvoiceDiscount ?? 0)
+          ).toFixed(2),
+        ),
+      );
+
     const totalEligibleAmount = targetLines.reduce(
-      (sum, l) => sum + (l.customerPayable ?? l.lineTotal),
+      (sum, l) => sum + getPreLoyaltyBase(l),
       0,
     );
 
@@ -213,8 +226,8 @@ export function ApplyDiscountDialog({
     if (watchedType === "percentage") {
       const pct = Math.min(100, Math.max(0, numericVal));
       allocations = targetLines.map((line) => {
-        // Base for percentage is the current remaining payable after prior discounts
-        const base = line.customerPayable ?? line.lineTotal;
+        // Base for percentage is the pre-loyalty remaining payable after prior discounts
+        const base = getPreLoyaltyBase(line);
         const disc = Math.round(((base * pct) / 100) * 100) / 100;
         calculatedDiscountTotal += disc;
         return {
@@ -233,7 +246,7 @@ export function ApplyDiscountDialog({
       // Proportional allocation across selected lines based on remaining payable
       let allocatedSoFar = 0;
       allocations = targetLines.map((line, idx) => {
-        const base = line.customerPayable ?? line.lineTotal;
+        const base = getPreLoyaltyBase(line);
         if (totalEligibleAmount === 0) {
           return {
             id: line.id || "",
