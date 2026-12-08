@@ -1511,7 +1511,14 @@ export function EditAppointmentServicesDialog({
 
                       {/* Clean Filter Tabs Bar */}
                       {allCategories.length > 0 && (
-                        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
+                        <div
+                          onWheel={(e) => {
+                            if (e.deltaY !== 0) {
+                              e.currentTarget.scrollLeft += e.deltaY;
+                            }
+                          }}
+                          className="flex items-center gap-1.5 overflow-x-auto pb-1 scroll-smooth scrollbar-thin overscroll-x-contain overscroll-y-contain"
+                        >
                           <button
                             type="button"
                             onClick={() => setSelectedCategoryFilter("all")}
@@ -2219,11 +2226,11 @@ export function EditAppointmentServicesDialog({
                   onClick={handleCommitModification}
                   disabled={
                     commitMutation.isPending ||
-                    !previewData.canCommit ||
-                    (previewData.conflicts?.some((c) => c.isBlocking) ??
-                      false) ||
-                    (Boolean(previewData.requiresManagerOverride) &&
-                      !managerOverrideReason.trim())
+                    (previewData.requiresManagerOverride
+                      ? !managerOverrideReason.trim()
+                      : !previewData.canCommit ||
+                        (previewData.conflicts?.some((c) => c.isBlocking) ??
+                          false))
                   }
                   className="text-xs h-9 font-bold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer"
                 >
