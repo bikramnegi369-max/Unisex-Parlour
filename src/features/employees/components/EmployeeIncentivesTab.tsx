@@ -92,6 +92,7 @@ export function EmployeeIncentivesTab({
   staffCode,
 }: EmployeeIncentivesTabProps) {
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [expandedExplanation, setExpandedExplanation] = useState<string | null>(null);
   const [copiedInvoiceId, setCopiedInvoiceId] = useState<string | null>(null);
 
@@ -117,13 +118,13 @@ export function EmployeeIncentivesTab({
     error: ledgerError,
     refetch: refetchLedger,
   } = useQuery({
-    queryKey: ["incentives", "employee-ledger", currentBranchId, employeeId, page],
+    queryKey: ["incentives", "employee-ledger", currentBranchId, employeeId, page, limit],
     queryFn: () =>
       incentivesApi.listLedgerEntries({
         staffId: employeeId,
         branchId,
         page,
-        limit: 10,
+        limit,
       }),
   });
 
@@ -514,13 +515,18 @@ export function EmployeeIncentivesTab({
         )}
 
         {/* Pagination */}
-        {meta.totalPages > 1 && (
+        {meta.total > 0 && (
           <div className="p-3 border-t border-border bg-muted/40">
             <Pagination
               currentPage={page}
               totalPages={meta.totalPages}
               totalItems={meta.total}
               itemLabel="earnings records"
+              pageSize={limit}
+              onPageSizeChange={(newLimit) => {
+                setLimit(newLimit);
+                setPage(1);
+              }}
               onPageChange={setPage}
             />
           </div>

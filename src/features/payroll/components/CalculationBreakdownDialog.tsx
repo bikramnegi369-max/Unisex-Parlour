@@ -6,6 +6,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import {
   AlertTriangle,
+  ChevronDown,
+  ChevronUp,
   FileText,
   Loader2,
 } from "lucide-react";
@@ -24,6 +26,7 @@ export function CalculationBreakdownDialog({
   onDownloadPdf,
 }: CalculationBreakdownDialogProps) {
   const [isDownloadingPdf, setIsDownloadingPdf] = React.useState(false);
+  const [showCommissionBreakdown, setShowCommissionBreakdown] = React.useState(false);
 
   if (!record) return null;
 
@@ -59,25 +62,36 @@ export function CalculationBreakdownDialog({
       title="Salary Calculation Transparency & Audit Breakdown"
       maxWidth="3xl"
     >
-      <div className="space-y-6 pt-2">
+      <div className="space-y-5 pt-2">
         {/* Top Header Card */}
         <div className="p-4 rounded-xl bg-muted/40 border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center uppercase border">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center uppercase border shrink-0">
               {staff?.name.slice(0, 2) || "EM"}
             </div>
-            <div>
-              <div className="font-bold text-foreground text-sm">{staff?.name}</div>
-              <div className="text-xs text-muted-foreground">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-bold text-foreground text-sm truncate">{staff?.name}</span>
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${
+                    record.status === "paid"
+                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                      : "bg-secondary text-secondary-foreground"
+                  }`}
+                >
+                  {record.status}
+                </span>
+              </div>
+              <div className="text-xs text-muted-foreground truncate">
                 {staff?.designation} • Code: <span className="font-mono">{staff?.staffCode}</span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="text-right">
-              <div className="text-[11px] text-muted-foreground uppercase font-semibold">Net Pay</div>
-              <div className="text-xl font-bold font-mono text-foreground">
+          <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0">
+            <div className="sm:text-right">
+              <div className="text-[11px] text-muted-foreground uppercase font-semibold tracking-wider">Net Pay</div>
+              <div className="text-xl font-bold font-mono tabular-nums text-foreground">
                 ₹{calc.netPayable.toLocaleString()}
               </div>
             </div>
@@ -88,7 +102,7 @@ export function CalculationBreakdownDialog({
                 onClick={handleDownloadClick}
                 disabled={isDownloadingPdf}
                 aria-busy={isDownloadingPdf}
-                className="h-8 text-xs ml-2"
+                className="h-8 text-xs shrink-0"
               >
                 {isDownloadingPdf ? (
                   <>
@@ -147,18 +161,36 @@ export function CalculationBreakdownDialog({
           <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
             1. Attendance-Driven Salary Calculation
           </h4>
-          <div className="p-3 rounded-lg bg-muted/40 font-mono text-xs text-foreground space-y-2 border">
-            <div>
-              Daily Rate = Monthly Base Salary (₹{structure.baseSalary.toLocaleString()}) ÷ Total Month Days ({att.totalDaysInMonth}) ={" "}
-              <strong>₹{(calc.dailySalaryRate || structure.baseSalary / att.totalDaysInMonth).toFixed(2)} / day</strong>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div className="p-3 rounded-lg bg-muted/35 border space-y-1">
+              <span className="text-[11px] text-muted-foreground block">Daily Rate</span>
+              <div className="font-mono font-bold text-sm tabular-nums text-foreground">
+                ₹{(calc.dailySalaryRate || structure.baseSalary / att.totalDaysInMonth).toFixed(2)}
+                <span className="text-[11px] font-normal text-muted-foreground"> / day</span>
+              </div>
+              <span className="text-[10px] text-muted-foreground font-mono block">
+                ₹{structure.baseSalary.toLocaleString()} ÷ {att.totalDaysInMonth} days
+              </span>
             </div>
-            <div>
-              Payable Days = Verified Present Days ({att.presentDays}) + Eligible Paid Leave ({att.paidLeaveDays}) ={" "}
-              <strong className="text-blue-600 font-bold">{att.payableDays ?? (att.presentDays + att.paidLeaveDays)} days</strong>
+
+            <div className="p-3 rounded-lg bg-muted/35 border space-y-1">
+              <span className="text-[11px] text-muted-foreground block">Payable Days</span>
+              <div className="font-mono font-bold text-sm tabular-nums text-blue-600">
+                {att.payableDays ?? att.presentDays + att.paidLeaveDays} days
+              </div>
+              <span className="text-[10px] text-muted-foreground font-mono block">
+                {att.presentDays} present + {att.paidLeaveDays} paid leave
+              </span>
             </div>
-            <div>
-              Prorated Base Salary = Daily Rate × Payable Days ={" "}
-              <strong className="text-emerald-600">₹{(calc.proratedBaseSalary || calc.grossBaseSalary).toLocaleString()}</strong>
+
+            <div className="p-3 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/60 space-y-1">
+              <span className="text-[11px] text-emerald-800 dark:text-emerald-300 block">Prorated Base Salary</span>
+              <div className="font-mono font-bold text-sm tabular-nums text-emerald-600">
+                ₹{(calc.proratedBaseSalary || calc.grossBaseSalary).toLocaleString()}
+              </div>
+              <span className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80 font-mono block">
+                Daily Rate × Payable Days
+              </span>
             </div>
           </div>
         </div>
@@ -297,42 +329,46 @@ export function CalculationBreakdownDialog({
               )}
               {(record.incentiveLedgerGrossInPaise || 0) > 0 && (
                 <div className="space-y-2 border-b py-1">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">
-                      Commission ledger net payable ({record.incentiveLedgerEntryIds?.length || 0} source entries)
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground truncate">
+                      Commission Ledger ({record.incentiveLedgerEntryIds?.length || 0} entries)
                     </span>
-                    <span className="font-mono font-medium text-emerald-600">
+                    <span className="font-mono font-medium tabular-nums text-emerald-600 shrink-0">
                       +{formatPaise(record.incentiveLedgerAmountInPaise || 0)}
                     </span>
                   </div>
                   {(record.incentiveLedgerClawbackInPaise || 0) > 0 && (
-                    <div className="flex justify-between text-amber-700">
-                      <span>
-                        Source clawbacks reflected before payment ({record.incentiveLedgerClawbackEntryIds?.length || 0})
+                    <div className="flex items-center justify-between gap-2 text-amber-700">
+                      <span className="truncate">
+                        Clawbacks Reflected ({record.incentiveLedgerClawbackEntryIds?.length || 0})
                       </span>
-                      <span className="font-mono">
+                      <span className="font-mono tabular-nums shrink-0">
                         −{formatPaise(record.incentiveLedgerClawbackInPaise || 0)}
                       </span>
                     </div>
                   )}
-                  <div className="space-y-1">
-                    {(record.incentiveLedgerEntries || []).map((entry) => (
-                      <div
-                        key={entry.ledgerEntryId}
-                        className="flex flex-wrap justify-between gap-x-3 text-[11px] text-muted-foreground"
+                  {(record.incentiveLedgerEntries?.length || 0) > 0 && (
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setShowCommissionBreakdown((prev) => !prev)}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline cursor-pointer"
                       >
-                        <span>
-                          {entry.sourceType.replace(/_/g, " ")} · source {entry.ledgerEntryId.slice(-8)}
-                        </span>
-                        <span className="font-mono">
-                          {formatPaise(entry.sourceAmountInPaise)}
-                          {entry.clawbackAmountInPaise > 0
-                            ? ` − ${formatPaise(entry.clawbackAmountInPaise)} = ${formatPaise(entry.payableAmountInPaise)}`
-                            : ""}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                        {showCommissionBreakdown ? (
+                          <>
+                            <ChevronUp className="w-3.5 h-3.5" />
+                            Hide breakdown ({record.incentiveLedgerEntries!.length} entries)
+                          </>
+                        ) : (
+                          <>
+                            <ChevronDown className="w-3.5 h-3.5" />
+                            View breakdown by source ({record.incentiveLedgerEntries!.length} entries)
+                          </>
+                        )}
+                      </button>
+
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -360,6 +396,96 @@ export function CalculationBreakdownDialog({
             </div>
           </div>
         </div>
+
+        {/* Full-Width Commission Ledger Breakdown (Progressive Disclosure) */}
+        {showCommissionBreakdown && (record.incentiveLedgerEntries?.length || 0) > 0 && (
+          <div className="rounded-xl border border-border bg-background overflow-hidden">
+            <div className="px-4 py-2.5 bg-muted/40 border-b flex items-center justify-between">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Commission Ledger Breakdown ({record.incentiveLedgerEntries!.length} entries)
+              </h4>
+              <span className="text-xs font-mono font-semibold tabular-nums text-emerald-600">
+                +{formatPaise(record.incentiveLedgerAmountInPaise || 0)}
+              </span>
+            </div>
+
+            {/* Grouped summary by sourceType */}
+            <div className="p-3 bg-muted/20 border-b border-border/60 space-y-2">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Summary by Source
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {Object.entries(
+                  record.incentiveLedgerEntries!.reduce<
+                    Record<string, { count: number; payableInPaise: number }>
+                  >((acc, entry) => {
+                    const key = entry.sourceType.replace(/_/g, " ");
+                    if (!acc[key]) acc[key] = { count: 0, payableInPaise: 0 };
+                    acc[key].count += 1;
+                    acc[key].payableInPaise += entry.payableAmountInPaise;
+                    return acc;
+                  }, {}),
+                ).map(([sourceLabel, group]) => (
+                  <div
+                    key={sourceLabel}
+                    className="flex items-center justify-between gap-2 rounded-lg bg-background border border-border/60 px-3 py-2 text-xs"
+                  >
+                    <span className="capitalize font-medium text-foreground truncate">
+                      {sourceLabel}{" "}
+                      <span className="text-muted-foreground font-normal">
+                        ({group.count})
+                      </span>
+                    </span>
+                    <span className="font-mono font-semibold tabular-nums text-emerald-600 shrink-0">
+                      +{formatPaise(group.payableInPaise)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Bounded scrollable aligned table of individual entries */}
+            <div className="max-h-52 overflow-y-auto">
+              <table className="w-full text-xs border-collapse">
+                <thead className="sticky top-0 bg-muted/95 backdrop-blur-xs border-b border-border/60 text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <tr>
+                    <th className="text-left font-medium px-4 py-2">Source</th>
+                    <th className="text-right font-medium px-4 py-2">Gross / Clawback</th>
+                    <th className="text-right font-medium px-4 py-2">Net Payable</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/50">
+                  {record.incentiveLedgerEntries!.map((entry) => (
+                    <tr key={entry.ledgerEntryId} className="hover:bg-muted/30">
+                      <td className="px-4 py-2 text-muted-foreground">
+                        <span className="capitalize text-foreground">
+                          {entry.sourceType.replace(/_/g, " ")}
+                        </span>{" "}
+                        <span
+                          className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground"
+                          title={`Ledger Entry ID: ${entry.ledgerEntryId}`}
+                        >
+                          Ref #{entry.ledgerEntryId.slice(-8).toUpperCase()}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2 text-right font-mono tabular-nums text-muted-foreground">
+                        {formatPaise(entry.sourceAmountInPaise)}
+                        {entry.clawbackAmountInPaise > 0 && (
+                          <span className="text-amber-700">
+                            {" "}− {formatPaise(entry.clawbackAmountInPaise)}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-2 text-right font-mono font-semibold tabular-nums text-emerald-600">
+                        {formatPaise(entry.payableAmountInPaise)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
 
         {/* Final Net Payable Card */}
         <div className="p-4 rounded-xl bg-primary/5 border border-primary/20 flex justify-between items-center">

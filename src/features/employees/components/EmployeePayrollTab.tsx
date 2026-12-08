@@ -14,6 +14,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Pagination } from "@/components/ui/pagination";
 import {
   Plus,
   Trash2,
@@ -57,6 +58,8 @@ export function EmployeePayrollTab({
   const [hourlyRate, setHourlyRate] = useState<number>(0);
   const [annualPaidLeave, setAnnualPaidLeave] = useState<number>(0);
   const [carryForwardDays, setCarryForwardDays] = useState<number>(0);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [effectiveFrom, setEffectiveFrom] = useState<string>(
     new Date().toISOString().split("T")[0],
   );
@@ -82,12 +85,13 @@ export function EmployeePayrollTab({
 
   // 3. Fetch Historical Payroll Records for this Staff Member
   const { data: payrollRecordsData, isLoading: isLoadingRecords } = useQuery({
-    queryKey: ["payroll", "records", { staffId: employeeId }],
-    queryFn: () => payrollApi.listRecords({ staffId: employeeId }),
+    queryKey: ["payroll", "records", { staffId: employeeId, page, limit }],
+    queryFn: () => payrollApi.listRecords({ staffId: employeeId, page, limit }),
     enabled: canViewPayroll && !!employeeId,
   });
 
   const payrollRecords = payrollRecordsData?.data || [];
+  const pagination = payrollRecordsData?.pagination;
 
   // Mutation to save/update structure
   const saveStructureMutation = useMutation({
@@ -441,7 +445,7 @@ export function EmployeePayrollTab({
             </p>
           </div>
           <Badge variant="outline" className="font-mono text-xs">
-            {payrollRecords.length} Records
+            {pagination?.total ?? payrollRecords.length} Records
           </Badge>
         </div>
 
@@ -530,6 +534,23 @@ export function EmployeePayrollTab({
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {pagination && pagination.total > 0 && (
+          <div className="pt-3 border-t border-border">
+            <Pagination
+              currentPage={page}
+              totalPages={pagination.totalPages}
+              totalItems={pagination.total}
+              itemLabel="payroll records"
+              pageSize={limit}
+              onPageSizeChange={(newLimit) => {
+                setLimit(newLimit);
+                setPage(1);
+              }}
+              onPageChange={setPage}
+            />
           </div>
         )}
       </div>
