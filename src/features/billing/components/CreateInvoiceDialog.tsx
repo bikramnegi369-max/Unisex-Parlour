@@ -39,6 +39,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { useCreateInvoice } from "../hooks/useBillingMutations";
+import { useCustomerActiveBenefits } from "@/features/memberships/hooks/useMemberships";
+import { isServiceEligibleForMembershipBenefits } from "@/features/memberships/utils/membershipEligibility";
 import {
   createInvoiceSchema,
   type CreateInvoiceFormValues,
@@ -328,10 +330,29 @@ export function CreateInvoiceDialog({
     return list;
   }, [appointmentServices, customServiceItems]);
 
-  // Determine In-Cart Membership Tier Benefits
+  // Determine Membership Tier Benefits (in-cart membership takes precedence, fallback to persisted active membership)
+  const { data: customerBenefitsData } = useCustomerActiveBenefits(
+    isOpen ? customerId : undefined,
+    effectiveBranchId,
+  );
   const activeInCartMembership = membershipCartItems[0] || null;
-  const inCartServiceDiscountPct = activeInCartMembership?.serviceDiscountPercentage || 0;
-  const inCartProductDiscountPct = activeInCartMembership?.productDiscountPercentage || 0;
+  const backendBenefits = customerBenefitsData?.hasActiveMembership
+    ? customerBenefitsData.planSnapshot?.benefits
+    : null;
+  const effectiveMembershipBenefits = activeInCartMembership
+    ? {
+        serviceDiscountPercentage: activeInCartMembership.serviceDiscountPercentage,
+        productDiscountPercentage: activeInCartMembership.productDiscountPercentage,
+      }
+    : backendBenefits;
+  const inCartServiceDiscountPct =
+    activeInCartMembership?.serviceDiscountPercentage ??
+    backendBenefits?.serviceDiscountPercentage ??
+    0;
+  const inCartProductDiscountPct =
+    activeInCartMembership?.productDiscountPercentage ??
+    backendBenefits?.productDiscountPercentage ??
+    0;
 
   // In-cart Subscription entitlement waiver simulation
   // When subscription pack is added, see if it covers any ongoing appointment service!
@@ -390,7 +411,17 @@ export function CreateInvoiceDialog({
     let disc = 0;
     if (inCartServiceDiscountPct > 0) {
       appointmentServices.forEach((s, idx) => {
-        if (!s.appliedSubscriptionId && !upsellWaiverMap.get(idx)) {
+        if (
+          !s.appliedSubscriptionId &&
+          !upsellWaiverMap.get(idx) &&
+          isServiceEligibleForMembershipBenefits(
+            {
+              serviceId: s.serviceId || undefined,
+              categoryId: s.categoryId || s.category || undefined,
+            },
+            effectiveMembershipBenefits,
+          )
+        ) {
           disc += Number((((s.price || 0) * inCartServiceDiscountPct) / 100).toFixed(2));
         }
       });
@@ -404,7 +435,7 @@ export function CreateInvoiceDialog({
       });
     }
     return Number(disc.toFixed(2));
-  }, [inCartServiceDiscountPct, inCartProductDiscountPct, appointmentServices, upsellWaiverMap, customServiceItems, productCartItems]);
+  }, [inCartServiceDiscountPct, inCartProductDiscountPct, effectiveMembershipBenefits, appointmentServices, upsellWaiverMap, customServiceItems, productCartItems]);
 
   const {
     register,

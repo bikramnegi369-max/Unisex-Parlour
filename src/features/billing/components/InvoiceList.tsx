@@ -284,11 +284,25 @@ export function InvoiceList() {
       const appointmentCode =
         apt.appointmentCode || apt.id.slice(-6).toUpperCase();
 
-      const services = (apt.services || []).map((s) => ({
-        appointmentId: apt.id,
-        appointmentCode,
-        serviceId: s.serviceId || undefined,
-        name: s.name,
+      const services = (apt.services || []).map((s) => {
+        const rawCat =
+          (
+            s as {
+              categoryId?: string | { _id?: string; id?: string };
+              category?: string | { _id?: string; id?: string };
+            }
+          ).categoryId ?? s.category;
+        const aptCatId =
+          typeof rawCat === "object" && rawCat !== null
+            ? rawCat._id || rawCat.id || undefined
+            : rawCat || undefined;
+
+        return {
+          appointmentId: apt.id,
+          appointmentCode,
+          serviceId: s.serviceId || undefined,
+          categoryId: aptCatId,
+          name: s.name,
         duration: s.duration,
         unitPrice: s.price,
         quantity: 1,
@@ -316,7 +330,8 @@ export function InvoiceList() {
         membershipCode: s.membershipCode || null,
         membershipDiscountAmount: s.membershipDiscountAmount || 0,
         membershipDiscountPercentage: s.membershipDiscountPercentage || 0,
-      }));
+        };
+      });
 
       const aptWithInvoice = apt as Appointment & {
         invoiceId?: string;
