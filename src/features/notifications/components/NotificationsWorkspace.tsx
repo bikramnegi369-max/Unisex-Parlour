@@ -43,6 +43,7 @@ import {
   useNotificationsList,
   useNotificationDetail,
   useNotificationTemplates,
+  useNotificationCatalog,
   useUpsertTemplate,
   usePreviewTemplate,
   useNotificationAutomations,
@@ -52,13 +53,11 @@ import {
   useDeleteAutomation,
 } from "../hooks/useNotifications";
 import {
-  NOTIFICATION_EVENT_CATALOG,
-  EVENT_META_BY_TYPE,
   getEventLabel,
   getSampleVariables,
   type NotificationCategory,
   type NotificationEventMeta,
-} from "../constants/notificationCatalog";
+} from "../types/notification.types";
 
 type ActiveTab = "inbox" | "logs" | "templates" | "automations";
 
@@ -66,6 +65,7 @@ const CATEGORIES: Array<"All" | NotificationCategory> = [
   "All",
   "Appointments",
   "Billing & Invoices",
+  "Finance & Expenses",
   "Memberships & Subscriptions",
   "Staff & HR",
   "Customers",
@@ -188,12 +188,36 @@ export function NotificationsWorkspace() {
     return map;
   }, [templatesQuery.data]);
 
+  const catalogQuery = useNotificationCatalog();
+
+  const mergedCatalog = useMemo<NotificationEventMeta[]>(() => {
+    const backendItems = catalogQuery.data?.data;
+    if (!Array.isArray(backendItems) || backendItems.length === 0) {
+      return [];
+    }
+    return backendItems.map((b) => ({
+      eventType: b.eventType,
+      label: b.label,
+      category: b.category as NotificationCategory,
+      description: b.description,
+      recipient: b.recipient,
+      variables: b.variables,
+      defaultEmailSubject: b.email?.subject ?? "",
+      defaultEmailBody: b.email?.body ?? "",
+      defaultSmsBody: b.sms?.body ?? "",
+      portalLinkOnly: b.portalLinkOnly,
+    }));
+  }, [catalogQuery.data]);
+
+  const catalogByType = useMemo(
+    () => new Map(mergedCatalog.map((item) => [item.eventType, item])),
+    [mergedCatalog],
+  );
+
   const filteredCatalog = useMemo(() => {
-    if (selectedCategory === "All") return NOTIFICATION_EVENT_CATALOG;
-    return NOTIFICATION_EVENT_CATALOG.filter(
-      (item) => item.category === selectedCategory,
-    );
-  }, [selectedCategory]);
+    if (selectedCategory === "All") return mergedCatalog;
+    return mergedCatalog.filter((item) => item.category === selectedCategory);
+  }, [selectedCategory, mergedCatalog]);
 
   const openTemplateEditor = async (
     meta: NotificationEventMeta,
@@ -214,7 +238,7 @@ export function NotificationsWorkspace() {
       const res = await previewTemplate.mutateAsync({
         eventType: meta.eventType,
         channel,
-        variables: getSampleVariables(meta.eventType),
+        variables: getSampleVariables(meta),
       });
       setPreviewResult(res?.data ?? res);
     } catch {
@@ -236,7 +260,7 @@ export function NotificationsWorkspace() {
     const res = await previewTemplate.mutateAsync({
       eventType: editingEvent.eventType,
       channel: templateChannel,
-      variables: getSampleVariables(editingEvent.eventType),
+      variables: getSampleVariables(editingEvent),
     });
     setPreviewResult(res?.data ?? res);
   };
@@ -424,7 +448,7 @@ export function NotificationsWorkspace() {
                 ) : (
                   <div className="divide-y border rounded-lg">
                     {items.map((item) => {
-                      const meta = EVENT_META_BY_TYPE[item.eventType];
+                      const meta = catalogByType.get(item.eventType);
                       return (
                         <div
                           key={item._id}
@@ -565,7 +589,7 @@ export function NotificationsWorkspace() {
                   }}
                 >
                   <option value="all">All Events</option>
-                  {NOTIFICATION_EVENT_CATALOG.map((ev) => (
+                  {mergedCatalog.map((ev) => (
                     <option key={ev.eventType} value={ev.eventType}>
                       {ev.label}
                     </option>
@@ -1150,7 +1174,7 @@ export function NotificationsWorkspace() {
                       value={newAutoEvent}
                       onChange={(e) => setNewAutoEvent(e.target.value)}
                     >
-                      {NOTIFICATION_EVENT_CATALOG.map((ev) => (
+                      {mergedCatalog.map((ev) => (
                         <option key={ev.eventType} value={ev.eventType}>
                           {ev.label}
                         </option>
@@ -1219,7 +1243,7 @@ export function NotificationsWorkspace() {
                 ) : (
                   automations.map((auto: NotificationAutomationItem) => {
                     const id = auto._id;
-                    const meta = EVENT_META_BY_TYPE[auto.eventType];
+                    const meta = catalogByType.get(auto.eventType);
                     return (
                       <div
                         key={id}

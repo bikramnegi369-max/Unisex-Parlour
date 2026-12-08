@@ -6,6 +6,7 @@ export const notificationKeys = {
   inbox: (params: Record<string, unknown> = {}) => [...notificationKeys.all, "inbox", params] as const,
   list: (params: Record<string, unknown>) => [...notificationKeys.all, "list", params] as const,
   templates: () => [...notificationKeys.all, "templates"] as const,
+  catalog: () => [...notificationKeys.all, "catalog"] as const,
   automations: () => [...notificationKeys.all, "automations"] as const,
 };
 
@@ -28,6 +29,15 @@ export function useNotificationDetail(id: string | null) {
   });
 }
 
+export function useNotificationCatalog(enabled = true) {
+  return useQuery({
+    queryKey: notificationKeys.catalog(),
+    queryFn: () => notificationsApi.getCatalog(),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
 export function useNotificationTemplates(enabled = true) {
   return useQuery({
     queryKey: notificationKeys.templates(),
@@ -40,7 +50,10 @@ export function useUpsertTemplate() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: notificationsApi.upsertTemplate,
-    onSuccess: () => qc.invalidateQueries({ queryKey: notificationKeys.templates() }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: notificationKeys.templates() });
+      qc.invalidateQueries({ queryKey: notificationKeys.catalog() });
+    },
   });
 }
 

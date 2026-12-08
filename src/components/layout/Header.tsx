@@ -25,10 +25,7 @@ import {
   useMarkInboxItemRead,
   useMarkAllInboxRead,
 } from "@/features/notifications/hooks/useNotifications";
-import {
-  getEventLabel,
-  EVENT_META_BY_TYPE,
-} from "@/features/notifications/constants/notificationCatalog";
+import { getEventLabel } from "@/features/notifications/types/notification.types";
 import {
   getNotificationSoundPrefs,
   saveNotificationSoundPrefs,
@@ -303,7 +300,6 @@ export default function Header() {
                   inboxItems.map((item) => {
                     const title = getEventLabel(item.eventType);
                     const description =
-                      EVENT_META_BY_TYPE[item.eventType]?.description ||
                       "Notification update";
                     const href = getNotificationHref(item.eventType);
                     return (

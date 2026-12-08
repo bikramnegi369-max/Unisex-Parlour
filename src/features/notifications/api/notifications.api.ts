@@ -20,6 +20,24 @@ export const notificationsApi = {
     return res.data as { success: boolean; data: NotificationItem };
   },
 
+  getCatalog: async () => {
+    const res = await api.get("/notifications/catalog");
+    return res.data as {
+      success: boolean;
+      data: Array<{
+        eventType: string;
+        label: string;
+        category: string;
+        description: string;
+        recipient: string;
+        variables: Array<{ key: string; label: string; sampleValue: string }>;
+        portalLinkOnly?: boolean;
+        email: { subject: string; body: string; allowedVariables: string[]; source: string } | null;
+        sms: { subject: string; body: string; allowedVariables: string[]; source: string } | null;
+      }>;
+    };
+  },
+
   listTemplates: async () => {
     const res = await api.get("/notifications/templates");
     return res.data as { success: boolean; data: NotificationTemplateItem[] };

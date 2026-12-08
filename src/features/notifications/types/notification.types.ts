@@ -57,3 +57,61 @@ export interface NotificationAutomationItem {
   isEnabled: boolean;
   createdAt: string;
 }
+
+export type NotificationCategory =
+  | "Appointments"
+  | "Billing & Invoices"
+  | "Finance & Expenses"
+  | "Memberships & Subscriptions"
+  | "Staff & HR"
+  | "Account & Security"
+  | "Customers"
+  | "Inventory"
+  | "Supplier & Procurement";
+
+export interface NotificationVariableMeta {
+  key: string;
+  label: string;
+  sampleValue: string;
+}
+
+export interface NotificationEventMeta {
+  eventType: string;
+  label: string;
+  category: NotificationCategory;
+  description: string;
+  recipient: string;
+  variables: NotificationVariableMeta[];
+  defaultEmailSubject: string;
+  defaultEmailBody: string;
+  defaultSmsBody: string;
+  portalLinkOnly?: boolean;
+}
+
+export function getEventLabel(
+  eventType: string,
+  catalog?: NotificationEventMeta[],
+): string {
+  const found = catalog?.find((c) => c.eventType === eventType);
+  if (found) return found.label;
+  return eventType
+    .split(/[._]/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+export function getSampleVariables(
+  eventOrMeta: string | NotificationEventMeta,
+  catalog?: NotificationEventMeta[],
+): Record<string, string> {
+  const meta =
+    typeof eventOrMeta === "string"
+      ? catalog?.find((c) => c.eventType === eventOrMeta)
+      : eventOrMeta;
+  const out: Record<string, string> = { brandName: "Luxe Unisex Parlour" };
+  for (const v of meta?.variables || []) {
+    out[v.key] = v.sampleValue;
+  }
+  return out;
+}

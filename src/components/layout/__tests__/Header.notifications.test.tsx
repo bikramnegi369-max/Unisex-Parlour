@@ -79,12 +79,12 @@ describe("Header Notification Bell", () => {
     fireEvent.click(screen.getByLabelText("Notifications"));
 
     expect(await screen.findByText("1 New")).toBeTruthy();
-    expect(screen.getByText("Appointment Confirmed")).toBeTruthy();
+    expect(screen.getByText("Appointment Created")).toBeTruthy();
 
     fireEvent.click(screen.getByText("Mark all read"));
     await waitFor(() => expect(markAllSpy).toHaveBeenCalledTimes(1));
 
-    fireEvent.click(screen.getByText("Appointment Confirmed"));
+    fireEvent.click(screen.getByText("Appointment Created"));
     await waitFor(() => {
       expect(markOneSpy).toHaveBeenCalledWith("n1");
       expect(mockPush).toHaveBeenCalledWith("/appointments");
