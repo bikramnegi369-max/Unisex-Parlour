@@ -43,6 +43,7 @@ const loadAllPages = async <T,>(
 
 export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({ staffList = [] }) => {
   const [search, setSearch] = useState("");
+  const [selectedMonth, setSelectedMonth] = useState("");
   const { currentBranch, currentBranchId } = useBranchContext();
   const ledgerBranchId =
     currentBranchId && currentBranchId !== "all" ? currentBranchId : undefined;
@@ -89,8 +90,17 @@ export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({ staffList = 
 
   // Group once in O(N + M) and aggregate using shared domain rules
   const staffSummaries = useMemo(() => {
+    const filteredEntries = selectedMonth
+      ? entries.filter((entry) => {
+          const d = new Date(entry.createdAt);
+          if (Number.isNaN(d.getTime())) return false;
+          const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+          return ym === selectedMonth;
+        })
+      : entries;
+
     const entriesByStaff = new Map<string, IncentiveLedgerEntry[]>();
-    for (const entry of entries) {
+    for (const entry of filteredEntries) {
       const id = getIncentiveReferenceId(entry.staffId);
       if (!id) continue;
       const list = entriesByStaff.get(id);
@@ -119,7 +129,7 @@ export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({ staffList = 
         ...summary,
       };
     });
-  }, [staffList, entries, obligations]);
+  }, [staffList, entries, obligations, selectedMonth]);
 
   // Filter staff by search; branch scope follows the application's branch selector.
   const filteredStaff = useMemo(() => {
@@ -144,6 +154,24 @@ export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({ staffList = 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
+          </div>
+          <div className="flex items-center gap-2">
+            <Input
+              type="month"
+              aria-label="Filter by month"
+              className="h-9 text-xs rounded-xl w-40"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+            />
+            {selectedMonth && (
+              <button
+                type="button"
+                onClick={() => setSelectedMonth("")}
+                className="text-xs text-muted-foreground hover:text-foreground underline whitespace-nowrap"
+              >
+                All time
+              </button>
+            )}
           </div>
         </div>
 
