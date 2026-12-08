@@ -60,6 +60,10 @@ export interface BasketMembershipLine {
   validityMonths?: number;
   serviceDiscountPercentage: number;
   productDiscountPercentage: number;
+  eligibleServiceCategoryIds?: string[];
+  eligibleServiceIds?: string[];
+  excludedServiceCategoryIds?: string[];
+  excludedServiceIds?: string[];
   soldByStaffId?: string | null;
   payerCustomerId?: string;
   beneficiaryCustomerIds?: string[];

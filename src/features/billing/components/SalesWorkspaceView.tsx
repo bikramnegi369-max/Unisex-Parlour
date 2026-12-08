@@ -469,11 +469,19 @@ export function SalesWorkspaceView() {
         subCode,
       );
 
+      const rawCat =
+        (s as { categoryId?: string | { _id?: string; id?: string }; category?: string | { _id?: string; id?: string } }).categoryId ??
+        s.category;
+      const aptCatId =
+        typeof rawCat === "object" && rawCat !== null
+          ? rawCat._id || rawCat.id || undefined
+          : rawCat || undefined;
+
       return {
         appointmentId: apt.id,
         appointmentCode,
         serviceId: s.serviceId || undefined,
-        categoryId: s.category || undefined,
+        categoryId: aptCatId,
         name: s.name,
         duration: s.duration,
         unitPrice: s.price,
@@ -811,6 +819,12 @@ export function SalesWorkspaceView() {
           cm.planSnapshot?.benefits?.serviceDiscountPercentage || 0,
         productDiscountPercentage:
           cm.planSnapshot?.benefits?.productDiscountPercentage || 0,
+        eligibleServiceCategoryIds:
+          cm.planSnapshot?.benefits?.eligibleServiceCategoryIds,
+        eligibleServiceIds: cm.planSnapshot?.benefits?.eligibleServiceIds,
+        excludedServiceCategoryIds:
+          cm.planSnapshot?.benefits?.excludedServiceCategoryIds,
+        excludedServiceIds: cm.planSnapshot?.benefits?.excludedServiceIds,
         isExistingPending: true,
       }),
     );
@@ -1139,6 +1153,9 @@ export function SalesWorkspaceView() {
                       basket.appointment?.appointmentId === apt.id;
                     const hasDraft = Boolean(aptWithInvoice.invoiceId);
                     const isCompleted = apt.status === "completed";
+                    const aptDateStr = apt.appointmentDate || "";
+                    const todayStr = new Date().toLocaleDateString("en-CA");
+                    const isPastDate = Boolean(aptDateStr && aptDateStr !== todayStr);
 
                     return (
                       <div
@@ -1172,6 +1189,14 @@ export function SalesWorkspaceView() {
                             </Button>
                           </div>
                           <div className="flex items-center gap-1">
+                            {isPastDate && (
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] bg-orange-50 text-orange-700 border-orange-300"
+                              >
+                                {aptDateStr}
+                              </Badge>
+                            )}
                             {hasDraft && (
                               <Badge
                                 variant="outline"

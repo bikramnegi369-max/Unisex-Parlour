@@ -145,6 +145,11 @@ export const normalizeAppointment = (raw: Record<string, unknown>): Appointment 
       duration: (s.duration as number) || 0,
       price: (s.price as number) || 0,
       category: s.category as string | undefined,
+      categoryId: s.categoryId
+        ? toFlatId(s.categoryId)
+        : s.category
+          ? toFlatId(s.category)
+          : undefined,
       isCustom,
       serviceType: isCustom ? "custom" : "registered",
       _id: s._id ? String(s._id) : undefined,

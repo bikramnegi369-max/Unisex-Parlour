@@ -147,6 +147,10 @@ export function SaleBasketPanel({
       ? {
           serviceDiscountPercentage: inCartMem.serviceDiscountPercentage,
           productDiscountPercentage: inCartMem.productDiscountPercentage,
+          eligibleServiceCategoryIds: inCartMem.eligibleServiceCategoryIds,
+          eligibleServiceIds: inCartMem.eligibleServiceIds,
+          excludedServiceCategoryIds: inCartMem.excludedServiceCategoryIds,
+          excludedServiceIds: inCartMem.excludedServiceIds,
         }
       : backendSnapshot;
 
@@ -471,7 +475,14 @@ export function SaleBasketPanel({
                         )}
                       </div>
                       {!aptLine.isCoveredBySubscription &&
-                        totals.effectiveServicePct > 0 && (
+                        totals.effectiveServicePct > 0 &&
+                        isServiceEligibleForMembershipBenefits(
+                          {
+                            serviceId: aptLine.serviceId,
+                            categoryId: aptLine.categoryId,
+                          },
+                          totals.effectiveBenefits,
+                        ) && (
                           <div className="flex items-center gap-1.5 mt-0.5">
                             <Badge
                               variant="outline"
@@ -515,7 +526,14 @@ export function SaleBasketPanel({
                           </span>
                           <span className="text-emerald-600 font-bold">₹0</span>
                         </div>
-                      ) : totals.effectiveServicePct > 0 ? (
+                      ) : totals.effectiveServicePct > 0 &&
+                        isServiceEligibleForMembershipBenefits(
+                          {
+                            serviceId: aptLine.serviceId,
+                            categoryId: aptLine.categoryId,
+                          },
+                          totals.effectiveBenefits,
+                        ) ? (
                         <div className="flex flex-col items-end">
                           <span className="text-muted-foreground line-through text-[10px]">
                             {formatCurrency(
