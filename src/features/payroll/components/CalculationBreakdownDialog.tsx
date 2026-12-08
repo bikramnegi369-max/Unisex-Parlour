@@ -314,6 +314,14 @@ export function CalculationBreakdownDialog({
                   <span className="font-mono font-medium text-emerald-600">+₹{a.amount.toLocaleString()}</span>
                 </div>
               ))}
+              {(calc.totalAdjustmentsEarning || 0) > 0 && (
+                <div className="flex justify-between py-1 border-b">
+                  <span className="text-muted-foreground">Manual Adjustments (Earnings)</span>
+                  <span className="font-mono font-medium text-emerald-600">
+                    +₹{(calc.totalAdjustmentsEarning || 0).toLocaleString()}
+                  </span>
+                </div>
+              )}
               {attendanceIncentiveInPaise > 0 && (
                 <div className="flex justify-between py-1 border-b">
                   <span className="text-muted-foreground">
@@ -334,7 +342,7 @@ export function CalculationBreakdownDialog({
                       Commission Ledger ({record.incentiveLedgerEntryIds?.length || 0} entries)
                     </span>
                     <span className="font-mono font-medium tabular-nums text-emerald-600 shrink-0">
-                      +{formatPaise(record.incentiveLedgerAmountInPaise || 0)}
+                      +{formatPaise(record.incentiveLedgerGrossInPaise ?? record.incentiveLedgerAmountInPaise ?? 0)}
                     </span>
                   </div>
                   {(record.incentiveLedgerClawbackInPaise || 0) > 0 && (
