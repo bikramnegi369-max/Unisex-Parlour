@@ -88,12 +88,21 @@ export function CustomerMembershipDetailsModal({
     try {
       const res = await triggerReminder.mutateAsync({
         membershipId: membership.id,
-        channel: "sms",
+        channel: "both",
+        force: true,
       });
       if (res.skipped) {
         setReminderMessage(`Reminder already sent: ${res.reason || "Skipped"}`);
       } else {
-        setReminderMessage(`Renewal reminder successfully sent via SMS!`);
+        const channelLabel =
+          res.channel === "both"
+            ? "SMS & Email"
+            : res.channel === "email"
+              ? "Email"
+              : "SMS";
+        setReminderMessage(
+          `Renewal reminder sent via ${channelLabel}${res.sentTo ? ` (${res.sentTo})` : ""}!`,
+        );
       }
     } catch (err: unknown) {
       const msg =
