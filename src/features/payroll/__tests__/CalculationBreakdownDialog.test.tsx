@@ -77,7 +77,7 @@ describe("CalculationBreakdownDialog", () => {
 
     // Attendance-driven metrics
     expect(screen.getByText(/1. Attendance-Driven Salary Calculation/i)).toBeDefined();
-    expect(screen.getByText(/Verified Present Days \(15\) \+ Eligible Paid Leave \(1\)/i)).toBeDefined();
+    expect(screen.getByText(/15 present \+ 1 paid leave/i)).toBeDefined();
     expect(screen.getByText(/16 days/i)).toBeDefined();
 
     // Paid Leave Entitlement Consumption
