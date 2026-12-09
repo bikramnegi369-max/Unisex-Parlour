@@ -27,6 +27,7 @@ import {
   Supplier,
   PurchaseOrder,
 } from "../types/procurement.types";
+import { SectionTabs } from "@/components/ui/section-tabs";
 import {
   Receipt,
   Plus,
@@ -370,22 +371,23 @@ export default function SupplierInvoicesView() {
             />
             Sync
           </Button>
-          <Button
-            variant={activeTab === "invoices" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setActiveTab("invoices")}
-            className="text-xs"
-          >
-            Invoices ({invoices.length})
-          </Button>
-          <Button
-            variant={activeTab === "payments" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setActiveTab("payments")}
-            className="text-xs"
-          >
-            Payment Log ({payments.length})
-          </Button>
+          <SectionTabs
+            ariaLabel="Supplier invoices sections"
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            items={[
+              {
+                key: "invoices",
+                label: "Invoices",
+                badge: invoices.length,
+              },
+              {
+                key: "payments",
+                label: "Payment Log",
+                badge: payments.length,
+              },
+            ]}
+          />
           {canManageInvoices && (
             <Button
               onClick={() => {

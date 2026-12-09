@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useFinancialTransactions } from "../hooks";
 import { FinancialTransaction } from "../types/finance.types";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrency, formatDateTime } from "@/lib/formatters";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -389,7 +389,7 @@ export default function FinancialTransactionsRegister() {
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Event Date:</span>
                 <span className="font-mono text-foreground">
-                  {new Date(selectedTx.eventDate).toLocaleString("en-IN")}
+                  {formatDateTime(selectedTx.eventDate)}
                 </span>
               </div>
 

@@ -533,10 +533,8 @@ export default function ExpenseFormDialog({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-foreground block">
-              Receipt / Bill Photo (Optional)
-            </label>
             <ImageUpload
+              label="Receipt / Bill Photo (Optional)"
               value={receiptUrl}
               onChange={(url) => setReceiptUrl(url || "")}
             />

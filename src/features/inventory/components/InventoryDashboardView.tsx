@@ -310,13 +310,13 @@ export const InventoryDashboardView: React.FC = () => {
       />
 
       {/* 2. TAB CONTROLS & FILTER BAR */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-border/80 pb-4">
+      <div className="flex flex-col gap-4 border-b border-border/80 pb-4">
         {/* Navigation Tabs (WAI-ARIA Tablist, Finance-style) */}
         <div
           {...tabScrollProps}
           role="tablist"
           aria-label="Inventory management sections"
-          className="flex space-x-1 border-b border-border bg-card/60 backdrop-blur-xs rounded-2xl p-1.5 shadow-xs overflow-x-auto no-scrollbar scroll-smooth max-w-full"
+          className="flex space-x-1 border-b border-border bg-card/60 backdrop-blur-xs rounded-2xl p-1.5 shadow-xs overflow-x-auto no-scrollbar scroll-smooth w-full"
           onKeyDown={(e) => {
             const currentIndex = INVENTORY_TABS.findIndex(
               (t) => t.id === activeTab,

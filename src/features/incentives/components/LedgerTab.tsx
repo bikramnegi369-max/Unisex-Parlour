@@ -6,6 +6,7 @@ import { ExternalLink } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { incentivesApi } from "../api/incentives.api";
 import { useBranchContext } from "@/hooks/useBranchContext";
+import { formatDateTime } from "@/lib/formatters";
 import { Select } from "@/components/ui/select";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -216,14 +217,8 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
                     return (
                       <tr key={entry.id} className="hover:bg-muted/40 transition-colors">
                         <td className="py-3 px-4 whitespace-nowrap">
-                          <div className="font-semibold text-foreground">
-                            {new Date(entry.createdAt).toLocaleDateString()}
-                          </div>
-                          <div className="text-[11px] text-muted-foreground font-normal">
-                            {new Date(entry.createdAt).toLocaleTimeString([], {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
+                          <div className="font-medium text-foreground text-xs font-mono">
+                            {formatDateTime(entry.createdAt)}
                           </div>
                         </td>
 

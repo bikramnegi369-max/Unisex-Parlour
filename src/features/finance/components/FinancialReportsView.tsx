@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useFinancialReports, useExportFinancialReport } from "../hooks";
 import { ReportQueryParams } from "../types/finance.types";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrency, formatDate } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import {
   FileSpreadsheet,
@@ -249,7 +249,7 @@ export default function FinancialReportsView() {
               {reportTabs.find((t) => t.key === reportType)?.label}
             </h3>
             <span className="text-xs text-muted-foreground font-mono">
-              Period: {startDate} to {endDate}
+              Period: {formatDate(startDate)} to {formatDate(endDate)}
             </span>
           </div>
 

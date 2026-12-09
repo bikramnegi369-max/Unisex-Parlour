@@ -9,6 +9,7 @@ import {
 } from "../hooks";
 import { Expense } from "../types/expense.types";
 import { EXPENSES_CONFIG } from "../config/expenses.config";
+import { formatDate } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -394,7 +395,7 @@ export default function ExpenseList({
                           </div>
                           <div className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
                             <Clock className="h-3 w-3" />
-                            {new Date(expense.expenseDate).toLocaleDateString()}
+                            {formatDate(expense.expenseDate)}
                           </div>
                         </td>
 

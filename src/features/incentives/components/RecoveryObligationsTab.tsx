@@ -184,17 +184,18 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
   return (
     <div className="space-y-6">
       {/* Header and Filter Controls */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-card p-4 rounded-xl border border-border">
-        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+      <div className="flex flex-col gap-3 bg-card p-4 rounded-xl border border-border shadow-xs">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full">
           {/* Staff Filter */}
-          <div className="w-full sm:w-52">
+          <div className="w-full sm:w-56">
             <select
+              aria-label="Filter by staff member"
               value={selectedStaff}
               onChange={(e) => {
                 setSelectedStaff(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              className="w-full h-9 px-3 text-xs border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
             >
               <option value="">All Staff Members</option>
               {staffList.map((s) => (
@@ -206,14 +207,15 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
           </div>
 
           {/* Status Filter */}
-          <div className="w-full sm:w-44">
+          <div className="w-full sm:w-48">
             <select
+              aria-label="Filter by recovery status"
               value={selectedStatus}
               onChange={(e) => {
                 setSelectedStatus(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              className="w-full h-9 px-3 text-xs border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
             >
               <option value="">All Statuses</option>
               <option value="pending">Open</option>
@@ -232,22 +234,24 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
                 setSelectedStatus("");
                 setPage(1);
               }}
-              className="text-xs text-muted-foreground hover:text-foreground"
+              className="h-9 px-3 text-xs text-muted-foreground hover:text-foreground whitespace-nowrap shrink-0"
             >
               Reset Filters
             </Button>
           )}
         </div>
 
-        <div className="text-xs text-muted-foreground flex items-center gap-2">
-          <ShieldAlert className="w-4 h-4 text-amber-600" />
-          <span>Recovery requires a confirmed paid commission and authorized manual receipt confirmation.</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            <span>Recovery requires a confirmed paid commission and authorized manual receipt confirmation.</span>
+          </div>
+          {canSettle && !hasActiveBranch && (
+            <p role="status" className="text-xs text-amber-700 dark:text-amber-400 font-medium">
+              Select a specific branch to record or confirm a recovery payment.
+            </p>
+          )}
         </div>
-        {canSettle && !hasActiveBranch && (
-          <p role="status" className="text-xs text-amber-700">
-            Select a specific branch to record or confirm a recovery payment.
-          </p>
-        )}
       </div>
 
       {/* Main Table / Content */}

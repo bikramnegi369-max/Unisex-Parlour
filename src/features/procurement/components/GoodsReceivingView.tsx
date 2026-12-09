@@ -27,6 +27,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
+import { SectionTabs } from "@/components/ui/section-tabs";
 import { toast } from "sonner";
 
 interface GoodsReceivingViewProps {
@@ -213,23 +214,22 @@ export default function GoodsReceivingView({
             />
             Sync
           </Button>
-          <Button
-            variant={activeTab === "receive" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setActiveTab("receive")}
-            className="text-xs font-semibold"
-          >
-            Inward Stock
-          </Button>
-          <Button
-            variant={activeTab === "history" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setActiveTab("history")}
-            className="text-xs font-semibold"
-          >
-            <History className="h-3.5 w-3.5 mr-1" />
-            Receipt History
-          </Button>
+          <SectionTabs
+            ariaLabel="Goods receiving sections"
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            items={[
+              {
+                key: "receive",
+                label: "Inward Stock",
+              },
+              {
+                key: "history",
+                label: "Receipt History",
+                icon: <History className="h-3.5 w-3.5" />,
+              },
+            ]}
+          />
         </div>
       </div>
 

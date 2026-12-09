@@ -3,10 +3,11 @@
 import React, { useState } from "react";
 import { useFinanceAuditHistory } from "../hooks";
 import { FinanceAuditItem } from "../types/finance.types";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrency, formatDateTime } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { ErrorState } from "@/components/ui/error-state";
+import { Dialog } from "@/components/ui/dialog";
 import {
   History,
   CheckCircle2,
@@ -244,7 +245,7 @@ export default function FinanceAuditHistoryView() {
                     className="hover:bg-muted/40 transition-colors"
                   >
                     <td className="py-3 px-4 font-mono text-[11px] text-muted-foreground whitespace-nowrap">
-                      {new Date(item.timestamp).toLocaleString()}
+                      {formatDateTime(item.timestamp)}
                     </td>
                     <td className="py-3 px-4">
                       {getEntityBadge(item.entityType)}
@@ -312,26 +313,14 @@ export default function FinanceAuditHistoryView() {
       </div>
 
       {/* Inspect Dialog */}
-      {inspectItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-xs p-4">
-          <div className="bg-card border border-border rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4 animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <div className="flex items-center gap-2">
-                <History className="h-5 w-5 text-primary" />
-                <h3 className="text-sm font-bold text-foreground">
-                  Audit Event Deep Inspection
-                </h3>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setInspectItem(null)}
-                className="h-7 w-7 p-0 rounded-full"
-              >
-                ✕
-              </Button>
-            </div>
-
+      <Dialog
+        isOpen={!!inspectItem}
+        onClose={() => setInspectItem(null)}
+        title="Audit Event Deep Inspection"
+        maxWidth="lg"
+      >
+        {inspectItem && (
+          <div className="space-y-4">
             <div className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-2">
                 <div>
@@ -359,7 +348,7 @@ export default function FinanceAuditHistoryView() {
                     Timestamp
                   </span>
                   <span className="font-mono text-[11px]">
-                    {new Date(inspectItem.timestamp).toLocaleString()}
+                    {formatDateTime(inspectItem.timestamp)}
                   </span>
                 </div>
                 <div>
@@ -413,8 +402,8 @@ export default function FinanceAuditHistoryView() {
               </Button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Dialog>
     </div>
   );
 }

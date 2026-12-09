@@ -144,17 +144,12 @@ export const SchemeBuilderDialog: React.FC<SchemeBuilderDialogProps> = ({
       maxWidth="2xl"
     >
       <div className="space-y-4">
-        <div>
-          <h3 className="text-lg font-bold text-foreground">
-            {isEditing ? "Edit Incentive Scheme" : "Create Incentive Scheme"}
-          </h3>
-          <p className="text-xs text-muted-foreground">
-            Configure service, subscription-sale, membership-sale, or retail-sale commissions, or a
-            biometric-verified attendance bonus. Subscription renewal/redemption,
-            revenue-target, and service-count awards are not enabled. All amounts are stored in
-            integer paise.
-          </p>
-        </div>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Configure service, subscription-sale, membership-sale, or retail-sale commissions, or a
+          biometric-verified attendance bonus. Subscription renewal/redemption,
+          revenue-target, and service-count awards are not enabled. All amounts are stored in
+          integer paise.
+        </p>
 
         <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-5">
           {/* General Information */}

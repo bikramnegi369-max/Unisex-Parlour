@@ -2,6 +2,7 @@
 
 import { PageHeaderBanner } from "@/components/ui/page-header-banner";
 import { useHorizontalHoverScroll } from "@/hooks/useHorizontalHoverScroll";
+import { formatDateTime } from "@/lib/formatters";
 
 import React, { useMemo, useState } from "react";
 import type {
@@ -475,7 +476,7 @@ export function NotificationsWorkspace() {
                               {meta?.description || "Notification update"}
                             </p>
                             <p className="text-[11px] text-muted-foreground">
-                              {new Date(item.createdAt).toLocaleString()}
+                              {formatDateTime(item.createdAt)}
                             </p>
                           </div>
                           {!item.isRead && (
@@ -637,7 +638,7 @@ export function NotificationsWorkspace() {
                           </td>
                           <td className="p-3 text-muted-foreground">
                             {log.createdAt
-                              ? new Date(log.createdAt).toLocaleString()
+                              ? formatDateTime(log.createdAt)
                               : "—"}
                           </td>
                           <td className="p-3 text-right">
@@ -802,7 +803,7 @@ export function NotificationsWorkspace() {
                                 </span>
                                 <span className="font-medium text-foreground">
                                   {step.value
-                                    ? new Date(step.value).toLocaleString()
+                                    ? formatDateTime(step.value)
                                     : "—"}
                                 </span>
                               </div>
@@ -825,10 +826,7 @@ export function NotificationsWorkspace() {
                                   ) &&
                                   !Number.isNaN(Date.parse(val));
                                 const formattedValue = isIsoDate
-                                  ? new Date(val).toLocaleString(undefined, {
-                                      dateStyle: "medium",
-                                      timeStyle: "short",
-                                    })
+                                  ? formatDateTime(val)
                                   : typeof val === "object" && val !== null
                                     ? JSON.stringify(val)
                                     : String(val ?? "—");

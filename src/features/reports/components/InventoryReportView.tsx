@@ -3,6 +3,7 @@ import { InventoryReportResponse } from "../types/reports.types";
 import { MetricCard } from "./MetricCard";
 import { AlertTriangle, Package, History } from "lucide-react";
 import { Pagination } from "@/components/ui/pagination";
+import { formatDateTime } from "@/lib/formatters";
 
 interface InventoryReportViewProps {
   data?: InventoryReportResponse;
@@ -207,7 +208,7 @@ export const InventoryReportView: React.FC<InventoryReportViewProps> = ({
                   return (
                     <tr key={log.movementId} className="transition hover:bg-muted/30">
                       <td className="px-4 py-3 text-muted-foreground">
-                        {log.timestamp ? new Date(log.timestamp).toLocaleString("en-IN") : "—"}
+                        {log.timestamp ? formatDateTime(log.timestamp) : "—"}
                       </td>
                       <td className="px-4 py-3">
                         <span className="font-semibold text-foreground">{log.productName || "Product"}</span>

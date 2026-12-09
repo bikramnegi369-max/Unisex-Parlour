@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { useApproveExpense, useRejectExpense } from "../hooks";
 import { Expense } from "../types/expense.types";
 import { EXPENSES_CONFIG } from "../config/expenses.config";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrency, formatDate } from "@/lib/formatters";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -236,7 +236,7 @@ export default function ExpenseDetailsDialog({
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Expense Date:</span>
                 <span className="font-medium text-foreground">
-                  {new Date(expense.expenseDate).toLocaleDateString()}
+                  {formatDate(expense.expenseDate)}
                 </span>
               </div>
               <div className="flex justify-between">
@@ -280,7 +280,7 @@ export default function ExpenseDetailsDialog({
                   <span className="text-muted-foreground">Approved By:</span>
                   <span className="font-medium text-emerald-600 dark:text-emerald-400">
                     {expense.approvedBy.name} (
-                    {new Date(expense.approvedAt!).toLocaleDateString()})
+                    {formatDate(expense.approvedAt)})
                   </span>
                 </div>
               )}

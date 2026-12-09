@@ -122,42 +122,42 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
       isOpen={isOpen}
       onClose={handleClose}
       title="Assign Incentive Scheme"
-      maxWidth="md"
+      maxWidth="xl"
     >
-      <div className="space-y-4">
-        <div>
-          <h3 className="text-lg font-bold text-foreground">Assign Incentive Scheme</h3>
-          <p className="text-xs text-muted-foreground">
-            Apply an active service commission or verified attendance bonus to a staff member, a branch, or the organization. The most specific active assignment takes precedence.
-          </p>
-        </div>
+      <div className="space-y-5">
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Apply an active service commission or verified attendance bonus to a staff member, a branch, or the organization. The most specific active assignment takes precedence.
+        </p>
 
         {assignableSchemes.length === 0 && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-300">
             No supported active incentive schemes are available to assign.
           </div>
         )}
 
         {conflictError && (
-          <div className="p-2.5 bg-destructive/10 text-destructive rounded-lg text-xs font-medium flex items-center gap-2">
+          <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive rounded-xl text-xs font-medium flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>{conflictError}</span>
           </div>
         )}
 
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-900 space-y-1">
+        <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-3.5 text-xs text-blue-900 dark:text-blue-200 space-y-1">
           <div className="font-semibold flex items-center gap-1.5">
-            <Info className="w-3.5 h-3.5 text-blue-700" /> Precedence Hierarchy
+            <Info className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span>Precedence Hierarchy</span>
           </div>
-          <div>
+          <p className="leading-relaxed">
             <strong>Staff</strong> (highest) &rarr; <strong>Branch</strong> &rarr; <strong>Organization</strong> (default).
             Overlapping assignments at the same scope tier are strictly rejected.
-          </div>
+          </p>
         </div>
 
-        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-3.5">
-          <div className="space-y-1">
-            <label className="text-xs font-medium text-foreground">Incentive Scheme *</label>
+        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor="assignment-scheme" className="text-xs font-medium text-foreground block">
+              Incentive Scheme *
+            </label>
             <Select id="assignment-scheme" disabled={assignableSchemes.length === 0} {...register("schemeId")}>
               {assignableSchemes.length === 0 ? (
                 <option value="">No supported active schemes</option>
@@ -174,9 +174,11 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label htmlFor="assignment-scope-type" className="text-xs font-medium text-foreground">Who does this scheme apply to? *</label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+            <div className={`space-y-1.5 ${selectedScopeType === "ORGANIZATION" ? "sm:col-span-2" : ""}`}>
+              <label htmlFor="assignment-scope-type" className="text-xs font-medium text-foreground block">
+                Applies To *
+              </label>
               <Select
                 id="assignment-scope-type"
                 {...register("scopeType", {
@@ -200,8 +202,10 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
             </div>
 
             {selectedScopeType === "STAFF" && (
-              <div className="space-y-1">
-                <label htmlFor="assignment-staff" className="text-xs font-medium text-foreground">Staff Member *</label>
+              <div className="space-y-1.5">
+                <label htmlFor="assignment-staff" className="text-xs font-medium text-foreground block">
+                  Staff Member *
+                </label>
                 <Select id="assignment-staff" {...register("scopeId")}>
                   {staffList.map((st) => (
                     <option key={st.id} value={st.id}>
@@ -216,8 +220,10 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
             )}
 
             {selectedScopeType === "BRANCH" && (
-              <div className="space-y-1">
-                <label htmlFor="assignment-branch" className="text-xs font-medium text-foreground">Target Branch *</label>
+              <div className="space-y-1.5">
+                <label htmlFor="assignment-branch" className="text-xs font-medium text-foreground block">
+                  Target Branch *
+                </label>
                 <Select id="assignment-branch" {...register("scopeId")}>
                   {branches.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -232,17 +238,21 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label htmlFor="assignment-start-date" className="text-xs font-medium text-foreground">Effective Start Date *</label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+            <div className="space-y-1.5">
+              <label htmlFor="assignment-start-date" className="text-xs font-medium text-foreground block">
+                Effective Start Date *
+              </label>
               <Input id="assignment-start-date" type="date" {...register("startDate")} />
               {errors.startDate && (
                 <p className="text-[11px] text-destructive">{errors.startDate.message}</p>
               )}
             </div>
 
-            <div className="space-y-1">
-              <label htmlFor="assignment-end-date" className="text-xs font-medium text-foreground">End Date (blank means ongoing)</label>
+            <div className="space-y-1.5">
+              <label htmlFor="assignment-end-date" className="text-xs font-medium text-foreground block">
+                End Date <span className="text-muted-foreground font-normal">(optional, blank = ongoing)</span>
+              </label>
               <Input id="assignment-end-date" type="date" {...register("endDate")} />
               {errors.endDate && (
                 <p className="text-[11px] text-destructive">{errors.endDate.message}</p>
@@ -250,8 +260,10 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
             </div>
           </div>
 
-          <div className="space-y-1">
-            <label htmlFor="assignment-priority" className="text-xs font-medium text-foreground">Priority</label>
+          <div className="space-y-1.5">
+            <label htmlFor="assignment-priority" className="text-xs font-medium text-foreground block">
+              Priority
+            </label>
             <Input
               id="assignment-priority"
               type="number"
@@ -263,7 +275,7 @@ export const AssignmentDialog: React.FC<AssignmentDialogProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t">
+          <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-border">
             <Button
               type="button"
               variant="outline"
