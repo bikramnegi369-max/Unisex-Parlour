@@ -16,7 +16,7 @@ import { useBranchContext } from "@/hooks/useBranchContext";
 import { useDebounce } from "@/hooks/useDebounce";
 import { formatCurrency } from "@/lib/formatters";
 import { useInvoices, useCheckoutQueue } from "../hooks/useBillingQueries";
-import { downloadInvoicePdf, getInvoicePayments } from "../api/billing.api";
+import { downloadInvoicePdf, getInvoice, getInvoicePayments } from "../api/billing.api";
 import type {
   Invoice,
   PaymentRecord as Payment,
@@ -388,8 +388,11 @@ export function InvoiceList() {
   >([]);
 
   const handlePrintReceipt = useCallback(async (inv: Invoice) => {
-    setReceiptInvoiceToPrint(inv);
-    const payments = await getInvoicePayments(inv.id).catch(() => []);
+    const [fullInvoice, payments] = await Promise.all([
+      getInvoice(inv.id).catch(() => inv),
+      getInvoicePayments(inv.id).catch(() => []),
+    ]);
+    setReceiptInvoiceToPrint(fullInvoice);
     setReceiptPaymentsToPrint(payments);
     setTimeout(() => {
       window.print();

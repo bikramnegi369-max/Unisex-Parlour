@@ -78,7 +78,7 @@ export const PrintableInvoiceReceipt = React.forwardRef<
           <span className="text-right">Amount</span>
         </div>
         <div className="divide-y divide-gray-200">
-          {invoice.items.map((item, idx) => {
+          {(invoice.items || invoice.lines || []).map((item, idx) => {
             const isProduct = item.lineType === "product" || Boolean(item.productId);
             const isSubscription = item.lineType === "subscription";
             const isMembership = item.lineType === "membership";
