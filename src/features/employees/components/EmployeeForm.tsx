@@ -12,6 +12,8 @@ import type { UserSummary } from "@/features/users/types/users.types";
 import { Loader2 } from "lucide-react";
 import ImageUpload from "@/components/forms/ImageUpload";
 import { cleanupUploadedAsset } from "@/lib/api/upload.api";
+import { Switch } from "@/components/ui/switch";
+import { resolveEmployeeIsServiceProvider } from "../utils/staffContext";
 
 interface EmployeeFormProps {
   initialEmployee?: Employee;
@@ -39,6 +41,7 @@ export default function EmployeeForm({
         email: "",
         phone: "",
         designation: "",
+        isServiceProvider: true,
         joiningDate: new Date().toISOString().split("T")[0],
         avatarUrl: "",
         status: "active" as const,
@@ -56,6 +59,7 @@ export default function EmployeeForm({
       email: initialEmployee.email || "",
       phone: initialEmployee.phone || "",
       designation: initialEmployee.designation || "",
+      isServiceProvider: resolveEmployeeIsServiceProvider(initialEmployee),
       joiningDate: formattedDate,
       avatarUrl: initialEmployee.avatarUrl || "",
       status: initialEmployee.status || "active",
@@ -80,11 +84,36 @@ export default function EmployeeForm({
     control,
     name: "avatarUrl",
   });
+  const currentDesignation = useWatch({
+    control,
+    name: "designation",
+  });
+  const currentIsServiceProvider = useWatch({
+    control,
+    name: "isServiceProvider",
+  });
+  const hasManuallyToggledProviderRef = useRef<boolean>(
+    typeof initialEmployee?.isServiceProvider === "boolean",
+  );
 
   // Re-synchronize form values when initialEmployee or defaultValues changes
   useEffect(() => {
+    hasManuallyToggledProviderRef.current =
+      typeof initialEmployee?.isServiceProvider === "boolean";
     reset(defaultValues);
-  }, [defaultValues, reset]);
+  }, [defaultValues, initialEmployee?.isServiceProvider, reset]);
+
+  // Auto-classify service provider status from designation until manually overridden
+  useEffect(() => {
+    if (hasManuallyToggledProviderRef.current) return;
+    if (!currentDesignation?.trim()) return;
+    const inferred = resolveEmployeeIsServiceProvider({
+      designation: currentDesignation,
+    });
+    if (inferred !== currentIsServiceProvider) {
+      setValue("isServiceProvider", inferred, { shouldDirty: isEditMode });
+    }
+  }, [currentDesignation, currentIsServiceProvider, isEditMode, setValue]);
 
   const { data: linkedUser } = useUser(initialEmployee?.userId ?? null);
 
@@ -309,6 +338,32 @@ export default function EmployeeForm({
             />
             {errors.joiningDate && <p className="mt-1.5 text-xs font-medium text-destructive">{errors.joiningDate.message}</p>}
           </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-4 rounded-lg border border-border/70 bg-muted/20 p-3">
+          <div className="space-y-0.5">
+            <label
+              htmlFor="isServiceProvider"
+              className="text-xs font-semibold text-foreground cursor-pointer"
+            >
+              Service Provider / Stylist
+            </label>
+            <p className="text-[11px] text-muted-foreground">
+              Enable to include this staff member on the Appointment Calendar, Booking assignment, and service performance lists. Disable for non-floor roles like Managers or Receptionists.
+            </p>
+          </div>
+          <Switch
+            id="isServiceProvider"
+            checked={currentIsServiceProvider ?? true}
+            disabled={isSubmitting}
+            onCheckedChange={(checked) => {
+              hasManuallyToggledProviderRef.current = true;
+              setValue("isServiceProvider", checked, {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
+            }}
+          />
         </div>
       </div>
 

@@ -15,6 +15,7 @@ import {
   useEmployees,
   useMultipleStaffServices,
 } from "@/features/employees/hooks/useEmployees";
+import { filterEmployeesByContext } from "@/features/employees/utils/staffContext";
 import { useRescheduleAppointment } from "../hooks/useAppointments";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { toast } from "sonner";
@@ -54,6 +55,7 @@ export function AssignStaffDialog({
   const employeeParams = useMemo(() => {
     return {
       limit: 100,
+      context: "appointment_booking" as const,
       branchId: appointment?.branchId || undefined,
     };
   }, [appointment?.branchId]);
@@ -61,7 +63,11 @@ export function AssignStaffDialog({
   const { data: employeesData, isLoading: isLoadingEmployees } =
     useEmployees(employeeParams);
   const employees = useMemo(
-    () => employeesData?.data || [],
+    () =>
+      filterEmployeesByContext(
+        employeesData?.data || [],
+        "appointment_booking",
+      ),
     [employeesData?.data],
   );
 

@@ -25,6 +25,7 @@ import {
   useEmployees,
   useMultipleStaffServices,
 } from "@/features/employees/hooks/useEmployees";
+import { filterEmployeesByContext } from "@/features/employees/utils/staffContext";
 import type { Employee } from "@/features/employees/types/employee.types";
 import { useAppointments } from "../hooks/useAppointments";
 import type { Appointment } from "../types/appointment.types";
@@ -1020,10 +1021,11 @@ export function CreateAppointmentDialog({
     [categoriesData?.data],
   );
 
-  // Filter staff by selected branch
+  // Filter staff by selected branch and appointment_booking context (stylists / service providers only)
   const employeeParams = useMemo(() => {
     return {
       limit: 100,
+      context: "appointment_booking" as const,
       branchId: effectiveBranchId,
     };
   }, [effectiveBranchId]);
@@ -1036,7 +1038,11 @@ export function CreateAppointmentDialog({
     [servicesData?.data],
   );
   const employees: Employee[] = useMemo(
-    () => employeesData?.data || EMPTY_EMPLOYEES,
+    () =>
+      filterEmployeesByContext(
+        employeesData?.data || EMPTY_EMPLOYEES,
+        "appointment_booking",
+      ),
     [employeesData?.data],
   );
 

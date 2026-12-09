@@ -509,22 +509,22 @@ export function CreateInvoiceDialog({
     const svc = servicesList.find((s) => s.id === selectedServiceId);
     if (!svc) return;
 
-    setCustomServiceItems((prev) => {
-      const existing = prev.find((i) => i.serviceId === svc.id);
-      if (existing) {
-        return prev.map((i) => (i.serviceId === svc.id ? { ...i, quantity: i.quantity + 1 } : i));
-      }
-      return [
-        ...prev,
-        {
-          serviceId: svc.id,
-          name: svc.name,
-          duration: svc.duration,
-          unitPrice: svc.pricing?.basePrice ?? 0,
-          quantity: 1,
-        },
-      ];
-    });
+    if (customServiceItems.some((i) => i.serviceId === svc.id)) {
+      toast.info(`${svc.name} is already added to this invoice.`);
+      setSelectedServiceId("");
+      return;
+    }
+
+    setCustomServiceItems((prev) => [
+      ...prev,
+      {
+        serviceId: svc.id,
+        name: svc.name,
+        duration: svc.duration,
+        unitPrice: svc.pricing?.basePrice ?? 0,
+        quantity: 1,
+      },
+    ]);
     setSelectedServiceId("");
   };
 
@@ -1004,6 +1004,7 @@ export function CreateInvoiceDialog({
                             <StaffAttributionSelect
                               branchId={effectiveBranchId}
                               label="Performed by"
+                              context="service_execution"
                               value={cs.performedByStaffId}
                               onChange={(staffId) =>
                                 setCustomServiceItems((prev) =>
@@ -1018,18 +1019,6 @@ export function CreateInvoiceDialog({
                             />
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
-                            <Input
-                              type="number"
-                              min="1"
-                              value={cs.quantity}
-                              onChange={(e) => {
-                                const val = Math.max(1, parseInt(e.target.value) || 1);
-                                setCustomServiceItems((prev) =>
-                                  prev.map((item) => (item.serviceId === cs.serviceId ? { ...item, quantity: val } : item))
-                                );
-                              }}
-                              className="w-14 h-7 text-xs text-center"
-                            />
                             <span className="font-mono font-bold w-18 text-right">
                               {formatCurrency(cs.unitPrice * cs.quantity)}
                             </span>

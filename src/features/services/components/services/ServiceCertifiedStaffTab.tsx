@@ -32,6 +32,7 @@ export function ServiceCertifiedStaffTab({ serviceId }: ServiceCertifiedStaffTab
 
   const { data: employeesData, isLoading: isLoadingEmployees } = useEmployees({
     limit: 100,
+    context: "service_execution",
   });
 
   const { branches } = useBranches();

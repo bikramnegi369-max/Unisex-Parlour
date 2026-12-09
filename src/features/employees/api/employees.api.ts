@@ -7,6 +7,7 @@ import type {
   EmployeeDetailsResponse,
   EmployeeMutateResponse,
   EmployeeStatus,
+  StaffListContext,
   StaffBranch,
   StaffService,
   StaffBranchListResponse,
@@ -20,6 +21,7 @@ export interface GetEmployeesParams {
   status?: string;
   sort?: string;
   branchId?: string;
+  context?: StaffListContext;
 }
 
 export interface RawEmployeeDTO extends Partial<Employee> {

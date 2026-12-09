@@ -14,7 +14,6 @@ import {
   setMembershipSeller,
   setWalkinServicePerformer,
   removeWalkinServiceFromBasket,
-  updateWalkinServiceQuantity,
   clearBasketAppointment,
   setBasketDiscount,
   setBasketLoyaltyRedemption,
@@ -710,12 +709,13 @@ export function SaleBasketPanel({
                       </div>
                     </div>
 
-                    {/* Bottom row: Staff attribution (left) | Quantity stepper (right) */}
+                    {/* Bottom row: Staff attribution (single-instance walk-in service, no quantity stepper) */}
                     <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/50">
                       <div className="min-w-0 flex-1">
                         <StaffAttributionSelect
                           branchId={currentBranchId}
                           label="Performed by"
+                          context="service_execution"
                           value={s.performedByStaffId}
                           compact
                           onChange={(staffId) =>
@@ -727,42 +727,6 @@ export function SaleBasketPanel({
                             )
                           }
                         />
-                      </div>
-
-                      <div className="flex items-center border border-border rounded bg-background shrink-0">
-                        <button
-                          type="button"
-                          className="h-5 w-5 flex items-center justify-center text-muted-foreground hover:bg-muted cursor-pointer"
-                          onClick={() =>
-                            dispatch(
-                              updateWalkinServiceQuantity({
-                                serviceId: s.serviceId,
-                                quantity: s.quantity - 1,
-                              }),
-                            )
-                          }
-                          aria-label="Decrease service quantity"
-                        >
-                          <Minus className="h-2.5 w-2.5" />
-                        </button>
-                        <span className="w-5 text-center font-mono font-medium text-[11px]">
-                          {s.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          className="h-5 w-5 flex items-center justify-center text-muted-foreground hover:bg-muted cursor-pointer"
-                          onClick={() =>
-                            dispatch(
-                              updateWalkinServiceQuantity({
-                                serviceId: s.serviceId,
-                                quantity: s.quantity + 1,
-                              }),
-                            )
-                          }
-                          aria-label="Increase service quantity"
-                        >
-                          <Plus className="h-2.5 w-2.5" />
-                        </button>
                       </div>
                     </div>
                   </div>
@@ -865,6 +829,7 @@ export function SaleBasketPanel({
                         <StaffAttributionSelect
                           branchId={currentBranchId}
                           label="Sold by"
+                          context="sales_attribution"
                           value={p.soldByStaffId}
                           compact
                           onChange={(staffId) =>
@@ -944,6 +909,7 @@ export function SaleBasketPanel({
                           <StaffAttributionSelect
                             branchId={currentBranchId}
                             label="Sold by"
+                            context="sales_attribution"
                             value={sub.soldByStaffId}
                             compact
                             onChange={(staffId) =>
@@ -1023,6 +989,7 @@ export function SaleBasketPanel({
                             <StaffAttributionSelect
                               branchId={currentBranchId}
                               label="Sold by"
+                              context="sales_attribution"
                               value={mem.soldByStaffId}
                               compact
                               onChange={(staffId) =>

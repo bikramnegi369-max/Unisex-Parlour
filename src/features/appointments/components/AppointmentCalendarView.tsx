@@ -22,6 +22,10 @@ import {
 } from "./AppointmentStatusBadge";
 import { AppointmentReminderStatus } from "./AppointmentReminderStatus";
 import { useEmployees } from "@/features/employees/hooks/useEmployees";
+import {
+  filterEmployeesByContext,
+  resolveEmployeeIsServiceProvider,
+} from "@/features/employees/utils/staffContext";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { formatCurrency } from "@/lib/formatters";
 import { toast } from "sonner";
@@ -604,10 +608,11 @@ export function AppointmentCalendarView({
   // Branch timezone for the current view
   const branchTimezone = currentBranch?.timezone || "Asia/Kolkata";
 
-  // Fetch active branch employees for staff lanes - scoped to current branch unless isAllBranches
+  // Fetch active branch stylists/service providers for calendar lanes - scoped to current branch unless isAllBranches
   const employeeParams = useMemo(() => {
     return {
       limit: 100,
+      context: "appointment_calendar" as const,
       branchId:
         !isAllBranches && currentBranchId && currentBranchId !== "all"
           ? currentBranchId
@@ -617,7 +622,7 @@ export function AppointmentCalendarView({
 
   const { data: employeesData } = useEmployees(employeeParams);
   const employees = useMemo(
-    () => employeesData?.data || [],
+    () => filterEmployeesByContext(employeesData?.data || [], "appointment_calendar"),
     [employeesData?.data],
   );
 
@@ -837,6 +842,14 @@ export function AppointmentCalendarView({
       calendarAvailabilityData.lanes.length > 0
     ) {
       for (const lane of calendarAvailabilityData.lanes) {
+        if (
+          !resolveEmployeeIsServiceProvider({
+            designation: lane.designation || "",
+            isServiceProvider: (lane as { isServiceProvider?: boolean | null }).isServiceProvider,
+          })
+        ) {
+          continue;
+        }
         const primaryBranch =
           lane.branches?.find(
             (b: {
@@ -866,6 +879,28 @@ export function AppointmentCalendarView({
           attendanceInfo: lane.attendance,
           attendanceDetails: lane.attendanceDetails,
         });
+      }
+      // Preserve lanes for any existing appointments already scheduled on this date
+      for (const lane of derivedStaffLanes) {
+        if (!merged.has(lane.id)) {
+          const leave = staffLeaveMap.get(lane.id);
+          merged.set(lane.id, {
+            id: lane.id,
+            name: lane.name,
+            branchName: lane.branchName,
+            isOnLeave: Boolean(leave),
+            leaveInfo: leave
+              ? {
+                  isPartialDay: leave.isPartialDay,
+                  startTime: leave.startTime || undefined,
+                  endTime: leave.endTime || undefined,
+                  leaveType: leave.leaveType,
+                  reason: leave.reason,
+                }
+              : undefined,
+            attendanceDetails: null,
+          });
+        }
       }
     } else {
       for (const emp of employees) {

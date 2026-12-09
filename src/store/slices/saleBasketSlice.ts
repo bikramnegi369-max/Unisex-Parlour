@@ -161,6 +161,17 @@ export const saleBasketSlice = createSlice({
   reducers: {
     hydrateFromSession: (state) => {
       const persisted = loadPersistedState();
+      if (Array.isArray(persisted.walkinServiceLines)) {
+        // Walk-in services are single-selection per service (quantity always 1)
+        const seenServiceIds = new Set<string>();
+        persisted.walkinServiceLines = persisted.walkinServiceLines
+          .filter((line) => {
+            if (!line?.serviceId || seenServiceIds.has(line.serviceId)) return false;
+            seenServiceIds.add(line.serviceId);
+            return true;
+          })
+          .map((line) => ({ ...line, quantity: 1 }));
+      }
       Object.assign(state, persisted);
     },
 
@@ -359,7 +370,7 @@ export const saleBasketSlice = createSlice({
       for (const s of state.walkinServiceLines) {
         const pool = remainingEntitlements.get(s.serviceId);
         if (pool && pool.length > 0) {
-          const firstAvailable = pool.find((item) => item.remaining > 0);
+          const firstAvailable = pool.find((item) => item.remaining >= s.quantity);
           if (firstAvailable) {
             s.isCoveredBySubscription = true;
             s.appliedSubscriptionId = firstAvailable.id;
@@ -382,11 +393,11 @@ export const saleBasketSlice = createSlice({
           const existingMatch = apt.appliedSubscriptionId
             ? pool.find(
                 (item) =>
-                  item.id === apt.appliedSubscriptionId && item.remaining > 0,
+                  item.id === apt.appliedSubscriptionId && item.remaining >= apt.quantity,
               )
             : undefined;
           const chosen =
-            existingMatch || pool.find((item) => item.remaining > 0);
+            existingMatch || pool.find((item) => item.remaining >= apt.quantity);
           if (chosen) {
             apt.isCoveredBySubscription = true;
             apt.appliedSubscriptionId = chosen.id;
@@ -406,14 +417,15 @@ export const saleBasketSlice = createSlice({
     addWalkinServiceToBasket: (state, action: PayloadAction<BasketWalkinServiceLine>) => {
       const existing = state.walkinServiceLines.find((s) => s.serviceId === action.payload.serviceId);
       if (existing) {
-        existing.quantity += action.payload.quantity;
+        // A customer only takes a given walk-in service once per invoice; never increment quantity
+        existing.quantity = 1;
         if (action.payload.isCoveredBySubscription !== undefined) {
           existing.isCoveredBySubscription = action.payload.isCoveredBySubscription;
           existing.appliedSubscriptionId = action.payload.appliedSubscriptionId;
           existing.subscriptionCode = action.payload.subscriptionCode;
         }
       } else {
-        state.walkinServiceLines.push(action.payload);
+        state.walkinServiceLines.push({ ...action.payload, quantity: 1 });
       }
       savePersistedState(state);
     },
@@ -445,7 +457,7 @@ export const saleBasketSlice = createSlice({
         state.walkinServiceLines = state.walkinServiceLines.filter((s) => s.serviceId !== serviceId);
       } else {
         const item = state.walkinServiceLines.find((s) => s.serviceId === serviceId);
-        if (item) item.quantity = quantity;
+        if (item) item.quantity = 1;
       }
       savePersistedState(state);
     },

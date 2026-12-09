@@ -278,48 +278,20 @@ export function SalesWorkspaceView() {
       });
   }, [customerSubsData?.data]);
 
-  // Automatically synchronize subscription coverage in the basket whenever customer subscriptions update
-  React.useEffect(() => {
-    if (
-      customerSubsData &&
-      (basket.walkinServiceLines.length > 0 ||
-        basket.appointmentLines.length > 0)
-    ) {
-      dispatch(
-        recalculateSubscriptionCoverage({
-          subscriptions: activeSubscriptions.map((s) => ({
-            id: s.id || s._id || "",
-            subscriptionCode: s.subscriptionCode,
-            entitlements: (s.entitlements || []).map((e) => ({
-              serviceId: e.serviceId,
-              remainingQuantity: e.remainingQuantity,
-            })),
-          })),
-        }),
-      );
-    }
-  }, [
-    customerSubsData,
-    activeSubscriptions,
-    basket.appointmentLines.length,
-    basket.walkinServiceLines.length,
-    dispatch,
-  ]);
-
-  const subscriptionsByService = useMemo(() => {
-    const map = new Map<
-      string,
-      Array<{
-        subscriptionId: string;
-        subscriptionCode: string;
-        remaining: number;
-        total: number;
-      }>
-    >();
+  const eligibleCustomerSubscriptions = useMemo(() => {
+    const resolved: Array<{
+      id: string;
+      subscriptionCode: string;
+      entitlements: Array<{
+        serviceId: string;
+        remainingQuantity: number;
+        totalQuantity: number;
+      }>;
+    }> = [];
 
     for (const sub of activeSubscriptions) {
       const members = sub.members;
-      const hasMembersArray = Array.isArray(members);
+      const hasMembersArray = Array.isArray(members) && members.length > 0;
       const memberEntry = hasMembersArray
         ? members.find(
             (m: SubscriptionMember) => m.customerId === currentCustomerId,
@@ -337,25 +309,88 @@ export function SalesWorkspaceView() {
         continue;
       }
 
+      if (
+        currentBranchId &&
+        memberEntry?.permittedBranchIds &&
+        memberEntry.permittedBranchIds.length > 0 &&
+        !memberEntry.permittedBranchIds.includes(currentBranchId)
+      ) {
+        continue;
+      }
+
       const candidateEntitlements: SubscriptionEntitlement[] = memberEntry
         ? memberEntry.entitlements || []
         : sub.entitlements || [];
 
-      for (const ent of candidateEntitlements) {
-        if (ent.remainingQuantity > 0 && ent.isRedeemable !== false) {
-          const list = map.get(ent.serviceId) || [];
-          list.push({
-            subscriptionId: sub.id || sub._id || "",
-            subscriptionCode: sub.subscriptionCode,
-            remaining: ent.remainingQuantity,
-            total: ent.totalQuantity,
-          });
-          map.set(ent.serviceId, list);
-        }
+      resolved.push({
+        id: sub.id || sub._id || "",
+        subscriptionCode: sub.subscriptionCode,
+        entitlements: candidateEntitlements
+          .filter((ent) => ent.remainingQuantity > 0 && ent.isRedeemable !== false)
+          .map((ent) => ({
+            serviceId: ent.serviceId,
+            remainingQuantity: ent.remainingQuantity,
+            totalQuantity: ent.totalQuantity,
+          })),
+      });
+    }
+
+    return resolved;
+  }, [activeSubscriptions, currentCustomerId, currentBranchId]);
+
+  // Automatically synchronize subscription coverage in the basket whenever customer subscriptions update
+  React.useEffect(() => {
+    if (
+      customerSubsData &&
+      (basket.walkinServiceLines.length > 0 ||
+        basket.appointmentLines.length > 0)
+    ) {
+      dispatch(
+        recalculateSubscriptionCoverage({
+          subscriptions: eligibleCustomerSubscriptions.map((s) => ({
+            id: s.id,
+            subscriptionCode: s.subscriptionCode,
+            entitlements: s.entitlements.map((e) => ({
+              serviceId: e.serviceId,
+              remainingQuantity: e.remainingQuantity,
+            })),
+          })),
+        }),
+      );
+    }
+  }, [
+    customerSubsData,
+    eligibleCustomerSubscriptions,
+    basket.appointmentLines.length,
+    basket.walkinServiceLines.length,
+    dispatch,
+  ]);
+
+  const subscriptionsByService = useMemo(() => {
+    const map = new Map<
+      string,
+      Array<{
+        subscriptionId: string;
+        subscriptionCode: string;
+        remaining: number;
+        total: number;
+      }>
+    >();
+
+    for (const sub of eligibleCustomerSubscriptions) {
+      for (const ent of sub.entitlements) {
+        const list = map.get(ent.serviceId) || [];
+        list.push({
+          subscriptionId: sub.id,
+          subscriptionCode: sub.subscriptionCode,
+          remaining: ent.remainingQuantity,
+          total: ent.totalQuantity,
+        });
+        map.set(ent.serviceId, list);
       }
     }
     return map;
-  }, [activeSubscriptions, currentCustomerId, currentBranchId]);
+  }, [eligibleCustomerSubscriptions]);
 
   const subscribedServiceIds = useMemo(() => {
     const set = new Set<string>();
@@ -831,10 +866,14 @@ export function SalesWorkspaceView() {
     toast.success(`Added pending membership ${cm.membershipCode} to basket.`);
   };
 
-  // Handle walkin service add
+  // Handle walkin service add (single-instance per service: never increment quantity)
   const handleAddWalkinService = (svc: Service) => {
     if (!basket.customer) {
       toast.error("Please select a customer or appointment first.");
+      return;
+    }
+    if (basket.walkinServiceLines.some((s) => s.serviceId === svc.id)) {
+      toast.info(`${svc.name} is already added to the basket.`);
       return;
     }
     const subCandidates = subscriptionsByService.get(svc.id) || [];
@@ -1483,6 +1522,9 @@ export function SalesWorkspaceView() {
                           (s, c) => s + c.remaining,
                           0,
                         );
+                        const isInBasket = basket.walkinServiceLines.some(
+                          (line) => line.serviceId === svc.id,
+                        );
 
                         return (
                           <div
@@ -1518,12 +1560,25 @@ export function SalesWorkspaceView() {
                                 {formatCurrency(svc.pricing?.basePrice || 0)}
                               </span>
                               <Button
-                                variant="outline"
+                                variant={isInBasket ? "secondary" : "outline"}
                                 size="sm"
+                                disabled={isInBasket}
                                 onClick={() => handleAddWalkinService(svc)}
-                                className="h-7 text-[11px] px-2 gap-1 text-primary border-primary/30 hover:bg-primary/10"
+                                className={`h-7 text-[11px] px-2 gap-1 ${
+                                  isInBasket
+                                    ? "text-emerald-700 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/10"
+                                    : "text-primary border-primary/30 hover:bg-primary/10"
+                                }`}
                               >
-                                <Plus className="h-3 w-3" /> Add
+                                {isInBasket ? (
+                                  <>
+                                    <Check className="h-3 w-3" /> Added
+                                  </>
+                                ) : (
+                                  <>
+                                    <Plus className="h-3 w-3" /> Add
+                                  </>
+                                )}
                               </Button>
                             </div>
                           </div>

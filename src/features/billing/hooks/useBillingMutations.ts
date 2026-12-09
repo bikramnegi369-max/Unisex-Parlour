@@ -155,12 +155,16 @@ export function useFinalizeInvoice() {
             key === "customers" ||
             key === "customer" ||
             key === "loyalty-ledger" ||
+            key === "subscriptions" ||
+            key === "subscription" ||
             (key === "invoice" &&
               (query.queryKey.includes(id) ||
                 query.queryKey.some((k) => Array.isArray(k) && k.includes(id))))
           );
         },
       });
+      broadcastCrossTabInvalidation("invoices");
+      broadcastCrossTabInvalidation("subscriptions");
     },
   });
 }

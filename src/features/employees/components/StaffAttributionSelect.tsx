@@ -1,6 +1,8 @@
 "use client";
 
 import { useEmployees } from "../hooks/useEmployeeQueries";
+import type { StaffListContext } from "../types/employee.types";
+import { filterEmployeesByContext } from "../utils/staffContext";
 
 interface StaffAttributionSelectProps {
   branchId?: string | null;
@@ -10,6 +12,7 @@ interface StaffAttributionSelectProps {
   disabled?: boolean;
   compact?: boolean;
   className?: string;
+  context?: StaffListContext;
 }
 
 export function StaffAttributionSelect({
@@ -20,6 +23,7 @@ export function StaffAttributionSelect({
   disabled = false,
   compact = false,
   className = "",
+  context = "all",
 }: StaffAttributionSelectProps) {
   const hasSpecificBranch = Boolean(branchId && branchId !== "all");
   const { data, isLoading, isError } = useEmployees(
@@ -27,10 +31,11 @@ export function StaffAttributionSelect({
       branchId: hasSpecificBranch ? branchId! : undefined,
       status: "active",
       limit: 100,
+      context,
     },
     { enabled: hasSpecificBranch },
   );
-  const employees = data?.data || [];
+  const employees = filterEmployeesByContext(data?.data || [], context);
 
   if (compact) {
     return (

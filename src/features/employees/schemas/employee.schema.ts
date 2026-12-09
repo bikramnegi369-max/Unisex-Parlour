@@ -20,6 +20,7 @@ export const employeeSchema = z.object({
     .string()
     .trim()
     .min(1, "Designation is required"),
+  isServiceProvider: z.boolean().nullable().optional(),
   joiningDate: z
     .string()
     .min(1, "Joining date is required"),

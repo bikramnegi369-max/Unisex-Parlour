@@ -8,6 +8,7 @@ export type AvailabilityStatus =
 export type AvailabilityReasonCode =
   | "STAFF_NOT_FOUND"
   | "STAFF_INACTIVE"
+  | "STAFF_NOT_SERVICE_PROVIDER"
   | "BRANCH_NOT_ASSIGNED"
   | "BRANCH_CLOSED"
   | "BRANCH_INACTIVE"
@@ -27,6 +28,7 @@ export type AvailabilityReasonCode =
 export const REASON_LABELS: Record<AvailabilityReasonCode, string> = {
   STAFF_NOT_FOUND: "Staff not found",
   STAFF_INACTIVE: "Staff inactive",
+  STAFF_NOT_SERVICE_PROVIDER: "Not a stylist / service provider",
   BRANCH_NOT_ASSIGNED: "Not assigned to branch",
   BRANCH_CLOSED: "Branch closed",
   BRANCH_INACTIVE: "Branch inactive",

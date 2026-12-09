@@ -1,5 +1,12 @@
 export type EmployeeStatus = "active" | "inactive" | "suspended";
 
+export type StaffListContext =
+  | "all"
+  | "appointment_calendar"
+  | "appointment_booking"
+  | "service_execution"
+  | "sales_attribution";
+
 export interface Employee {
   id: string; // maps to _id from Mongoose
   _id?: string;
@@ -7,6 +14,7 @@ export interface Employee {
   email: string;
   phone: string;
   designation: string;
+  isServiceProvider?: boolean | null;
   joiningDate: string;
   avatarUrl?: string | null;
   status: EmployeeStatus;

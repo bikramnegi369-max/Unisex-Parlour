@@ -16,6 +16,7 @@ import {
   useDeleteAppointment,
 } from "@/features/appointments/hooks/useAppointments";
 import { useEmployees } from "@/features/employees/hooks/useEmployees";
+import { filterEmployeesByContext } from "@/features/employees/utils/staffContext";
 import type { Employee } from "@/features/employees/types/employee.types";
 import { useDebounce } from "@/hooks/useDebounce";
 import { AppointmentCalendarView } from "@/features/appointments/components/AppointmentCalendarView";
@@ -116,10 +117,11 @@ export function AppointmentsClient() {
   const allowAdvanceBookings =
     effectiveSettings?.appointments?.allowAdvanceBookings?.value ?? true;
 
-  // Fetch employees for filter dropdown - strictly scoped to active branch unless All Branches is selected
+  // Fetch stylists/service providers for filter dropdown - strictly scoped to active branch unless All Branches is selected
   const employeeParams = useMemo(() => {
     return {
       limit: 100,
+      context: "appointment_booking" as const,
       branchId:
         !isAllBranchesSelected && currentBranchId && currentBranchId !== "all"
           ? currentBranchId
@@ -128,7 +130,14 @@ export function AppointmentsClient() {
   }, [isAllBranchesSelected, currentBranchId]);
 
   const { data: employeesData } = useEmployees(employeeParams);
-  const employees = employeesData?.data || [];
+  const employees = useMemo(
+    () =>
+      filterEmployeesByContext(
+        employeesData?.data || [],
+        "appointment_booking",
+      ),
+    [employeesData?.data],
+  );
 
   // Week range for calendar Week View (Monday-based)
   const weekStart = useMemo(
