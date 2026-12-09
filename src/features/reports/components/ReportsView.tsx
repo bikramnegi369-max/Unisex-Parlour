@@ -3,8 +3,9 @@
 import { PageHeaderBanner } from "@/components/ui/page-header-banner";
 import { useHorizontalHoverScroll } from "@/hooks/useHorizontalHoverScroll";
 
-import React, { useState } from "react";
-import { format, subDays } from "date-fns";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { format, isValid, parseISO } from "date-fns";
 import { BarChart3, DollarSign, Users, UserCheck, Scissors, Package } from "lucide-react";
 import PermissionGate from "@/components/layout/PermissionGate";
 import { ReportsFilterParams } from "@/features/reports/types/reports.types";
@@ -17,7 +18,10 @@ import {
   useInventoryReport,
 } from "@/features/reports/hooks/useReports";
 import { reportsApi } from "@/features/reports/api/reports.api";
-import { ReportsFilterBar } from "@/features/reports/components/ReportsFilterBar";
+import {
+  ReportsFilterBar,
+  resolvePresetRange,
+} from "@/features/reports/components/ReportsFilterBar";
 import { OverviewReportView } from "@/features/reports/components/OverviewReportView";
 import { RevenueReportView } from "@/features/reports/components/RevenueReportView";
 import { StaffPerformanceReportView } from "@/features/reports/components/StaffPerformanceReportView";
@@ -27,6 +31,60 @@ import { InventoryReportView } from "@/features/reports/components/InventoryRepo
 import { useBranchContext } from "@/hooks/useBranchContext";
 
 type ReportTab = "overview" | "revenue" | "staff" | "retention" | "services" | "inventory";
+
+const VALID_REPORT_TABS: readonly ReportTab[] = [
+  "overview",
+  "revenue",
+  "staff",
+  "retention",
+  "services",
+  "inventory",
+];
+
+const VALID_COMPARE_WITH: readonly NonNullable<ReportsFilterParams["compareWith"]>[] = [
+  "previous_period",
+  "previous_year",
+  "none",
+];
+
+function isValidDateParam(value: string | null): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = parseISO(value);
+  return isValid(parsed) && format(parsed, "yyyy-MM-dd") === value;
+}
+
+function parseReportsUrlState(
+  searchParams: { get(name: string): string | null } | null,
+  fallbackFilters: ReportsFilterParams,
+): { tab: ReportTab; filters: ReportsFilterParams } {
+  const tabParam = searchParams?.get("tab");
+  const tab = VALID_REPORT_TABS.includes(tabParam as ReportTab)
+    ? (tabParam as ReportTab)
+    : "overview";
+
+  const startParam = searchParams?.get("startDate") ?? null;
+  const endParam = searchParams?.get("endDate") ?? null;
+  const hasValidRange =
+    isValidDateParam(startParam) &&
+    isValidDateParam(endParam) &&
+    startParam <= endParam;
+
+  const compareParam = searchParams?.get("compareWith");
+  const compareWith = VALID_COMPARE_WITH.includes(
+    compareParam as NonNullable<ReportsFilterParams["compareWith"]>,
+  )
+    ? (compareParam as NonNullable<ReportsFilterParams["compareWith"]>)
+    : fallbackFilters.compareWith;
+
+  return {
+    tab,
+    filters: {
+      startDate: hasValidRange ? startParam : fallbackFilters.startDate,
+      endDate: hasValidRange ? endParam : fallbackFilters.endDate,
+      compareWith,
+    },
+  };
+}
 
 const initialPagination = {
   revenuePage: 1,
@@ -59,7 +117,18 @@ const resetReportPagination = (current: PaginationState): PaginationState => ({
 });
 
 export default function ReportsPage() {
-  const [activeTab, setActiveTab] = useState<ReportTab>("overview");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const [defaultFilters] = useState<ReportsFilterParams>(() => ({
+    ...resolvePresetRange("last30"),
+    compareWith: "previous_period",
+  }));
+
+  const [activeTab, setActiveTab] = useState<ReportTab>(
+    () => parseReportsUrlState(searchParams, defaultFilters).tab,
+  );
   const { containerProps: tabScrollProps } = useHorizontalHoverScroll<HTMLDivElement>();
   const [isExporting, setIsExporting] = useState(false);
   const { branchKey } = useBranchContext();
@@ -72,15 +141,62 @@ export default function ReportsPage() {
       ? pagination
       : { ...initialPagination, branchKey };
 
-  const [filters, setFilters] = useState<ReportsFilterParams>({
-    startDate: format(subDays(new Date(), 29), "yyyy-MM-dd"),
-    endDate: format(new Date(), "yyyy-MM-dd"),
-    compareWith: "previous_period",
-  });
+  const [filters, setFilters] = useState<ReportsFilterParams>(
+    () => parseReportsUrlState(searchParams, defaultFilters).filters,
+  );
+
+  const searchParamsKey = searchParams?.toString() ?? "";
+  const lastWrittenQueryRef = useRef<string | null>(null);
+  const lastSyncedQueryRef = useRef<string>(searchParamsKey);
+
+  const syncUrlParams = useCallback(
+    (nextTab: ReportTab, nextFilters: ReportsFilterParams) => {
+      const params = new URLSearchParams(searchParams?.toString() ?? "");
+
+      if (nextTab === "overview") params.delete("tab");
+      else params.set("tab", nextTab);
+
+      params.set("startDate", nextFilters.startDate);
+      params.set("endDate", nextFilters.endDate);
+
+      if (!nextFilters.compareWith || nextFilters.compareWith === "previous_period") {
+        params.delete("compareWith");
+      } else {
+        params.set("compareWith", nextFilters.compareWith);
+      }
+
+      const query = params.toString();
+      lastWrittenQueryRef.current = query;
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    },
+    [pathname, router, searchParams],
+  );
+
+  // Sync back from URL when the user navigates via browser Back/Forward or external links.
+  useEffect(() => {
+    if (searchParamsKey === lastSyncedQueryRef.current) return;
+    lastSyncedQueryRef.current = searchParamsKey;
+
+    if (lastWrittenQueryRef.current === searchParamsKey) {
+      lastWrittenQueryRef.current = null;
+      return;
+    }
+
+    const parsed = parseReportsUrlState(searchParams, defaultFilters);
+    setActiveTab(parsed.tab);
+    setFilters(parsed.filters);
+    setPagination((prev) => resetReportPagination({ ...prev, branchKey }));
+  }, [branchKey, defaultFilters, searchParams, searchParamsKey]);
+
+  const handleTabChange = (nextTab: ReportTab) => {
+    setActiveTab(nextTab);
+    syncUrlParams(nextTab, filters);
+  };
 
   const handleFilterChange = (nextFilters: ReportsFilterParams) => {
     setFilters(nextFilters);
     setPagination(resetReportPagination(activePagination));
+    syncUrlParams(activeTab, nextFilters);
   };
 
   const updatePage = (key: keyof typeof initialPagination, page: number) => {
@@ -133,6 +249,15 @@ export default function ReportsPage() {
   const servicesQuery = useServiceAnalyticsReport(servicesParams, activeTab === "services");
   const inventoryQuery = useInventoryReport(inventoryParams, activeTab === "inventory");
 
+  const isActiveFetching = Boolean(
+    (activeTab === "overview" && overviewQuery.isFetching) ||
+      (activeTab === "revenue" && revenueQuery.isFetching) ||
+      (activeTab === "staff" && staffQuery.isFetching) ||
+      (activeTab === "retention" && retentionQuery.isFetching) ||
+      (activeTab === "services" && servicesQuery.isFetching) ||
+      (activeTab === "inventory" && inventoryQuery.isFetching),
+  );
+
   const handleRefresh = () => {
     if (activeTab === "overview") overviewQuery.refetch();
     else if (activeTab === "revenue") revenueQuery.refetch();
@@ -182,6 +307,7 @@ export default function ReportsPage() {
         onExportCsv={handleExportCsv}
         exportable={activeTab === "revenue" || activeTab === "inventory"}
         isExporting={isExporting}
+        isFetching={isActiveFetching}
       />
 
       {/* Navigation Tabs */}
@@ -192,7 +318,8 @@ export default function ReportsPage() {
         >
           <button
             type="button"
-            onClick={() => setActiveTab("overview")}
+            aria-pressed={activeTab === "overview"}
+            onClick={() => handleTabChange("overview")}
             className={`flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all duration-150 whitespace-nowrap shrink-0 ${
               activeTab === "overview"
                 ? "bg-primary text-primary-foreground shadow-xs shadow-primary/25"
@@ -206,7 +333,8 @@ export default function ReportsPage() {
           <PermissionGate permission="reports.revenue.view">
             <button
               type="button"
-              onClick={() => setActiveTab("revenue")}
+              aria-pressed={activeTab === "revenue"}
+              onClick={() => handleTabChange("revenue")}
               className={`flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all duration-150 whitespace-nowrap shrink-0 ${
                 activeTab === "revenue"
                   ? "bg-primary text-primary-foreground shadow-xs shadow-primary/25"
@@ -221,7 +349,8 @@ export default function ReportsPage() {
           <PermissionGate permission="reports.performance.view">
             <button
               type="button"
-              onClick={() => setActiveTab("staff")}
+              aria-pressed={activeTab === "staff"}
+              onClick={() => handleTabChange("staff")}
               className={`flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all duration-150 whitespace-nowrap shrink-0 ${
                 activeTab === "staff"
                   ? "bg-primary text-primary-foreground shadow-xs shadow-primary/25"
@@ -236,7 +365,8 @@ export default function ReportsPage() {
           <PermissionGate permission="reports.retention.view">
             <button
               type="button"
-              onClick={() => setActiveTab("retention")}
+              aria-pressed={activeTab === "retention"}
+              onClick={() => handleTabChange("retention")}
               className={`flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all duration-150 whitespace-nowrap shrink-0 ${
                 activeTab === "retention"
                   ? "bg-primary text-primary-foreground shadow-xs shadow-primary/25"
@@ -251,7 +381,8 @@ export default function ReportsPage() {
           <PermissionGate permission="reports.services.view">
             <button
               type="button"
-              onClick={() => setActiveTab("services")}
+              aria-pressed={activeTab === "services"}
+              onClick={() => handleTabChange("services")}
               className={`flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all duration-150 whitespace-nowrap shrink-0 ${
                 activeTab === "services"
                   ? "bg-primary text-primary-foreground shadow-xs shadow-primary/25"
@@ -266,7 +397,8 @@ export default function ReportsPage() {
           <PermissionGate permission="reports.inventory.view">
             <button
               type="button"
-              onClick={() => setActiveTab("inventory")}
+              aria-pressed={activeTab === "inventory"}
+              onClick={() => handleTabChange("inventory")}
               className={`flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all duration-150 whitespace-nowrap shrink-0 ${
                 activeTab === "inventory"
                   ? "bg-primary text-primary-foreground shadow-xs shadow-primary/25"
@@ -286,7 +418,7 @@ export default function ReportsPage() {
           <OverviewReportView
             data={overviewQuery.data}
             isLoading={overviewQuery.isLoading}
-            onNavigateTab={(tab) => setActiveTab(tab as ReportTab)}
+            onNavigateTab={(tab) => handleTabChange(tab as ReportTab)}
           />
         )}
 

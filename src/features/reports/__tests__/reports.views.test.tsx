@@ -2,6 +2,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { format, startOfMonth, subDays } from "date-fns";
 
 import { RevenueReportView } from "../components/RevenueReportView";
 import { StaffPerformanceReportView } from "../components/StaffPerformanceReportView";
@@ -9,6 +10,10 @@ import { CustomerRetentionReportView } from "../components/CustomerRetentionRepo
 import { ServiceAnalyticsReportView } from "../components/ServiceAnalyticsReportView";
 import { InventoryReportView } from "../components/InventoryReportView";
 import { OverviewReportView } from "../components/OverviewReportView";
+import {
+  ReportsFilterBar,
+  detectActivePreset,
+} from "../components/ReportsFilterBar";
 import ReportsPage from "@/app/(dashboard)/reports/page";
 
 import {
@@ -19,7 +24,19 @@ import {
   InventoryReportResponse,
   ReportsOverviewResponse,
   PaginatedReportParams,
+  ReportsFilterParams,
 } from "../types/reports.types";
+
+const mockReplace = vi.fn();
+let mockSearchParams = new URLSearchParams();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    replace: mockReplace,
+  }),
+  usePathname: () => "/reports",
+  useSearchParams: () => mockSearchParams,
+}));
 
 // Mock auth hook to control user permissions
 const mockUseAuth = vi.fn();
@@ -52,6 +69,8 @@ vi.mock("../hooks/useReports", () => ({
 }));
 
 beforeEach(() => {
+  mockReplace.mockReset();
+  mockSearchParams = new URLSearchParams();
   mockUseAuth.mockReturnValue({
     user: {
       id: "report-user",
@@ -592,5 +611,108 @@ describe("Reports & Analytics Views Component Test Suite", () => {
     expect(screen.queryByRole("button", { name: /staff performance/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /customer retention/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /service analytics/i })).not.toBeInTheDocument();
+  });
+
+  it("highlights the active date preset pill, supports MTD for This Month, and marks Custom ranges", () => {
+    const today = new Date();
+    const todayStr = format(today, "yyyy-MM-dd");
+    const last30Start = format(subDays(today, 29), "yyyy-MM-dd");
+    const last7Start = format(subDays(today, 6), "yyyy-MM-dd");
+    const mtdStart = format(startOfMonth(today), "yyyy-MM-dd");
+
+    function StatefulFilterBar() {
+      const [filters, setFilters] = React.useState<ReportsFilterParams>({
+        startDate: last30Start,
+        endDate: todayStr,
+        compareWith: "previous_period",
+      });
+      return <ReportsFilterBar filters={filters} onFilterChange={setFilters} />;
+    }
+
+    render(<StatefulFilterBar />);
+
+    const todayBtn = screen.getByRole("button", { name: "Today" });
+    const last7Btn = screen.getByRole("button", { name: "Last 7D" });
+    const last30Btn = screen.getByRole("button", { name: "Last 30D" });
+    const thisMonthBtn = screen.getByRole("button", { name: "This Month" });
+
+    // Initial default matches Last 30D
+    expect(last30Btn).toHaveAttribute("aria-pressed", "true");
+    expect(todayBtn).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText("Custom")).not.toBeInTheDocument();
+
+    // Clicking Last 7D updates aria-pressed and dates
+    fireEvent.click(last7Btn);
+    expect(last7Btn).toHaveAttribute("aria-pressed", "true");
+    expect(last30Btn).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByLabelText("Start date")).toHaveValue(last7Start);
+    expect(screen.getByLabelText("End date")).toHaveValue(todayStr);
+
+    // Clicking This Month sets Month-to-Date (up to today, not endOfMonth)
+    fireEvent.click(thisMonthBtn);
+    expect(thisMonthBtn).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Start date")).toHaveValue(mtdStart);
+    expect(screen.getByLabelText("End date")).toHaveValue(todayStr);
+
+    // Editing a custom date clears preset selection and displays the Custom indicator
+    fireEvent.change(screen.getByLabelText("Start date"), {
+      target: { value: "2025-01-01" },
+    });
+    expect(thisMonthBtn).toHaveAttribute("aria-pressed", "false");
+    expect(todayBtn).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Custom")).toBeInTheDocument();
+
+    // Setting an inverted range clamps endDate cleanly to startDate
+    fireEvent.change(screen.getByLabelText("Start date"), {
+      target: { value: "2099-05-10" },
+    });
+    expect(screen.getByLabelText("Start date")).toHaveValue("2099-05-10");
+    expect(screen.getByLabelText("End date")).toHaveValue("2099-05-10");
+  });
+
+  it("disambiguates overlapping presets on the 1st of the month using preferredPreset", () => {
+    const firstOfMonth = new Date(2026, 11, 1); // 2026-12-01
+    expect(detectActivePreset("2026-12-01", "2026-12-01", null, firstOfMonth)).toBe("today");
+    expect(detectActivePreset("2026-12-01", "2026-12-01", "thisMonth", firstOfMonth)).toBe(
+      "thisMonth",
+    );
+    // Stale preferredPreset is ignored when dates no longer match
+    expect(detectActivePreset("2026-11-25", "2026-12-01", "thisMonth", firstOfMonth)).toBe(
+      "last7",
+    );
+  });
+
+  it("hydrates tab and filters from URL search params and syncs changes via router.replace", async () => {
+    mockSearchParams = new URLSearchParams(
+      "tab=revenue&startDate=2026-11-01&endDate=2026-11-15&compareWith=none",
+    );
+
+    render(<ReportsPage />);
+
+    await waitFor(() => {
+      expect(reportHookMocks.useRevenueReport).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          startDate: "2026-11-01",
+          endDate: "2026-11-15",
+          compareWith: "none",
+          page: 1,
+        }),
+        true,
+      );
+    });
+
+    expect(screen.getByRole("button", { name: /revenue & collections/i })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByText("Custom")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+
+    expect(mockReplace).toHaveBeenLastCalledWith(
+      `/reports?tab=revenue&startDate=${todayStr}&endDate=${todayStr}&compareWith=none`,
+      { scroll: false },
+    );
   });
 });
