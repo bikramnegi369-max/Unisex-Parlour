@@ -78,7 +78,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-xl border border-border/60 bg-card p-4 shadow-sm transition hover:shadow-md ${className}`}
+      className={`relative min-w-0 overflow-hidden rounded-xl border border-border/60 bg-card p-4 shadow-sm transition hover:shadow-md ${className}`}
     >
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-medium text-muted-foreground">{title}</span>
@@ -86,7 +86,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
       </div>
 
       <div className="mt-2 flex items-baseline gap-2">
-        <span className="text-2xl font-bold tracking-tight text-foreground">
+        <span className="break-words text-2xl font-bold tracking-tight text-foreground">
           {formatVal(metric?.current)}
         </span>
       </div>

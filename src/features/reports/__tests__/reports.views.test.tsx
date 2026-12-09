@@ -496,6 +496,59 @@ describe("Reports & Analytics Views Component Test Suite", () => {
     ).toHaveLength(2);
   });
 
+  it("renders long Service Analytics KPI names without truncation", () => {
+    const longServiceName = "Moroccan Argan Oil Keratin Smoothing & Deep Conditioning Spa";
+    const longCategoryName = "Luxury Bridal Makeup & Hair Styling Packages";
+
+    const mockServicesData: ServiceAnalyticsReportResponse = {
+      meta: {
+        organizationId: "org-1",
+        branchId: "branch-1",
+        branchName: "Downtown",
+        currency: "INR",
+        startDate: "2026-11-01",
+        endDate: "2026-11-20",
+        comparisonStartDate: null,
+        comparisonEndDate: null,
+        timezone: "Asia/Kolkata",
+        generatedAt: "",
+      },
+      summary: {
+        totalServicesCompleted: { current: 210, previous: 180, trend: "up" },
+        averageServiceTicket: { current: 750, previous: 700, trend: "up" },
+        mostRequestedServiceName: longServiceName,
+        topRevenueCategoryName: longCategoryName,
+      },
+      topServices: [],
+      categoryShare: [],
+      pagination: {
+        topServices: { page: 1, limit: 10, total: 0, totalPages: 0 },
+        categoryShare: { page: 1, limit: 10, total: 0, totalPages: 0 },
+      },
+    };
+
+    render(
+      <ServiceAnalyticsReportView
+        data={mockServicesData}
+        isLoading={false}
+        onServicesPageChange={vi.fn()}
+        onServicesPageSizeChange={vi.fn()}
+        onCategoriesPageChange={vi.fn()}
+        onCategoriesPageSizeChange={vi.fn()}
+      />,
+    );
+
+    const serviceKpi = screen.getByText(longServiceName);
+    const categoryKpi = screen.getByText(longCategoryName);
+
+    expect(serviceKpi).toBeInTheDocument();
+    expect(categoryKpi).toBeInTheDocument();
+    expect(serviceKpi).not.toHaveClass("truncate");
+    expect(categoryKpi).not.toHaveClass("truncate");
+    expect(serviceKpi).toHaveClass("break-words");
+    expect(categoryKpi).toHaveClass("break-words");
+  });
+
   it("renders InventoryReportView with strict distinction between Consumables and Retail stock", () => {
     const mockInventoryData: InventoryReportResponse = {
       meta: {
