@@ -13,6 +13,9 @@ import {
   setSubscriptionSeller,
   setMembershipSeller,
   setWalkinServicePerformer,
+  toggleWalkinServiceSubscription,
+  toggleWalkinServiceMembership,
+  toggleProductMembership,
   removeWalkinServiceFromBasket,
   clearBasketAppointment,
   setBasketDiscount,
@@ -34,6 +37,7 @@ import {
   ArrowRight,
   ShieldCheck,
   Award,
+  ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +46,7 @@ import { useBranchContext } from "@/hooks/useBranchContext";
 import { StaffAttributionSelect } from "@/features/employees/components/StaffAttributionSelect";
 import { useCustomerActiveBenefits } from "@/features/memberships/hooks/useMemberships";
 import { isServiceEligibleForMembershipBenefits } from "@/features/memberships/utils/membershipEligibility";
+import type { ActiveMembershipBenefitItem } from "@/features/memberships/types/membership.types";
 import { useCustomer } from "@/features/customers/hooks/useCustomer";
 import {
   useLoyaltyProgram,
@@ -49,14 +54,23 @@ import {
 } from "@/features/loyalty/hooks/useLoyaltyQueries";
 import { useDebounce } from "@/hooks/useDebounce";
 
+interface SubscriptionCandidateOption {
+  subscriptionId: string;
+  subscriptionCode: string;
+  remaining: number;
+  total: number;
+}
+
 interface SaleBasketPanelProps {
   onCheckout: () => void;
   isSubmitting?: boolean;
+  subscriptionsByService?: Map<string, SubscriptionCandidateOption[]>;
 }
 
 export function SaleBasketPanel({
   onCheckout,
   isSubmitting = false,
+  subscriptionsByService,
 }: SaleBasketPanelProps) {
   const dispatch = useDispatch();
   const basket = useSelector((state: RootState) => state.saleBasket);
@@ -86,6 +100,110 @@ export function SaleBasketPanel({
         : "";
 
   const debouncedTyping = useDebounce(typingValue, 350);
+
+  // Build list of available active memberships (in-cart membership first if present, plus persisted active memberships)
+  const membershipOptions = useMemo<ActiveMembershipBenefitItem[]>(() => {
+    const list: ActiveMembershipBenefitItem[] = [];
+    const seenIds = new Set<string>();
+    const inCartMem = basket.membershipLines[0];
+
+    if (inCartMem) {
+      const id =
+        inCartMem.customerMembershipId ||
+        inCartMem.membershipPurchaseId ||
+        inCartMem.membershipPlanId;
+      seenIds.add(id);
+      list.push({
+        membershipId: id,
+        membershipCode: inCartMem.membershipCode || inCartMem.code,
+        planSnapshot: {
+          name: inCartMem.name,
+          tier: inCartMem.tier,
+          price: inCartMem.price,
+          benefits: {
+            serviceDiscountPercentage: inCartMem.serviceDiscountPercentage,
+            productDiscountPercentage: inCartMem.productDiscountPercentage,
+            eligibleServiceCategoryIds: inCartMem.eligibleServiceCategoryIds,
+            eligibleServiceIds: inCartMem.eligibleServiceIds,
+            excludedServiceCategoryIds: inCartMem.excludedServiceCategoryIds,
+            excludedServiceIds: inCartMem.excludedServiceIds,
+            complimentaryPerks: [],
+          },
+        },
+      });
+    }
+
+    const backendList: ActiveMembershipBenefitItem[] =
+      customerBenefitsData?.activeMemberships &&
+      customerBenefitsData.activeMemberships.length > 0
+        ? customerBenefitsData.activeMemberships
+        : customerBenefitsData?.hasActiveMembership &&
+            customerBenefitsData.membershipId
+          ? [
+              {
+                membershipId: customerBenefitsData.membershipId,
+                status: customerBenefitsData.status,
+                membershipCode: customerBenefitsData.membershipCode,
+                planSnapshot: customerBenefitsData.planSnapshot,
+                startDate: customerBenefitsData.startDate,
+                endDate: customerBenefitsData.endDate,
+                permittedBranchIds: customerBenefitsData.permittedBranchIds,
+              },
+            ]
+          : [];
+
+    for (const item of backendList) {
+      if (!seenIds.has(item.membershipId)) {
+        seenIds.add(item.membershipId);
+        list.push(item);
+      }
+    }
+
+    return list;
+  }, [basket.membershipLines, customerBenefitsData]);
+
+  const getEligibleMembershipsForService = React.useCallback(
+    (service?: { serviceId?: string; categoryId?: string }) => {
+      return membershipOptions.filter((m) => {
+        const benefits = m.planSnapshot?.benefits;
+        const pct = benefits?.serviceDiscountPercentage || 0;
+        if (pct <= 0) return false;
+        return isServiceEligibleForMembershipBenefits(service || {}, benefits);
+      });
+    },
+    [membershipOptions],
+  );
+
+  const eligibleProductMemberships = useMemo(() => {
+    return membershipOptions.filter(
+      (m) => (m.planSnapshot?.benefits?.productDiscountPercentage || 0) > 0,
+    );
+  }, [membershipOptions]);
+
+  const resolveLineMembership = React.useCallback(
+    (
+      eligibleList: ActiveMembershipBenefitItem[],
+      explicitId: string | null | undefined,
+      optOut: boolean | undefined,
+      pctKey: "serviceDiscountPercentage" | "productDiscountPercentage",
+    ) => {
+      if (optOut || explicitId === null || eligibleList.length === 0) {
+        return null;
+      }
+      if (explicitId && explicitId !== "auto") {
+        const matched = eligibleList.find((m) => m.membershipId === explicitId);
+        if (matched && (matched.planSnapshot?.benefits?.[pctKey] || 0) > 0) {
+          return matched;
+        }
+      }
+      return (
+        eligibleList.find(
+          (m) => (m.planSnapshot?.benefits?.[pctKey] || 0) > 0,
+        ) || null
+      );
+    },
+    [],
+  );
 
   // Financial calculations derived from basket
   const totals = useMemo(() => {
@@ -125,68 +243,65 @@ export function SaleBasketPanel({
       subtotal += memLine.price;
     }
 
-    // Membership tier discount calculation:
-    // Check in-cart membership line first, fallback to existing active/pending membership benefits
     const inCartMem = basket.membershipLines[0];
-    const backendSnapshot = customerBenefitsData?.hasActiveMembership
-      ? customerBenefitsData.planSnapshot?.benefits
-      : null;
-
+    const primaryOption = membershipOptions[0] || null;
     const effectiveServicePct =
-      inCartMem?.serviceDiscountPercentage !== undefined
-        ? inCartMem.serviceDiscountPercentage
-        : backendSnapshot?.serviceDiscountPercentage || 0;
-
+      primaryOption?.planSnapshot?.benefits?.serviceDiscountPercentage || 0;
     const effectiveProductPct =
-      inCartMem?.productDiscountPercentage !== undefined
-        ? inCartMem.productDiscountPercentage
-        : backendSnapshot?.productDiscountPercentage || 0;
-
-    const effectiveBenefits = inCartMem
-      ? {
-          serviceDiscountPercentage: inCartMem.serviceDiscountPercentage,
-          productDiscountPercentage: inCartMem.productDiscountPercentage,
-          eligibleServiceCategoryIds: inCartMem.eligibleServiceCategoryIds,
-          eligibleServiceIds: inCartMem.eligibleServiceIds,
-          excludedServiceCategoryIds: inCartMem.excludedServiceCategoryIds,
-          excludedServiceIds: inCartMem.excludedServiceIds,
-        }
-      : backendSnapshot;
+      primaryOption?.planSnapshot?.benefits?.productDiscountPercentage || 0;
+    const effectiveBenefits = primaryOption?.planSnapshot?.benefits || null;
 
     let membershipDiscount = 0;
 
-    if (effectiveServicePct > 0) {
-      for (const sLine of basket.walkinServiceLines) {
-        if (!sLine.isCoveredBySubscription) {
-          const isEligible = isServiceEligibleForMembershipBenefits(
-            { serviceId: sLine.serviceId, categoryId: sLine.categoryId },
-            effectiveBenefits,
-          );
-          if (isEligible) {
-            membershipDiscount +=
-              (sLine.unitPrice * sLine.quantity * effectiveServicePct) / 100;
-          }
-        }
-      }
-      for (const aptLine of basket.appointmentLines) {
-        if (!aptLine.isCoveredBySubscription) {
-          const isEligible = isServiceEligibleForMembershipBenefits(
-            { serviceId: aptLine.serviceId, categoryId: aptLine.categoryId },
-            effectiveBenefits,
-          );
-          if (isEligible) {
-            membershipDiscount +=
-              (aptLine.unitPrice * aptLine.quantity * effectiveServicePct) /
-              100;
-          }
+    for (const sLine of basket.walkinServiceLines) {
+      if (!sLine.isCoveredBySubscription) {
+        const eligibleMems = getEligibleMembershipsForService({
+          serviceId: sLine.serviceId,
+          categoryId: sLine.categoryId,
+        });
+        const chosen = resolveLineMembership(
+          eligibleMems,
+          sLine.appliedCustomerMembershipId,
+          sLine.membershipOptOut,
+          "serviceDiscountPercentage",
+        );
+        const pct = chosen?.planSnapshot?.benefits?.serviceDiscountPercentage || 0;
+        if (pct > 0) {
+          membershipDiscount += (sLine.unitPrice * sLine.quantity * pct) / 100;
         }
       }
     }
 
-    if (effectiveProductPct > 0) {
-      for (const pLine of basket.productLines) {
-        membershipDiscount +=
-          (pLine.unitPrice * pLine.quantity * effectiveProductPct) / 100;
+    for (const aptLine of basket.appointmentLines) {
+      if (!aptLine.isCoveredBySubscription) {
+        const eligibleMems = getEligibleMembershipsForService({
+          serviceId: aptLine.serviceId,
+          categoryId: aptLine.categoryId,
+        });
+        const chosen = resolveLineMembership(
+          eligibleMems,
+          aptLine.appliedCustomerMembershipId,
+          aptLine.membershipOptOut,
+          "serviceDiscountPercentage",
+        );
+        const pct = chosen?.planSnapshot?.benefits?.serviceDiscountPercentage || 0;
+        if (pct > 0) {
+          membershipDiscount +=
+            (aptLine.unitPrice * aptLine.quantity * pct) / 100;
+        }
+      }
+    }
+
+    for (const pLine of basket.productLines) {
+      const chosen = resolveLineMembership(
+        eligibleProductMemberships,
+        pLine.appliedCustomerMembershipId,
+        pLine.membershipOptOut,
+        "productDiscountPercentage",
+      );
+      const pct = chosen?.planSnapshot?.benefits?.productDiscountPercentage || 0;
+      if (pct > 0) {
+        membershipDiscount += (pLine.unitPrice * pLine.quantity * pct) / 100;
       }
     }
 
@@ -222,7 +337,14 @@ export function SaleBasketPanel({
           ? customerBenefitsData.planSnapshot?.tier || "Standard"
           : null),
     };
-  }, [basket, customerBenefitsData]);
+  }, [
+    basket,
+    customerBenefitsData,
+    membershipOptions,
+    eligibleProductMemberships,
+    getEligibleMembershipsForService,
+    resolveLineMembership,
+  ]);
 
   const maxRedemptionPercentage = loyaltyProgram?.maxRedemptionPercentage ?? 20;
   const redemptionRate = loyaltyProgram?.redemptionRate ?? 1;
@@ -449,7 +571,24 @@ export function SaleBasketPanel({
                     <Trash2 className="h-3 w-3" />
                   </Button>
                 </div>
-                {basket.appointmentLines.map((aptLine, idx) => (
+                {basket.appointmentLines.map((aptLine, idx) => {
+                  const eligibleAptMems = getEligibleMembershipsForService({
+                    serviceId: aptLine.serviceId,
+                    categoryId: aptLine.categoryId,
+                  });
+                  const chosenAptMem = !aptLine.isCoveredBySubscription
+                    ? resolveLineMembership(
+                        eligibleAptMems,
+                        aptLine.appliedCustomerMembershipId,
+                        aptLine.membershipOptOut,
+                        "serviceDiscountPercentage",
+                      )
+                    : null;
+                  const aptMemPct =
+                    chosenAptMem?.planSnapshot?.benefits
+                      ?.serviceDiscountPercentage || 0;
+
+                  return (
                   <div
                     key={idx}
                     className={`flex items-center justify-between text-xs py-1.5 px-2 rounded-lg border transition-all ${
@@ -473,24 +612,16 @@ export function SaleBasketPanel({
                           </Badge>
                         )}
                       </div>
-                      {!aptLine.isCoveredBySubscription &&
-                        totals.effectiveServicePct > 0 &&
-                        isServiceEligibleForMembershipBenefits(
-                          {
-                            serviceId: aptLine.serviceId,
-                            categoryId: aptLine.categoryId,
-                          },
-                          totals.effectiveBenefits,
-                        ) && (
+                      {!aptLine.isCoveredBySubscription && aptMemPct > 0 && (
                           <div className="flex items-center gap-1.5 mt-0.5">
                             <Badge
                               variant="outline"
                               className="text-[9px] bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 px-1 py-0 font-bold whitespace-nowrap"
                             >
-                              Member (-{totals.effectiveServicePct}%)
-                              {(customerBenefitsData?.membershipCode ||
+                              Member (-{aptMemPct}%)
+                              {(chosenAptMem?.membershipCode ||
                                 aptLine.membershipCode) &&
-                                ` · ${customerBenefitsData?.membershipCode || aptLine.membershipCode}`}
+                                ` · ${chosenAptMem?.membershipCode || aptLine.membershipCode}`}
                             </Badge>
                           </div>
                         )}
@@ -525,14 +656,7 @@ export function SaleBasketPanel({
                           </span>
                           <span className="text-emerald-600 font-bold">₹0</span>
                         </div>
-                      ) : totals.effectiveServicePct > 0 &&
-                        isServiceEligibleForMembershipBenefits(
-                          {
-                            serviceId: aptLine.serviceId,
-                            categoryId: aptLine.categoryId,
-                          },
-                          totals.effectiveBenefits,
-                        ) ? (
+                      ) : aptMemPct > 0 ? (
                         <div className="flex flex-col items-end">
                           <span className="text-muted-foreground line-through text-[10px]">
                             {formatCurrency(
@@ -546,7 +670,7 @@ export function SaleBasketPanel({
                                 aptLine.unitPrice * aptLine.quantity -
                                   (aptLine.unitPrice *
                                     aptLine.quantity *
-                                    totals.effectiveServicePct) /
+                                    aptMemPct) /
                                     100,
                               ),
                             )}
@@ -559,7 +683,8 @@ export function SaleBasketPanel({
                       )}
                     </div>
                   </div>
-                ))}
+                );
+                })}
               </div>
             )}
 
@@ -569,7 +694,26 @@ export function SaleBasketPanel({
                 <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                   Services
                 </div>
-                {basket.walkinServiceLines.map((s) => (
+                {basket.walkinServiceLines.map((s) => {
+                  const subCandidates =
+                    subscriptionsByService?.get(s.serviceId)?.filter((c) => c.remaining > 0) || [];
+                  const eligibleWalkinMems = getEligibleMembershipsForService({
+                    serviceId: s.serviceId,
+                    categoryId: s.categoryId,
+                  });
+                  const chosenWalkinMem = !s.isCoveredBySubscription
+                    ? resolveLineMembership(
+                        eligibleWalkinMems,
+                        s.appliedCustomerMembershipId,
+                        s.membershipOptOut,
+                        "serviceDiscountPercentage",
+                      )
+                    : null;
+                  const walkinMemPct =
+                    chosenWalkinMem?.planSnapshot?.benefits
+                      ?.serviceDiscountPercentage || 0;
+
+                  return (
                   <div
                     key={s.serviceId}
                     className={`flex flex-col gap-2 text-xs p-2.5 rounded-lg border transition-all ${
@@ -594,20 +738,12 @@ export function SaleBasketPanel({
                               Plan Quota
                             </Badge>
                           )}
-                          {!s.isCoveredBySubscription &&
-                            totals.effectiveServicePct > 0 &&
-                            isServiceEligibleForMembershipBenefits(
-                              {
-                                serviceId: s.serviceId,
-                                categoryId: s.categoryId,
-                              },
-                              totals.effectiveBenefits,
-                            ) && (
+                          {!s.isCoveredBySubscription && walkinMemPct > 0 && (
                               <Badge
                                 variant="outline"
                                 className="text-[9px] bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 px-1.5 py-0 font-bold whitespace-nowrap"
                               >
-                                Member (-{totals.effectiveServicePct}%)
+                                Member (-{walkinMemPct}%)
                               </Badge>
                             )}
                         </div>
@@ -629,19 +765,12 @@ export function SaleBasketPanel({
                               · {formatCurrency(s.unitPrice)} each
                             </span>
                           </div>
-                        ) : totals.effectiveServicePct > 0 &&
-                          isServiceEligibleForMembershipBenefits(
-                            {
-                              serviceId: s.serviceId,
-                              categoryId: s.categoryId,
-                            },
-                            totals.effectiveBenefits,
-                          ) ? (
+                        ) : walkinMemPct > 0 ? (
                           <div className="flex items-center gap-2 text-[10px]">
                             <span className="font-mono font-medium text-amber-600 dark:text-amber-400">
-                              {totals.activeMembershipCode
-                                ? `Mem #${totals.activeMembershipCode}`
-                                : totals.activeMembershipTier || "Membership"}
+                              {chosenWalkinMem?.membershipCode
+                                ? `Mem #${chosenWalkinMem.membershipCode}`
+                                : chosenWalkinMem?.planSnapshot?.tier || "Membership"}
                             </span>
                             <span className="text-muted-foreground">
                               · {formatCurrency(s.unitPrice)} each
@@ -665,14 +794,7 @@ export function SaleBasketPanel({
                                 ₹0
                               </span>
                             </div>
-                          ) : totals.effectiveServicePct > 0 &&
-                            isServiceEligibleForMembershipBenefits(
-                              {
-                                serviceId: s.serviceId,
-                                categoryId: s.categoryId,
-                              },
-                              totals.effectiveBenefits,
-                            ) ? (
+                          ) : walkinMemPct > 0 ? (
                             <div className="flex flex-col items-end">
                               <span className="text-muted-foreground line-through text-[10px]">
                                 {formatCurrency(s.unitPrice * s.quantity)}
@@ -683,7 +805,7 @@ export function SaleBasketPanel({
                                     0,
                                     s.unitPrice *
                                       s.quantity *
-                                      (1 - totals.effectiveServicePct / 100),
+                                      (1 - walkinMemPct / 100),
                                   ),
                                 )}
                               </span>
@@ -709,6 +831,191 @@ export function SaleBasketPanel({
                       </div>
                     </div>
 
+                    {/* Subscription & Membership Controls */}
+                    {(subCandidates.length > 0 ||
+                      s.isCoveredBySubscription ||
+                      (!s.isCoveredBySubscription &&
+                        eligibleWalkinMems.length > 0)) && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border/40">
+                        {subCandidates.length > 1 ? (
+                          <div className="relative flex-1 min-w-36">
+                            <select
+                              aria-label={`Subscription for ${s.name}`}
+                              value={
+                                s.isCoveredBySubscription
+                                  ? s.appliedSubscriptionId || ""
+                                  : ""
+                              }
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                if (!val) {
+                                  dispatch(
+                                    toggleWalkinServiceSubscription({
+                                      serviceId: s.serviceId,
+                                      isCovered: false,
+                                    }),
+                                  );
+                                } else {
+                                  const cand = subCandidates.find(
+                                    (c) => c.subscriptionId === val,
+                                  );
+                                  dispatch(
+                                    toggleWalkinServiceSubscription({
+                                      serviceId: s.serviceId,
+                                      isCovered: true,
+                                      appliedSubscriptionId: val,
+                                      subscriptionCode:
+                                        cand?.subscriptionCode || null,
+                                    }),
+                                  );
+                                }
+                              }}
+                              className={`w-full h-6 text-[10px] font-semibold rounded border px-2 pr-5 appearance-none cursor-pointer ${
+                                s.isCoveredBySubscription
+                                  ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-800 dark:text-emerald-200"
+                                  : "bg-background border-border text-muted-foreground"
+                              }`}
+                            >
+                              <option value="">
+                                No Plan (Standard Billing)
+                              </option>
+                              {subCandidates.map((cand) => (
+                                <option
+                                  key={cand.subscriptionId}
+                                  value={cand.subscriptionId}
+                                >
+                                  {cand.subscriptionCode} ({cand.remaining}/
+                                  {cand.total} left)
+                                </option>
+                              ))}
+                            </select>
+                            <ChevronDown className="h-3 w-3 absolute right-1.5 top-1.5 pointer-events-none text-muted-foreground" />
+                          </div>
+                        ) : subCandidates.length === 1 ||
+                          s.isCoveredBySubscription ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const cand = subCandidates[0];
+                              if (s.isCoveredBySubscription) {
+                                dispatch(
+                                  toggleWalkinServiceSubscription({
+                                    serviceId: s.serviceId,
+                                    isCovered: false,
+                                  }),
+                                );
+                              } else if (cand) {
+                                dispatch(
+                                  toggleWalkinServiceSubscription({
+                                    serviceId: s.serviceId,
+                                    isCovered: true,
+                                    appliedSubscriptionId: cand.subscriptionId,
+                                    subscriptionCode: cand.subscriptionCode,
+                                  }),
+                                );
+                              }
+                            }}
+                            className={`h-6 inline-flex items-center gap-1 px-2 rounded text-[10px] font-semibold border cursor-pointer transition-colors ${
+                              s.isCoveredBySubscription
+                                ? "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700"
+                                : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20"
+                            }`}
+                          >
+                            <ShieldCheck className="h-3 w-3 shrink-0" />
+                            <span>
+                              {s.isCoveredBySubscription
+                                ? `Plan Applied (${s.subscriptionCode || subCandidates[0]?.subscriptionCode || "Sub"})`
+                                : `Apply Plan (${subCandidates[0]?.subscriptionCode})`}
+                            </span>
+                          </button>
+                        ) : null}
+
+                        {!s.isCoveredBySubscription &&
+                          eligibleWalkinMems.length > 1 && (
+                            <div className="relative flex-1 min-w-36">
+                              <select
+                                aria-label={`Membership for ${s.name}`}
+                                value={
+                                  s.membershipOptOut
+                                    ? ""
+                                    : s.appliedCustomerMembershipId ||
+                                      chosenWalkinMem?.membershipId ||
+                                      ""
+                                }
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  dispatch(
+                                    toggleWalkinServiceMembership({
+                                      serviceId: s.serviceId,
+                                      membershipOptOut: !val,
+                                      appliedCustomerMembershipId: val || null,
+                                    }),
+                                  );
+                                }}
+                                className={`w-full h-6 text-[10px] font-semibold rounded border px-2 pr-5 appearance-none cursor-pointer ${
+                                  walkinMemPct > 0
+                                    ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-200"
+                                    : "bg-background border-border text-muted-foreground"
+                                }`}
+                              >
+                                <option value="">
+                                  No Membership (Standard Billing)
+                                </option>
+                                {eligibleWalkinMems.map((m) => (
+                                  <option
+                                    key={m.membershipId}
+                                    value={m.membershipId}
+                                  >
+                                    {m.membershipCode ||
+                                      m.planSnapshot?.name ||
+                                      "Membership"}{" "}
+                                    (-
+                                    {m.planSnapshot?.benefits
+                                      ?.serviceDiscountPercentage || 0}
+                                    %)
+                                  </option>
+                                ))}
+                              </select>
+                              <ChevronDown className="h-3 w-3 absolute right-1.5 top-1.5 pointer-events-none text-muted-foreground" />
+                            </div>
+                          )}
+
+                        {!s.isCoveredBySubscription &&
+                          eligibleWalkinMems.length === 1 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const singleMem = eligibleWalkinMems[0];
+                                dispatch(
+                                  toggleWalkinServiceMembership({
+                                    serviceId: s.serviceId,
+                                    membershipOptOut: Boolean(
+                                      walkinMemPct > 0,
+                                    ),
+                                    appliedCustomerMembershipId:
+                                      walkinMemPct > 0
+                                        ? null
+                                        : singleMem.membershipId,
+                                  }),
+                                );
+                              }}
+                              className={`h-6 inline-flex items-center gap-1 px-2 rounded text-[10px] font-semibold border cursor-pointer transition-colors ${
+                                walkinMemPct > 0
+                                  ? "bg-amber-600 text-white border-amber-600 hover:bg-amber-700"
+                                  : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/20"
+                              }`}
+                            >
+                              <Sparkles className="h-3 w-3 shrink-0" />
+                              <span>
+                                {walkinMemPct > 0
+                                  ? `Member (-${walkinMemPct}%)`
+                                  : `Apply Member (-${eligibleWalkinMems[0]?.planSnapshot?.benefits?.serviceDiscountPercentage || 0}%)`}
+                              </span>
+                            </button>
+                          )}
+                      </div>
+                    )}
+
                     {/* Bottom row: Staff attribution (single-instance walk-in service, no quantity stepper) */}
                     <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/50">
                       <div className="min-w-0 flex-1">
@@ -730,7 +1037,8 @@ export function SaleBasketPanel({
                       </div>
                     </div>
                   </div>
-                ))}
+                );
+                })}
               </div>
             )}
 
@@ -740,7 +1048,18 @@ export function SaleBasketPanel({
                 <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                   Retail Products
                 </div>
-                {basket.productLines.map((p) => (
+                {basket.productLines.map((p) => {
+                  const chosenProdMem = resolveLineMembership(
+                    eligibleProductMemberships,
+                    p.appliedCustomerMembershipId,
+                    p.membershipOptOut,
+                    "productDiscountPercentage",
+                  );
+                  const prodMemPct =
+                    chosenProdMem?.planSnapshot?.benefits
+                      ?.productDiscountPercentage || 0;
+
+                  return (
                   <div
                     key={p.productId}
                     className="flex flex-col gap-2 text-xs p-2.5 rounded-lg border bg-muted/15 border-border/70 transition-all"
@@ -752,31 +1071,31 @@ export function SaleBasketPanel({
                           <span className="font-semibold text-foreground leading-snug wrap-break-word">
                             {p.name}
                           </span>
-                          {totals.effectiveProductPct > 0 && (
+                          {prodMemPct > 0 && (
                             <Badge
                               variant="outline"
                               className="text-[9px] bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 px-1.5 py-0 font-bold whitespace-nowrap"
                             >
-                              Member (-{totals.effectiveProductPct}%)
+                              Member (-{prodMemPct}%)
                             </Badge>
                           )}
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
-                          {totals.effectiveProductPct > 0 && (
+                          {prodMemPct > 0 && (
                             <span className="font-mono font-medium text-amber-600 dark:text-amber-400">
-                              {totals.activeMembershipCode
-                                ? `Mem #${totals.activeMembershipCode}`
-                                : totals.activeMembershipTier || "Membership"}
+                              {chosenProdMem?.membershipCode
+                                ? `Mem #${chosenProdMem.membershipCode}`
+                                : chosenProdMem?.planSnapshot?.tier || "Membership"}
                             </span>
                           )}
                           {p.sku && (
                             <span className="font-mono">
-                              {totals.effectiveProductPct > 0 ? "· " : ""}SKU:{" "}
+                              {prodMemPct > 0 ? "· " : ""}SKU:{" "}
                               {p.sku}
                             </span>
                           )}
                           <span>
-                            {totals.effectiveProductPct > 0 || p.sku
+                            {prodMemPct > 0 || p.sku
                               ? "· "
                               : ""}
                             {formatCurrency(p.unitPrice)} each
@@ -786,7 +1105,7 @@ export function SaleBasketPanel({
 
                       <div className="flex items-start gap-1.5 shrink-0">
                         <div className="text-right font-mono text-xs tabular-nums">
-                          {totals.effectiveProductPct > 0 ? (
+                          {prodMemPct > 0 ? (
                             <div className="flex flex-col items-end">
                               <span className="text-muted-foreground line-through text-[10px]">
                                 {formatCurrency(p.unitPrice * p.quantity)}
@@ -797,7 +1116,7 @@ export function SaleBasketPanel({
                                     0,
                                     p.unitPrice *
                                       p.quantity *
-                                      (1 - totals.effectiveProductPct / 100),
+                                      (1 - prodMemPct / 100),
                                   ),
                                 )}
                               </span>
@@ -822,6 +1141,88 @@ export function SaleBasketPanel({
                         </Button>
                       </div>
                     </div>
+
+                    {eligibleProductMemberships.length > 0 && (
+                      <div className="flex items-center gap-1.5 pt-1 border-t border-border/40">
+                        {eligibleProductMemberships.length > 1 ? (
+                          <div className="relative flex-1">
+                            <select
+                              aria-label={`Membership for ${p.name}`}
+                              value={
+                                p.membershipOptOut
+                                  ? ""
+                                  : p.appliedCustomerMembershipId ||
+                                    chosenProdMem?.membershipId ||
+                                    ""
+                              }
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                dispatch(
+                                  toggleProductMembership({
+                                    productId: p.productId,
+                                    membershipOptOut: !val,
+                                    appliedCustomerMembershipId: val || null,
+                                  }),
+                                );
+                              }}
+                              className={`w-full h-6 text-[10px] font-semibold rounded border px-2 pr-5 appearance-none cursor-pointer ${
+                                prodMemPct > 0
+                                  ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-200"
+                                  : "bg-background border-border text-muted-foreground"
+                              }`}
+                            >
+                              <option value="">
+                                No Membership (Standard Billing)
+                              </option>
+                              {eligibleProductMemberships.map((m) => (
+                                <option
+                                  key={m.membershipId}
+                                  value={m.membershipId}
+                                >
+                                  {m.membershipCode ||
+                                    m.planSnapshot?.name ||
+                                    "Membership"}{" "}
+                                  (-
+                                  {m.planSnapshot?.benefits
+                                    ?.productDiscountPercentage || 0}
+                                  %)
+                                </option>
+                              ))}
+                            </select>
+                            <ChevronDown className="h-3 w-3 absolute right-1.5 top-1.5 pointer-events-none text-muted-foreground" />
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const singleMem = eligibleProductMemberships[0];
+                              dispatch(
+                                toggleProductMembership({
+                                  productId: p.productId,
+                                  membershipOptOut: Boolean(prodMemPct > 0),
+                                  appliedCustomerMembershipId:
+                                    prodMemPct > 0
+                                      ? null
+                                      : singleMem.membershipId,
+                                }),
+                              );
+                            }}
+                            className={`h-6 inline-flex items-center gap-1 px-2 rounded text-[10px] font-semibold border cursor-pointer transition-colors ${
+                              prodMemPct > 0
+                                ? "bg-amber-600 text-white border-amber-600 hover:bg-amber-700"
+                                : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/20"
+                            }`}
+                          >
+                            <Sparkles className="h-3 w-3 shrink-0" />
+                            <span>
+                              {prodMemPct > 0
+                                ? `Member (-${prodMemPct}%)`
+                                : `Apply Member (-${eligibleProductMemberships[0]?.planSnapshot?.benefits?.productDiscountPercentage || 0}%)`}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    )}
 
                     {/* Bottom row: Staff attribution (left) | Quantity stepper (right) */}
                     <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/50">
@@ -880,7 +1281,8 @@ export function SaleBasketPanel({
                       </div>
                     </div>
                   </div>
-                ))}
+                );
+                })}
               </div>
             )}
 

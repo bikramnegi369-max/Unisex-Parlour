@@ -993,18 +993,6 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                 </div>
               )}
 
-            {invoice.subscriptionCoveredAmount > 0 && (
-              <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium items-center py-1 px-2.5 bg-emerald-500/10 rounded-lg">
-                <span className="flex items-center gap-1.5 font-semibold">
-                  <ShieldCheck className="h-4 w-4" />
-                  Subscription Covered Amount
-                </span>
-                <span className="font-bold font-mono">
-                  -{formatCurrency(invoice.subscriptionCoveredAmount)}
-                </span>
-              </div>
-            )}
-
             {invoice.discountTotal > 0 && (
               <div className="flex justify-between text-muted-foreground items-center py-0.5">
                 <span className="font-medium">Total Discounts</span>
@@ -1020,6 +1008,18 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                 {formatCurrency(invoice.grossPayable)}
               </span>
             </div>
+
+            {invoice.subscriptionCoveredAmount > 0 && (
+              <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium items-center py-1 px-2.5 bg-emerald-500/10 rounded-lg">
+                <span className="flex items-center gap-1.5 font-semibold">
+                  <ShieldCheck className="h-4 w-4" />
+                  Subscription Covered Amount
+                </span>
+                <span className="font-bold font-mono">
+                  -{formatCurrency(invoice.subscriptionCoveredAmount)}
+                </span>
+              </div>
+            )}
 
             {/* Total Payable Headline Banner */}
             <div className="flex justify-between items-center pt-3 border-t border-border/80 text-sm font-bold text-foreground">
@@ -1642,6 +1642,22 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
         invoice={invoice}
         canManageCoupons={canManageCoupons}
       />
+
+      {/* Plan / Benefit Adjustment Banner */}
+      {(invoice.notes?.includes("[Plan Cancelled]") ||
+        invoice.notes?.includes("[Benefits Updated]") ||
+        invoice.lines?.some(
+          (l) =>
+            l.isDeleted &&
+            (l.lineType === "subscription" || l.lineType === "membership"),
+        )) && (
+        <div className="p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs space-y-1 text-amber-800 dark:text-amber-200">
+          <span className="font-semibold">Plan &amp; Benefit Adjustment Notice:</span>
+          <p>
+            A linked subscription or membership was cancelled. Affected plan items were removed and eligible fallback benefits/totals have been recalculated.
+          </p>
+        </div>
+      )}
 
       {/* Notes & Cancellation Section */}
       {(invoice.notes || invoice.cancellationReason) && (

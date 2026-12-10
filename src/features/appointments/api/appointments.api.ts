@@ -157,6 +157,7 @@ export const normalizeAppointment = (raw: Record<string, unknown>): Appointment 
       appliedSubscriptionId: isCustom
         ? null
         : extractedSubId || null,
+      subscriptionOptOut: isCustom ? false : Boolean(s.subscriptionOptOut),
       subscriptionCode: isCustom ? null : extractedSubCode,
       subscriptionPlanName: isCustom ? null : typeof s.subscriptionPlanName === "string" ? s.subscriptionPlanName : null,
       isRedeemedViaSubscription: isCustom ? false : Boolean(s.isRedeemedViaSubscription),
@@ -166,6 +167,7 @@ export const normalizeAppointment = (raw: Record<string, unknown>): Appointment 
           (toFlatId(s.subscriptionUsageId) ? toFlatId(s.subscriptionUsageId) : null) ||
           null,
       appliedCustomerMembershipId: extractedMemId,
+      membershipOptOut: Boolean(s.membershipOptOut),
       membershipCode: extractedMemCode,
       membershipDiscountAmount:
         typeof s.membershipDiscountAmount === "number"

@@ -36,6 +36,7 @@ import { PrintableInvoiceReceipt } from "./PrintableInvoiceReceipt";
 import { toast } from "sonner";
 import { useDispatch } from "react-redux";
 import { setBasketAppointment } from "@/store/slices/saleBasketSlice";
+import { buildBasketAppointmentPayload } from "../utils/basketAppointment";
 import type { Appointment } from "@/features/appointments/types/appointment.types";
 import { useUpdateAppointmentStatus } from "@/features/appointments/hooks/useAppointmentMutations";
 import { SubscriptionVerificationModal } from "@/features/appointments/components/SubscriptionVerificationModal";
@@ -274,91 +275,29 @@ export function InvoiceList() {
   // Production-grade POS Checkout: Pre-hydrate Register basket and navigate to Sales Workspace
   const handleCheckoutAppointment = useCallback(
     (apt: Appointment) => {
-      const cust = {
-        id: apt.customerId || apt.customer?.id || "",
-        name: apt.customer?.name || "Walk-in Customer",
-        phone: apt.customer?.phone || "",
-        email: apt.customer?.email || null,
-      };
+      const payload = buildBasketAppointmentPayload(apt);
 
-      const appointmentCode =
-        apt.appointmentCode || apt.id.slice(-6).toUpperCase();
+      dispatch(setBasketAppointment(payload));
 
-      const services = (apt.services || []).map((s) => {
-        const rawCat =
-          (
-            s as {
-              categoryId?: string | { _id?: string; id?: string };
-              category?: string | { _id?: string; id?: string };
-            }
-          ).categoryId ?? s.category;
-        const aptCatId =
-          typeof rawCat === "object" && rawCat !== null
-            ? rawCat._id || rawCat.id || undefined
-            : rawCat || undefined;
-
-        return {
-          appointmentId: apt.id,
-          appointmentCode,
-          serviceId: s.serviceId || undefined,
-          categoryId: aptCatId,
-          name: s.name,
-        duration: s.duration,
-        unitPrice: s.price,
-        quantity: 1,
-        isCoveredBySubscription: Boolean(
-          s.appliedSubscriptionId || s.subscriptionUsageId,
-        ),
-        appliedSubscriptionId: s.appliedSubscriptionId || null,
-        subscriptionCode: s.subscriptionCode || null,
-        appliedCustomerMembershipId:
-          typeof s.appliedCustomerMembershipId === "string"
-            ? s.appliedCustomerMembershipId
-            : (
-                s.appliedCustomerMembershipId as {
-                  _id?: string;
-                  id?: string;
-                } | null
-              )?._id ||
-              (
-                s.appliedCustomerMembershipId as {
-                  _id?: string;
-                  id?: string;
-                } | null
-              )?.id ||
-              null,
-        membershipCode: s.membershipCode || null,
-        membershipDiscountAmount: s.membershipDiscountAmount || 0,
-        membershipDiscountPercentage: s.membershipDiscountPercentage || 0,
-        };
-      });
-
-      const aptWithInvoice = apt as Appointment & {
-        invoiceId?: string;
-        invoiceNumber?: string;
-      };
-      const existingDraft = aptWithInvoice.invoiceId
-        ? {
-            id: aptWithInvoice.invoiceId,
-            invoiceNumber: aptWithInvoice.invoiceNumber || "DRAFT",
-          }
-        : null;
-
-      dispatch(
-        setBasketAppointment({
-          appointmentId: apt.id,
-          appointmentCode,
-          customer: cust,
-          services,
-          existingDraftInvoice: existingDraft,
-        }),
+      toast.info(
+        `Appointment #${payload.appointmentCode} loaded into Sales Register.`,
       );
-
-      toast.info(`Appointment #${appointmentCode} loaded into Sales Register.`);
       router.push("/billing/sales/new");
     },
     [dispatch, router],
   );
+
+  // Support deep-linking from /billing?appointmentId=... into Unified Sales Workspace
+  const appointmentIdParam = searchParams.get("appointmentId");
+  useEffect(() => {
+    if (!appointmentIdParam || readyToBillAppointments.length === 0) return;
+    const matched = readyToBillAppointments.find(
+      (apt) => apt.id === appointmentIdParam,
+    );
+    if (matched) {
+      handleCheckoutAppointment(matched);
+    }
+  }, [appointmentIdParam, readyToBillAppointments, handleCheckoutAppointment]);
 
   const handleView = useCallback(
     (inv: Invoice) => {

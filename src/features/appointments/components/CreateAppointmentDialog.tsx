@@ -62,7 +62,10 @@ import { useSubscriptions } from "@/features/subscriptions/hooks/useSubscription
 import { useCreateSubscription } from "@/features/subscriptions/hooks/useCreateSubscription";
 import { CreateSubscriptionDialog } from "@/features/subscriptions/components/CreateSubscriptionDialog";
 import { buildSubscriptionPurchasePayload } from "@/features/subscriptions/utils/buildSubscriptionPurchasePayload";
-import type { Subscription } from "@/features/subscriptions/types/subscription.types";
+import type {
+  Subscription,
+} from "@/features/subscriptions/types/subscription.types";
+import type { ActiveMembershipBenefitItem } from "@/features/memberships/types/membership.types";
 import { useLeaves } from "@/features/leaves/hooks/useLeaveQueries";
 import type { Leave } from "@/features/leaves/types/leaves.types";
 import { useStaffAvailability } from "../hooks/useStaffAvailability";
@@ -132,15 +135,15 @@ interface CustomServiceBookingSummaryRowProps {
     name: string;
     duration: number | string;
     price: number | string;
+    appliedCustomerMembershipId?: string | null;
     id?: string;
     _id?: string;
   };
   index: number;
   onPriceChange: (index: number, val: string) => void;
   onRemove: (index: number) => void;
-  memberDiscountPercentage?: number;
-  isMemberEligible?: boolean;
-  membershipCode?: string;
+  eligibleMemberships?: ActiveMembershipBenefitItem[];
+  onSelectMembership?: (index: number, membershipId: string | null) => void;
 }
 
 const CustomServiceBookingSummaryRow = React.memo(
@@ -149,13 +152,33 @@ const CustomServiceBookingSummaryRow = React.memo(
     index,
     onPriceChange,
     onRemove,
-    memberDiscountPercentage = 0,
-    isMemberEligible = false,
-    membershipCode,
+    eligibleMemberships = [],
+    onSelectMembership,
   }: CustomServiceBookingSummaryRowProps) {
     const customName = item.name || "Custom Service";
     const customDuration = Number(item.duration) || 0;
     const customPrice = Number(item.price) || 0;
+
+    const selectedMemId = item.appliedCustomerMembershipId;
+    const activeMembership = useMemo(() => {
+      if (selectedMemId === null || eligibleMemberships.length === 0) {
+        return null;
+      }
+      if (selectedMemId && selectedMemId !== "auto") {
+        return (
+          eligibleMemberships.find((m) => m.membershipId === selectedMemId) ||
+          null
+        );
+      }
+      return eligibleMemberships[0] || null;
+    }, [eligibleMemberships, selectedMemId]);
+
+    const memberDiscountPercentage =
+      activeMembership?.planSnapshot?.benefits?.serviceDiscountPercentage || 0;
+    const isMemberEligible = Boolean(
+      activeMembership && memberDiscountPercentage > 0,
+    );
+    const membershipCode = activeMembership?.membershipCode;
     const discountedPrice =
       isMemberEligible && memberDiscountPercentage > 0
         ? Math.max(
@@ -241,25 +264,107 @@ const CustomServiceBookingSummaryRow = React.memo(
           </div>
         </div>
 
-        {/* Row 3: Dedicated Membership Discount Line */}
-        {isMemberEligible && memberDiscountPercentage > 0 && (
-          <div className="flex items-center justify-between pt-1.5 mt-1.5 border-t border-amber-500/20 text-[11px]">
-            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold">
-              <Sparkles className="h-3 w-3 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span className="font-mono">
-                {membershipCode || "Membership"}
-              </span>
-            </span>
-            <span className="text-amber-700 dark:text-amber-300 font-semibold whitespace-nowrap">
-              -{memberDiscountPercentage}% (-
-              {formatCurrency(
-                Math.max(
-                  0,
-                  Number((customPrice - discountedPrice).toFixed(2)),
-                ),
+        {/* Row 3: Dedicated Membership Discount Control & Line */}
+        {eligibleMemberships.length > 0 && (
+          <div
+            className={`mt-2 rounded-lg border px-2.5 py-2 text-[11px] transition-colors ${
+              isMemberEligible
+                ? "bg-amber-500/8 dark:bg-amber-500/10 border-amber-500/25"
+                : "bg-muted/30 border-border/60"
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+            {eligibleMemberships.length > 1 ? (
+              <div className="relative flex-1 max-w-xs min-w-44">
+                <select
+                  value={selectedMemId ?? ""}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    onSelectMembership?.(index, val ? val : null);
+                  }}
+                  className={`w-full h-7 text-[0.625rem] font-semibold rounded-lg border px-2 pr-7 appearance-none cursor-pointer transition-colors ${
+                    isMemberEligible
+                      ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-200"
+                      : "bg-muted/40 border-border text-muted-foreground hover:border-border/80"
+                  }`}
+                >
+                  <option value="">No Membership (Standard Billing)</option>
+                  <option value="auto">
+                    ⚡ Auto: Best Eligible (
+                    {eligibleMemberships[0]?.planSnapshot?.benefits
+                      ?.serviceDiscountPercentage || 0}
+                    % off)
+                  </option>
+                  {eligibleMemberships.map((m) => (
+                    <option key={m.membershipId} value={m.membershipId}>
+                      {m.membershipCode || m.planSnapshot?.name || "Membership"}{" "}
+                      (-
+                      {m.planSnapshot?.benefits?.serviceDiscountPercentage || 0}
+                      %)
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="h-3 w-3 absolute right-2 top-2 pointer-events-none text-muted-foreground" />
+              </div>
+            ) : (
+              <button
+                type="button"
+                title={`${eligibleMemberships[0]?.membershipCode || "Membership"} (-${eligibleMemberships[0]?.planSnapshot?.benefits?.serviceDiscountPercentage || 0}%)`}
+                onClick={() => {
+                  const singleMem = eligibleMemberships[0];
+                  if (!singleMem) return;
+                  const currentlyApplied = Boolean(activeMembership);
+                  onSelectMembership?.(
+                    index,
+                    currentlyApplied ? null : singleMem.membershipId,
+                  );
+                }}
+                className={`h-6 inline-flex items-center gap-1 px-2 rounded-md text-[0.6875rem] font-semibold transition-all cursor-pointer border whitespace-nowrap shrink-0 ${
+                  isMemberEligible
+                    ? "bg-amber-600 text-white border-amber-600 shadow-2xs hover:bg-amber-700"
+                    : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/20"
+                }`}
+              >
+                <Sparkles className="h-3 w-3 shrink-0" />
+                <span>
+                  {isMemberEligible ? "Member Applied" : "Apply Member"}
+                </span>
+                {!isMemberEligible && (
+                  <span className="font-mono opacity-85 font-medium">
+                    (-
+                    {eligibleMemberships[0]?.planSnapshot?.benefits
+                      ?.serviceDiscountPercentage || 0}
+                    %)
+                  </span>
+                )}
+              </button>
+            )}
+
+              {isMemberEligible && memberDiscountPercentage > 0 && (
+                <span className="ml-auto inline-flex items-center px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-200 text-[0.6875rem] font-bold tabular-nums whitespace-nowrap">
+                  -{memberDiscountPercentage}% (-
+                  {formatCurrency(
+                    Math.max(
+                      0,
+                      Number((customPrice - discountedPrice).toFixed(2)),
+                    ),
+                  )}
+                  )
+                </span>
               )}
-              )
-            </span>
+            </div>
+            {isMemberEligible &&
+              eligibleMemberships.length === 1 &&
+              eligibleMemberships[0]?.membershipCode && (
+                <div className="mt-1.5 pt-1 border-t border-amber-500/15 flex items-center justify-between gap-2 text-[0.625rem] text-muted-foreground">
+                  <span className="truncate font-medium text-foreground/80">
+                    {eligibleMemberships[0]?.planSnapshot?.name || "Membership"}
+                  </span>
+                  <span className="font-mono shrink-0">
+                    {eligibleMemberships[0].membershipCode}
+                  </span>
+                </div>
+              )}
           </div>
         )}
       </div>
@@ -273,6 +378,7 @@ interface RegisteredServiceBookingSummaryRowProps {
     serviceId: string;
     customPrice?: number;
     appliedSubscriptionId?: string | null;
+    appliedCustomerMembershipId?: string | null;
   };
   serviceObj?: Service;
   subQuota?: {
@@ -304,9 +410,9 @@ interface RegisteredServiceBookingSummaryRowProps {
   onCustomPriceChange: (serviceId: string, val: string) => void;
   onRemoveService: (serviceId: string) => void;
   onToggleSubscription: (serviceId: string, subId: string | null) => void;
-  memberDiscountPercentage?: number;
-  isMemberEligible?: boolean;
-  membershipCode?: string;
+  onSelectSubscription: (serviceId: string, subId: string | null) => void;
+  eligibleMemberships?: ActiveMembershipBenefitItem[];
+  onSelectMembership?: (serviceId: string, membershipId: string | null) => void;
 }
 
 const RegisteredServiceBookingSummaryRow = React.memo(
@@ -317,9 +423,9 @@ const RegisteredServiceBookingSummaryRow = React.memo(
     onCustomPriceChange,
     onRemoveService,
     onToggleSubscription,
-    memberDiscountPercentage = 0,
-    isMemberEligible = false,
-    membershipCode,
+    onSelectSubscription,
+    eligibleMemberships = [],
+    onSelectMembership,
   }: RegisteredServiceBookingSummaryRowProps) {
     const srvName = serviceObj?.name || registeredItem.serviceId;
     const basePrice = serviceObj?.pricing?.basePrice ?? 0;
@@ -330,6 +436,26 @@ const RegisteredServiceBookingSummaryRow = React.memo(
         : basePrice;
     const hasSub = Boolean(registeredItem.appliedSubscriptionId);
     const canRedeemPlan = Boolean(subQuota && subQuota.remaining > 0);
+
+    const selectedMemId = registeredItem.appliedCustomerMembershipId;
+    const activeMembership = useMemo(() => {
+      if (hasSub || selectedMemId === null || eligibleMemberships.length === 0) {
+        return null;
+      }
+      if (selectedMemId && selectedMemId !== "auto") {
+        return (
+          eligibleMemberships.find((m) => m.membershipId === selectedMemId) ||
+          null
+        );
+      }
+      return eligibleMemberships[0] || null;
+    }, [hasSub, eligibleMemberships, selectedMemId]);
+
+    const memberDiscountPercentage =
+      activeMembership?.planSnapshot?.benefits?.serviceDiscountPercentage || 0;
+    const isMemberEligible = Boolean(
+      !hasSub && activeMembership && memberDiscountPercentage > 0,
+    );
 
     return (
       <div
@@ -410,7 +536,7 @@ const RegisteredServiceBookingSummaryRow = React.memo(
                     value={registeredItem.appliedSubscriptionId || ""}
                     onChange={(e) => {
                       const val = e.target.value;
-                      onToggleSubscription(
+                      onSelectSubscription(
                         registeredItem.serviceId,
                         val ? val : null,
                       );
@@ -557,30 +683,115 @@ const RegisteredServiceBookingSummaryRow = React.memo(
           </div>
         </div>
 
-        {/* Row 3: Dedicated Membership Discount Line */}
-        {!hasSub && isMemberEligible && memberDiscountPercentage > 0 && (
-          <div className="flex items-center justify-between pt-1.5 mt-1.5 border-t border-amber-500/20 text-[11px]">
-            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold">
-              <Sparkles className="h-3 w-3 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span className="font-mono">
-                {membershipCode || "Membership"}
-              </span>
-            </span>
-            <span className="text-amber-700 dark:text-amber-300 font-semibold whitespace-nowrap">
-              -{memberDiscountPercentage}% (-
-              {formatCurrency(
-                Math.max(
-                  0,
-                  Number(
-                    (
-                      (currentEffectivePrice * memberDiscountPercentage) /
-                      100
-                    ).toFixed(2),
-                  ),
-                ),
+        {/* Row 3: Dedicated Membership Discount Control & Line */}
+        {!hasSub && eligibleMemberships.length > 0 && (
+          <div
+            className={`mt-2 rounded-lg border px-2.5 py-2 text-[11px] transition-colors ${
+              isMemberEligible
+                ? "bg-amber-500/8 dark:bg-amber-500/10 border-amber-500/25"
+                : "bg-muted/30 border-border/60"
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+            {eligibleMemberships.length > 1 ? (
+              <div className="relative flex-1 max-w-xs min-w-44">
+                <select
+                  value={selectedMemId ?? ""}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    onSelectMembership?.(
+                      registeredItem.serviceId,
+                      val ? val : null,
+                    );
+                  }}
+                  className={`w-full h-7 text-[0.625rem] font-semibold rounded-lg border px-2 pr-7 appearance-none cursor-pointer transition-colors ${
+                    isMemberEligible
+                      ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-200"
+                      : "bg-muted/40 border-border text-muted-foreground hover:border-border/80"
+                  }`}
+                >
+                  <option value="">No Membership (Standard Billing)</option>
+                  <option value="auto">
+                    ⚡ Auto: Best Eligible (
+                    {eligibleMemberships[0]?.planSnapshot?.benefits
+                      ?.serviceDiscountPercentage || 0}
+                    % off)
+                  </option>
+                  {eligibleMemberships.map((m) => (
+                    <option key={m.membershipId} value={m.membershipId}>
+                      {m.membershipCode || m.planSnapshot?.name || "Membership"}{" "}
+                      (-
+                      {m.planSnapshot?.benefits?.serviceDiscountPercentage || 0}
+                      %)
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="h-3 w-3 absolute right-2 top-2 pointer-events-none text-muted-foreground" />
+              </div>
+            ) : (
+              <button
+                type="button"
+                title={`${eligibleMemberships[0]?.membershipCode || "Membership"} (-${eligibleMemberships[0]?.planSnapshot?.benefits?.serviceDiscountPercentage || 0}%)`}
+                onClick={() => {
+                  const singleMem = eligibleMemberships[0];
+                  if (!singleMem) return;
+                  const currentlyApplied = Boolean(activeMembership);
+                  onSelectMembership?.(
+                    registeredItem.serviceId,
+                    currentlyApplied ? null : singleMem.membershipId,
+                  );
+                }}
+                className={`h-6 inline-flex items-center gap-1 px-2 rounded-md text-[0.6875rem] font-semibold transition-all cursor-pointer border whitespace-nowrap shrink-0 ${
+                  isMemberEligible
+                    ? "bg-amber-600 text-white border-amber-600 shadow-2xs hover:bg-amber-700"
+                    : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/20"
+                }`}
+              >
+                <Sparkles className="h-3 w-3 shrink-0" />
+                <span>
+                  {isMemberEligible ? "Member Applied" : "Apply Member"}
+                </span>
+                {!isMemberEligible && (
+                  <span className="font-mono opacity-85 font-medium">
+                    (-
+                    {eligibleMemberships[0]?.planSnapshot?.benefits
+                      ?.serviceDiscountPercentage || 0}
+                    %)
+                  </span>
+                )}
+              </button>
+            )}
+
+              {isMemberEligible && memberDiscountPercentage > 0 && (
+                <span className="ml-auto inline-flex items-center px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-200 text-[0.6875rem] font-bold tabular-nums whitespace-nowrap">
+                  -{memberDiscountPercentage}% (-
+                  {formatCurrency(
+                    Math.max(
+                      0,
+                      Number(
+                        (
+                          (currentEffectivePrice * memberDiscountPercentage) /
+                          100
+                        ).toFixed(2),
+                      ),
+                    ),
+                  )}
+                  )
+                </span>
               )}
-              )
-            </span>
+            </div>
+            {isMemberEligible &&
+              eligibleMemberships.length === 1 &&
+              eligibleMemberships[0]?.membershipCode && (
+                <div className="mt-1.5 pt-1 border-t border-amber-500/15 flex items-center justify-between gap-2 text-[0.625rem] text-muted-foreground">
+                  <span className="truncate font-medium text-foreground/80">
+                    {eligibleMemberships[0]?.planSnapshot?.name || "Membership"}
+                  </span>
+                  <span className="font-mono shrink-0">
+                    {eligibleMemberships[0].membershipCode}
+                  </span>
+                </div>
+              )}
           </div>
         )}
       </div>
@@ -823,28 +1034,105 @@ export function CreateAppointmentDialog({
     return map;
   }, [activeSubscriptions, effectiveBranchId, watchedCustomerId]);
 
-  // Clear invalid appliedSubscriptionId when customer or effective branch changes
+  // Active membership options for the selected customer & branch (supports multiple active memberships)
+  const activeMembershipOptions = useMemo<ActiveMembershipBenefitItem[]>(() => {
+    if (
+      customerMembershipBenefits?.activeMemberships &&
+      customerMembershipBenefits.activeMemberships.length > 0
+    ) {
+      return customerMembershipBenefits.activeMemberships;
+    }
+    if (
+      customerMembershipBenefits?.hasActiveMembership &&
+      customerMembershipBenefits.membershipId
+    ) {
+      return [
+        {
+          membershipId: customerMembershipBenefits.membershipId,
+          status: customerMembershipBenefits.status,
+          membershipCode: customerMembershipBenefits.membershipCode,
+          planSnapshot: customerMembershipBenefits.planSnapshot,
+          startDate: customerMembershipBenefits.startDate,
+          endDate: customerMembershipBenefits.endDate,
+          permittedBranchIds: customerMembershipBenefits.permittedBranchIds,
+        },
+      ];
+    }
+    return [];
+  }, [customerMembershipBenefits]);
+
+  const getEligibleMembershipsForService = React.useCallback(
+    (srv: Service | undefined, isCustom = false): ActiveMembershipBenefitItem[] => {
+      return activeMembershipOptions.filter((m) => {
+        const benefits = m.planSnapshot?.benefits;
+        const pct = benefits?.serviceDiscountPercentage || 0;
+        if (pct <= 0) return false;
+        if (isCustom) return true;
+        if (!srv) return false;
+        return isServiceEligibleForMembershipBenefits(srv, benefits);
+      });
+    },
+    [activeMembershipOptions],
+  );
+
+  // Clear invalid appliedSubscriptionId / appliedCustomerMembershipId when customer or effective branch changes
   useEffect(() => {
     const currentServices = (getValues("services") || []) as NonNullable<
       CreateAppointmentSchemaType["services"]
     >;
     let hasChanged = false;
 
+    const validMembershipIds = new Set(
+      activeMembershipOptions.map((m) => m.membershipId),
+    );
+
     const sanitized = currentServices.map((s) => {
-      if (s.serviceType === "registered" && s.appliedSubscriptionId) {
-        const subCandidates = subscriptionsByService.get(s.serviceId) || [];
-        const isStillValid = subCandidates.some(
-          (c) =>
-            c.subscriptionId === s.appliedSubscriptionId && c.remaining > 0,
-        );
-        if (!isStillValid) {
+      if (s.serviceType === "registered") {
+        let nextReg = s;
+        if (s.appliedSubscriptionId) {
+          const subCandidates = subscriptionsByService.get(s.serviceId) || [];
+          const isStillValid =
+            s.appliedSubscriptionId === "auto"
+              ? subCandidates.some((c) => c.remaining > 0)
+              : subCandidates.some(
+                  (c) =>
+                    c.subscriptionId === s.appliedSubscriptionId &&
+                    c.remaining > 0,
+                );
+          if (!isStillValid) {
+            hasChanged = true;
+            nextReg = {
+              ...nextReg,
+              appliedSubscriptionId: null,
+            };
+          }
+        }
+        if (
+          nextReg.appliedCustomerMembershipId &&
+          nextReg.appliedCustomerMembershipId !== "auto" &&
+          !validMembershipIds.has(nextReg.appliedCustomerMembershipId)
+        ) {
           hasChanged = true;
-          return {
-            ...s,
-            appliedSubscriptionId: null,
+          nextReg = {
+            ...nextReg,
+            appliedCustomerMembershipId: null,
           };
         }
+        return nextReg;
       }
+
+      if (
+        s.appliedCustomerMembershipId &&
+        s.appliedCustomerMembershipId !== "auto" &&
+        !validMembershipIds.has(s.appliedCustomerMembershipId)
+      ) {
+        hasChanged = true;
+        return {
+          ...s,
+          appliedCustomerMembershipId: null,
+        };
+      }
+
       return s;
     });
 
@@ -852,6 +1140,7 @@ export function CreateAppointmentDialog({
       setValue("services", sanitized, { shouldValidate: true });
     }
   }, [
+    activeMembershipOptions,
     effectiveBranchId,
     getValues,
     setValue,
@@ -1396,13 +1685,18 @@ export function CreateAppointmentDialog({
     let subscriptionDeduction = 0;
     let membershipDeduction = 0;
     let coveredCount = 0;
+    let appliedMembershipLabel: string | null = null;
 
-    const hasMembership = Boolean(
-      customerMembershipBenefits?.hasActiveMembership &&
-      customerMembershipBenefits.planSnapshot?.benefits,
-    );
-    const memBenefits = customerMembershipBenefits?.planSnapshot?.benefits;
-    const memDiscountPct = memBenefits?.serviceDiscountPercentage || 0;
+    const resolveLineMembership = (
+      explicitMemId: string | null | undefined,
+      eligibleList: ActiveMembershipBenefitItem[],
+    ) => {
+      if (explicitMemId === null || eligibleList.length === 0) return null;
+      if (explicitMemId && explicitMemId !== "auto") {
+        return eligibleList.find((m) => m.membershipId === explicitMemId) || null;
+      }
+      return eligibleList[0] || null;
+    };
 
     for (const item of selectedServices) {
       if (item.serviceType === "custom") {
@@ -1410,10 +1704,18 @@ export function CreateAppointmentDialog({
         const price = Number(item.price) || 0;
         totalDuration += duration;
         grossSubtotal += price;
-        // Custom services never consume subscription entitlements, but membership discount applies
-        if (hasMembership && memDiscountPct > 0) {
-          const disc = Number(((price * memDiscountPct) / 100).toFixed(2));
+        const eligibleMems = getEligibleMembershipsForService(undefined, true);
+        const chosenMem = resolveLineMembership(
+          item.appliedCustomerMembershipId,
+          eligibleMems,
+        );
+        const pct = chosenMem?.planSnapshot?.benefits?.serviceDiscountPercentage || 0;
+        if (pct > 0) {
+          const disc = Number(((price * pct) / 100).toFixed(2));
           membershipDeduction += disc;
+          if (!appliedMembershipLabel) {
+            appliedMembershipLabel = chosenMem?.planSnapshot?.name || "Member";
+          }
         }
       } else {
         const srv = services.find((s: Service) => s.id === item.serviceId);
@@ -1429,12 +1731,21 @@ export function CreateAppointmentDialog({
           if (item.appliedSubscriptionId) {
             coveredCount += 1;
             subscriptionDeduction += itemPrice;
-          } else if (hasMembership && memDiscountPct > 0) {
-            if (isServiceEligibleForMembershipBenefits(srv, memBenefits)) {
-              const disc = Number(
-                ((itemPrice * memDiscountPct) / 100).toFixed(2),
-              );
+          } else {
+            const eligibleMems = getEligibleMembershipsForService(srv, false);
+            const chosenMem = resolveLineMembership(
+              item.appliedCustomerMembershipId,
+              eligibleMems,
+            );
+            const pct =
+              chosenMem?.planSnapshot?.benefits?.serviceDiscountPercentage || 0;
+            if (pct > 0) {
+              const disc = Number(((itemPrice * pct) / 100).toFixed(2));
               membershipDeduction += disc;
+              if (!appliedMembershipLabel) {
+                appliedMembershipLabel =
+                  chosenMem?.planSnapshot?.name || "Member";
+              }
             }
           }
         }
@@ -1460,9 +1771,16 @@ export function CreateAppointmentDialog({
       coveredCount,
       hasMembershipDiscount: membershipDeduction > 0,
       membershipTierName:
-        customerMembershipBenefits?.planSnapshot?.name || "Member",
+        appliedMembershipLabel ||
+        customerMembershipBenefits?.planSnapshot?.name ||
+        "Member",
     };
-  }, [services, selectedServices, customerMembershipBenefits]);
+  }, [
+    services,
+    selectedServices,
+    customerMembershipBenefits,
+    getEligibleMembershipsForService,
+  ]);
 
   // Group filtered services by category for clean accordion navigation when 100s of services exist
   const categorizedServices = useMemo(() => {
@@ -1668,6 +1986,10 @@ export function CreateAppointmentDialog({
             Math.min(720, Math.round(Number(s.duration) || 1)),
           ),
           price: Math.max(0, Number(s.price) || 0),
+          appliedCustomerMembershipId:
+            s.appliedCustomerMembershipId === undefined
+              ? undefined
+              : s.appliedCustomerMembershipId,
           _id: s._id,
           id: s.id,
         };
@@ -1679,7 +2001,13 @@ export function CreateAppointmentDialog({
           s.customPrice !== undefined && s.customPrice !== null
             ? Number(s.customPrice)
             : undefined,
-        appliedSubscriptionId: s.appliedSubscriptionId || undefined,
+        // Preserve explicit null (opt-out) instead of coercing to undefined!
+        appliedSubscriptionId:
+          s.appliedSubscriptionId === undefined ? null : s.appliedSubscriptionId,
+        appliedCustomerMembershipId:
+          s.appliedCustomerMembershipId === undefined
+            ? undefined
+            : s.appliedCustomerMembershipId,
       };
     });
 
@@ -1875,6 +2203,9 @@ export function CreateAppointmentDialog({
       const subQuota = subscriptionQuotaByService.get(service.id);
       const appliedSubscriptionId =
         subQuota && subQuota.remaining > 0 ? subQuota.subscriptionId : null;
+      const eligibleMems = getEligibleMembershipsForService(service, false);
+      const appliedCustomerMembershipId =
+        eligibleMems.length > 0 ? eligibleMems[0].membershipId : undefined;
 
       const updated = [
         ...selectedServices,
@@ -1883,6 +2214,7 @@ export function CreateAppointmentDialog({
           serviceId: service.id,
           customPrice: undefined,
           appliedSubscriptionId,
+          appliedCustomerMembershipId,
         },
       ];
       const updatedSelectedServiceIds = updated
@@ -1980,6 +2312,60 @@ export function CreateAppointmentDialog({
     [getValues, setValue],
   );
 
+  const handleSelectSubscriptionCoverage = React.useCallback(
+    (serviceId: string, subId: string | null) => {
+      const current = (getValues("services") || []) as NonNullable<
+        CreateAppointmentSchemaType["services"]
+      >;
+      const updated = current.map((s) => {
+        if (s.serviceType !== "registered" || s.serviceId !== serviceId)
+          return s;
+        return {
+          ...s,
+          appliedSubscriptionId: subId,
+          ...(subId ? { customPrice: undefined } : {}),
+        };
+      });
+      setValue("services", updated, { shouldValidate: true });
+    },
+    [getValues, setValue],
+  );
+
+  const handleSelectRegisteredMembership = React.useCallback(
+    (serviceId: string, membershipId: string | null) => {
+      const current = (getValues("services") || []) as NonNullable<
+        CreateAppointmentSchemaType["services"]
+      >;
+      const updated = current.map((s) => {
+        if (s.serviceType !== "registered" || s.serviceId !== serviceId)
+          return s;
+        return {
+          ...s,
+          appliedCustomerMembershipId: membershipId,
+        };
+      });
+      setValue("services", updated, { shouldValidate: true });
+    },
+    [getValues, setValue],
+  );
+
+  const handleSelectCustomMembership = React.useCallback(
+    (index: number, membershipId: string | null) => {
+      const current = (getValues("services") || []) as NonNullable<
+        CreateAppointmentSchemaType["services"]
+      >;
+      const updated = current.map((s, i: number) => {
+        if (i !== index || s.serviceType !== "custom") return s;
+        return {
+          ...s,
+          appliedCustomerMembershipId: membershipId,
+        };
+      });
+      setValue("services", updated, { shouldValidate: true });
+    },
+    [getValues, setValue],
+  );
+
   const handleAddCustomService = () => {
     const trimmedName = customServiceName.trim();
     if (!trimmedName) {
@@ -2002,11 +2388,16 @@ export function CreateAppointmentDialog({
       return;
     }
 
+    const eligibleCustomMems = getEligibleMembershipsForService(undefined, true);
     const newCustomService = {
       serviceType: "custom" as const,
       name: trimmedName,
       duration: durationNum,
       price: priceNum,
+      appliedCustomerMembershipId:
+        eligibleCustomMems.length > 0
+          ? eligibleCustomMems[0].membershipId
+          : undefined,
       id: `custom_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     };
 
@@ -3274,17 +3665,9 @@ export function CreateAppointmentDialog({
                     className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1"
                   >
                     {selectedServices.map((item, idx) => {
-                      const memBenefits =
-                        customerMembershipBenefits?.hasActiveMembership
-                          ? customerMembershipBenefits.planSnapshot?.benefits
-                          : null;
-                      const generalMemDiscountPct =
-                        memBenefits?.serviceDiscountPercentage || 0;
-
                       if (item.serviceType === "custom") {
-                        const isCustomMemberEligible = Boolean(
-                          memBenefits && generalMemDiscountPct > 0,
-                        );
+                        const eligibleCustomMems =
+                          getEligibleMembershipsForService(undefined, true);
                         return (
                           <CustomServiceBookingSummaryRow
                             key={item.id || item._id || `custom-line-${idx}`}
@@ -3292,13 +3675,8 @@ export function CreateAppointmentDialog({
                             index={idx}
                             onPriceChange={handleCustomServicePriceChange}
                             onRemove={handleRemoveServiceByIndex}
-                            isMemberEligible={isCustomMemberEligible}
-                            memberDiscountPercentage={
-                              isCustomMemberEligible ? generalMemDiscountPct : 0
-                            }
-                            membershipCode={
-                              customerMembershipBenefits?.membershipCode
-                            }
+                            eligibleMemberships={eligibleCustomMems}
+                            onSelectMembership={handleSelectCustomMembership}
                           />
                         );
                       }
@@ -3308,6 +3686,7 @@ export function CreateAppointmentDialog({
                         serviceId: string;
                         customPrice?: number;
                         appliedSubscriptionId?: string | null;
+                        appliedCustomerMembershipId?: string | null;
                       };
 
                       const srv = services.find(
@@ -3316,19 +3695,10 @@ export function CreateAppointmentDialog({
                       const subQuota = subscriptionQuotaByService.get(
                         registeredItem.serviceId,
                       );
-
-                      const isMemberEligible = Boolean(
-                        memBenefits &&
-                        generalMemDiscountPct > 0 &&
-                        srv &&
-                        isServiceEligibleForMembershipBenefits(
-                          srv,
-                          memBenefits,
-                        ),
+                      const eligibleRegMems = getEligibleMembershipsForService(
+                        srv,
+                        false,
                       );
-                      const memberDiscountPercentage = isMemberEligible
-                        ? generalMemDiscountPct
-                        : 0;
 
                       return (
                         <RegisteredServiceBookingSummaryRow
@@ -3341,11 +3711,11 @@ export function CreateAppointmentDialog({
                           onToggleSubscription={
                             handleToggleSubscriptionCoverage
                           }
-                          isMemberEligible={isMemberEligible}
-                          memberDiscountPercentage={memberDiscountPercentage}
-                          membershipCode={
-                            customerMembershipBenefits?.membershipCode
+                          onSelectSubscription={
+                            handleSelectSubscriptionCoverage
                           }
+                          eligibleMemberships={eligibleRegMems}
+                          onSelectMembership={handleSelectRegisteredMembership}
                         />
                       );
                     })}

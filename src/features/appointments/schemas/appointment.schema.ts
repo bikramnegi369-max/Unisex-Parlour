@@ -5,6 +5,7 @@ export const registeredServiceItemSchema = z.object({
   serviceId: z.string().min(1, "Service ID is required"),
   customPrice: z.coerce.number().min(0, "Price must be a positive number").optional(),
   appliedSubscriptionId: z.string().nullable().optional(),
+  appliedCustomerMembershipId: z.string().nullable().optional(),
 });
 
 export const customServiceItemSchema = z.object({
@@ -20,6 +21,7 @@ export const customServiceItemSchema = z.object({
     .min(1, "Duration must be at least 1 minute")
     .max(720, "Duration cannot exceed 720 minutes (12 hours)"),
   price: z.coerce.number().min(0, "Agreed price cannot be negative"),
+  appliedCustomerMembershipId: z.string().nullable().optional(),
   _id: z.string().optional(),
   id: z.string().optional(),
 });
@@ -115,6 +117,7 @@ export const registeredServiceModificationItemSchema = z.object({
   serviceId: z.string().min(1, "Service ID is required"),
   customPrice: z.coerce.number().min(0, "Price must be a positive number").optional(),
   appliedSubscriptionId: z.string().nullable().optional(),
+  appliedCustomerMembershipId: z.string().nullable().optional(),
 });
 
 export const customServiceModificationItemSchema = z.object({
@@ -130,6 +133,7 @@ export const customServiceModificationItemSchema = z.object({
     .min(1, "Duration must be at least 1 minute")
     .max(720, "Duration cannot exceed 720 minutes (12 hours)"),
   price: z.coerce.number().min(0, "Agreed price cannot be negative"),
+  appliedCustomerMembershipId: z.string().nullable().optional(),
   _id: z.string().optional(),
   id: z.string().optional(),
 });
@@ -141,6 +145,7 @@ export const serviceModificationItemSchema = z.union([
     serviceId: z.string().min(1, "Service ID is required"),
     customPrice: z.coerce.number().min(0, "Price must be a positive number").optional(),
     appliedSubscriptionId: z.string().nullable().optional(),
+    appliedCustomerMembershipId: z.string().nullable().optional(),
   }),
 ]);
 

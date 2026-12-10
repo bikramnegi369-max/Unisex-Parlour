@@ -18,8 +18,10 @@ export interface BasketAppointmentLine {
   quantity: number;
   isCoveredBySubscription?: boolean;
   appliedSubscriptionId?: string | null;
+  subscriptionOptOut?: boolean;
   subscriptionCode?: string | null;
   appliedCustomerMembershipId?: string | null;
+  membershipOptOut?: boolean;
   membershipCode?: string | null;
   membershipDiscountAmount?: number;
   membershipDiscountPercentage?: number;
@@ -34,6 +36,8 @@ export interface BasketProductLine {
   stockUnit?: string;
   availableStock?: number;
   soldByStaffId?: string | null;
+  appliedCustomerMembershipId?: string | null;
+  membershipOptOut?: boolean;
 }
 
 export interface BasketSubscriptionLine {
@@ -90,7 +94,10 @@ export interface BasketWalkinServiceLine {
   quantity: number;
   isCoveredBySubscription?: boolean;
   appliedSubscriptionId?: string | null;
+  subscriptionOptOut?: boolean;
   subscriptionCode?: string | null;
+  appliedCustomerMembershipId?: string | null;
+  membershipOptOut?: boolean;
   performedByStaffId?: string | null;
 }
 
@@ -368,14 +375,28 @@ export const saleBasketSlice = createSlice({
 
       // Check walkin services and cover eligible lines up to quota
       for (const s of state.walkinServiceLines) {
+        if (s.subscriptionOptOut) {
+          s.isCoveredBySubscription = false;
+          s.appliedSubscriptionId = null;
+          s.subscriptionCode = null;
+          continue;
+        }
         const pool = remainingEntitlements.get(s.serviceId);
         if (pool && pool.length > 0) {
-          const firstAvailable = pool.find((item) => item.remaining >= s.quantity);
-          if (firstAvailable) {
+          const existingMatch =
+            s.appliedSubscriptionId && s.appliedSubscriptionId !== "auto"
+              ? pool.find(
+                  (item) =>
+                    item.id === s.appliedSubscriptionId && item.remaining >= s.quantity,
+                )
+              : undefined;
+          const chosen =
+            existingMatch || pool.find((item) => item.remaining >= s.quantity);
+          if (chosen) {
             s.isCoveredBySubscription = true;
-            s.appliedSubscriptionId = firstAvailable.id;
-            s.subscriptionCode = firstAvailable.code;
-            firstAvailable.remaining -= s.quantity;
+            s.appliedSubscriptionId = chosen.id;
+            s.subscriptionCode = chosen.code;
+            chosen.remaining -= s.quantity;
             continue;
           }
         }
@@ -385,24 +406,26 @@ export const saleBasketSlice = createSlice({
         s.subscriptionCode = null;
       }
 
-      // Check appointment services and cover eligible lines up to quota
+      // Check appointment services: preserve authoritative appointment selection/opt-out; never auto-apply onto opted-out lines
       for (const apt of state.appointmentLines) {
         if (!apt.serviceId) continue;
+        if (apt.subscriptionOptOut || !apt.appliedSubscriptionId) {
+          apt.isCoveredBySubscription = false;
+          apt.appliedSubscriptionId = null;
+          apt.subscriptionCode = null;
+          continue;
+        }
         const pool = remainingEntitlements.get(apt.serviceId);
         if (pool && pool.length > 0) {
-          const existingMatch = apt.appliedSubscriptionId
-            ? pool.find(
-                (item) =>
-                  item.id === apt.appliedSubscriptionId && item.remaining >= apt.quantity,
-              )
-            : undefined;
-          const chosen =
-            existingMatch || pool.find((item) => item.remaining >= apt.quantity);
-          if (chosen) {
+          const existingMatch = pool.find(
+            (item) =>
+              item.id === apt.appliedSubscriptionId && item.remaining >= apt.quantity,
+          );
+          if (existingMatch) {
             apt.isCoveredBySubscription = true;
-            apt.appliedSubscriptionId = chosen.id;
-            apt.subscriptionCode = chosen.code;
-            chosen.remaining -= apt.quantity;
+            apt.appliedSubscriptionId = existingMatch.id;
+            apt.subscriptionCode = existingMatch.code;
+            existingMatch.remaining -= apt.quantity;
             continue;
           }
         }
@@ -442,8 +465,45 @@ export const saleBasketSlice = createSlice({
       const item = state.walkinServiceLines.find((s) => s.serviceId === action.payload.serviceId);
       if (item) {
         item.isCoveredBySubscription = action.payload.isCovered;
+        item.subscriptionOptOut = !action.payload.isCovered;
         item.appliedSubscriptionId = action.payload.isCovered ? action.payload.appliedSubscriptionId || null : null;
         item.subscriptionCode = action.payload.isCovered ? action.payload.subscriptionCode || null : null;
+      }
+      savePersistedState(state);
+    },
+
+    toggleWalkinServiceMembership: (
+      state,
+      action: PayloadAction<{
+        serviceId: string;
+        membershipOptOut: boolean;
+        appliedCustomerMembershipId?: string | null;
+      }>
+    ) => {
+      const item = state.walkinServiceLines.find((s) => s.serviceId === action.payload.serviceId);
+      if (item) {
+        item.membershipOptOut = action.payload.membershipOptOut;
+        item.appliedCustomerMembershipId = action.payload.membershipOptOut
+          ? null
+          : action.payload.appliedCustomerMembershipId ?? null;
+      }
+      savePersistedState(state);
+    },
+
+    toggleProductMembership: (
+      state,
+      action: PayloadAction<{
+        productId: string;
+        membershipOptOut: boolean;
+        appliedCustomerMembershipId?: string | null;
+      }>
+    ) => {
+      const item = state.productLines.find((p) => p.productId === action.payload.productId);
+      if (item) {
+        item.membershipOptOut = action.payload.membershipOptOut;
+        item.appliedCustomerMembershipId = action.payload.membershipOptOut
+          ? null
+          : action.payload.appliedCustomerMembershipId ?? null;
       }
       savePersistedState(state);
     },
@@ -539,6 +599,8 @@ export const {
   updateWalkinServiceQuantity,
   setWalkinServicePerformer,
   toggleWalkinServiceSubscription,
+  toggleWalkinServiceMembership,
+  toggleProductMembership,
   removeWalkinServiceFromBasket,
   setBasketDiscount,
   setBasketLoyaltyRedemption,

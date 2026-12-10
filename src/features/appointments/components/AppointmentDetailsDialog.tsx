@@ -49,6 +49,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { useDispatch } from "react-redux";
 import { setBasketAppointment } from "@/store/slices/saleBasketSlice";
+import { buildBasketAppointmentPayload } from "@/features/billing/utils/basketAppointment";
 import { useSubscriptions } from "@/features/subscriptions/hooks/useSubscriptions";
 import { CreateSubscriptionDialog } from "@/features/subscriptions/components/CreateSubscriptionDialog";
 import { buildSubscriptionPurchasePayload } from "@/features/subscriptions/utils/buildSubscriptionPurchasePayload";
@@ -362,15 +363,27 @@ export function AppointmentDetailsDialog({
                 <span>Complete Appointment</span>
               </Button>
             )}
-            {appointment.status === "completed" && (
+            {canCheckout && appointment.status === "completed" && (
               <Button
                 type="button"
                 size="sm"
                 onClick={() => {
+                  const payload = buildBasketAppointmentPayload(
+                    appointment,
+                    (appliedSubId) =>
+                      appliedSubId
+                        ? subscriptionMap.get(appliedSubId)?.code || null
+                        : null,
+                  );
+                  dispatch(setBasketAppointment(payload));
+                  toast.info(
+                    `Appointment #${payload.appointmentCode} loaded into Sales Register.`,
+                  );
                   onClose();
-                  router.push(`/billing?appointmentId=${appointment.id}`);
+                  router.push("/billing/sales/new");
                 }}
                 className="h-9 px-4 text-xs font-semibold gap-1.5 cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
+                title="Open appointment in Unified Sales Workspace for checkout"
               >
                 <CreditCard className="h-4 w-4" />
                 <span>POS Checkout</span>

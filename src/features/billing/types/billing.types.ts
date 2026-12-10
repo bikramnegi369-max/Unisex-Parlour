@@ -279,11 +279,13 @@ export interface CreateInvoicePayload {
     serviceId: string;
     quantity: number;
     appliedSubscriptionId?: string | null;
+    appliedCustomerMembershipId?: string | null;
   }[];
   productLines?: {
     productId: string;
     quantity: number;
     soldByStaffId?: string | null;
+    appliedCustomerMembershipId?: string | null;
   }[];
   subscriptionLines?: { planId: string; soldByStaffId?: string | null }[];
   membershipLines?: {
@@ -320,11 +322,13 @@ export interface UpdateDraftInvoicePayload {
     serviceId: string;
     quantity: number;
     appliedSubscriptionId?: string | null;
+    appliedCustomerMembershipId?: string | null;
   }[];
   productLines?: {
     productId: string;
     quantity: number;
     soldByStaffId?: string | null;
+    appliedCustomerMembershipId?: string | null;
   }[];
   subscriptionLines?: { planId: string }[];
   membershipLines?: {

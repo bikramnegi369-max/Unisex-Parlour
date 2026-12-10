@@ -20,18 +20,26 @@ export function CustomerMembershipsProfileTab({ customerId }: CustomerMembership
   const [selectedManageMembershipId, setSelectedManageMembershipId] = useState<string | null>(null);
 
   const queryParams = {
-    customerId: filterMode === "beneficiary" ? customerId : undefined,
-    payerCustomerId: filterMode === "payer" ? customerId : undefined,
+    customerId:
+      filterMode === "all" || filterMode === "beneficiary"
+        ? customerId
+        : undefined,
+    payerCustomerId:
+      filterMode === "all" || filterMode === "payer" ? customerId : undefined,
   };
 
   const { data, isLoading } = useCustomerMemberships(queryParams);
 
-  // When filterMode is "all", filter for records where customer is either beneficiary OR payer
+  // When filterMode is "all", filter for records where customer is beneficiary (primary or in members) OR payer
   const memberships = (data?.data || []).filter((m) => {
     if (filterMode === "all") {
       const bId = typeof m.customerId === "object" ? (m.customerId as any)?._id || (m.customerId as any)?.id : m.customerId;
       const pId = typeof m.payerCustomerId === "object" ? (m.payerCustomerId as any)?._id || (m.payerCustomerId as any)?.id : m.payerCustomerId;
-      return bId === customerId || pId === customerId;
+      const inMembers = ((m as any).members || []).some((mem: any) => {
+        const memId = typeof mem.customerId === "object" ? mem.customerId?._id || mem.customerId?.id : mem.customerId;
+        return memId === customerId;
+      });
+      return bId === customerId || pId === customerId || inMembers;
     }
     return true;
   });

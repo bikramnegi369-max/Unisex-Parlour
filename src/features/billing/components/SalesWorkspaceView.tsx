@@ -14,8 +14,10 @@ import {
   addMembershipToBasket,
   addWalkinServiceToBasket,
   recalculateSubscriptionCoverage,
+  hydrateFromSession,
   clearSaleBasket,
 } from "@/store/slices/saleBasketSlice";
+import { buildBasketAppointmentPayload } from "../utils/basketAppointment";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -162,6 +164,28 @@ export function SalesWorkspaceView() {
   const createSubMutation = useCreateSubscription();
 
   const currentCustomerId = basket.customer?.id;
+
+  // Hydrate persisted sale basket after browser reload without overwriting pre-populated state
+  const hasHydratedSessionRef = React.useRef(false);
+  React.useEffect(() => {
+    if (hasHydratedSessionRef.current) return;
+    hasHydratedSessionRef.current = true;
+    const isEmptyBasket =
+      !basket.customer &&
+      !basket.appointment &&
+      basket.appointmentLines.length === 0 &&
+      basket.walkinServiceLines.length === 0 &&
+      basket.productLines.length === 0 &&
+      basket.subscriptionLines.length === 0 &&
+      basket.membershipLines.length === 0;
+    if (
+      isEmptyBasket &&
+      typeof window !== "undefined" &&
+      Boolean(sessionStorage.getItem("unisex_parlour_sale_basket"))
+    ) {
+      dispatch(hydrateFromSession());
+    }
+  }, [basket, dispatch]);
 
   // 1. Data queries
   const { data: checkoutQueueData, isLoading: isQueueLoading } =
@@ -459,108 +483,84 @@ export function SalesWorkspaceView() {
   // 4. Create Invoice mutation
   const createInvoiceMutation = useCreateInvoice();
 
+  const resolveSubscriptionCode = React.useCallback(
+    (appliedSubId: string | null, serviceId?: string | null): string | null => {
+      if (!appliedSubId) return null;
+      const foundSub = (customerSubsData?.data || []).find(
+        (sub: Subscription) => (sub.id || sub._id) === appliedSubId,
+      );
+      if (foundSub?.subscriptionCode) {
+        return foundSub.subscriptionCode;
+      }
+      if (serviceId) {
+        const candidates = subscriptionsByService.get(serviceId) || [];
+        const matchingCand = candidates.find(
+          (c) => c.subscriptionId === appliedSubId,
+        );
+        if (matchingCand) {
+          return matchingCand.subscriptionCode;
+        }
+      }
+      return null;
+    },
+    [customerSubsData?.data, subscriptionsByService],
+  );
+
+  // Keep loaded appointment lines synchronized with authoritative server checkout queue updates
+  const lastSyncedQueueAptSnapshotRef = React.useRef<{
+    appointmentId: string;
+    snapshot: string;
+  } | null>(null);
+
+  React.useEffect(() => {
+    const activeAptId = basket.appointment?.appointmentId;
+    if (!activeAptId || !Array.isArray(checkoutQueueData)) return;
+
+    const latestApt = checkoutQueueData.find(
+      (apt: Appointment) => apt.id === activeAptId,
+    );
+    if (!latestApt) return;
+
+    const latestPayload = buildBasketAppointmentPayload(
+      latestApt,
+      resolveSubscriptionCode,
+    );
+    const latestSnapshot = JSON.stringify(latestPayload.services);
+
+    if (
+      lastSyncedQueueAptSnapshotRef.current?.appointmentId === activeAptId &&
+      lastSyncedQueueAptSnapshotRef.current.snapshot === latestSnapshot
+    ) {
+      return;
+    }
+
+    lastSyncedQueueAptSnapshotRef.current = {
+      appointmentId: activeAptId,
+      snapshot: latestSnapshot,
+    };
+
+    const currentSnapshot = JSON.stringify(basket.appointmentLines);
+    if (currentSnapshot !== latestSnapshot) {
+      dispatch(setBasketAppointment(latestPayload));
+    }
+  }, [
+    basket.appointment?.appointmentId,
+    basket.appointmentLines,
+    checkoutQueueData,
+    dispatch,
+    resolveSubscriptionCode,
+  ]);
+
   // Handle appointment selection
   const handleSelectAppointment = (apt: Appointment) => {
-    const cust = {
-      id: apt.customerId || apt.customer?.id || "",
-      name: apt.customer?.name || "Walk-in Customer",
-      phone: apt.customer?.phone || "",
-      email: apt.customer?.email || null,
+    const payload = buildBasketAppointmentPayload(apt, resolveSubscriptionCode);
+    lastSyncedQueueAptSnapshotRef.current = {
+      appointmentId: payload.appointmentId,
+      snapshot: JSON.stringify(payload.services),
     };
-
-    const appointmentCode =
-      apt.appointmentCode || apt.id.slice(-6).toUpperCase();
-
-    const services = (apt.services || []).map((s) => {
-      let subCode = s.subscriptionCode || null;
-      let appliedSubId = s.appliedSubscriptionId || null;
-
-      // If missing subCode, attempt lookup via appliedSubscriptionId
-      if (!subCode && appliedSubId) {
-        const foundSub = (customerSubsData?.data || []).find(
-          (sub: Subscription) => (sub.id || sub._id) === appliedSubId,
-        );
-        if (foundSub?.subscriptionCode) {
-          subCode = foundSub.subscriptionCode;
-        }
-      }
-
-      // If still missing but covered, or service matches active customer subscription quota
-      if (!subCode && s.serviceId) {
-        const candidates = subscriptionsByService.get(s.serviceId) || [];
-        const topCandidate = candidates.find((c) => c.remaining > 0);
-        if (topCandidate) {
-          subCode = topCandidate.subscriptionCode;
-          if (!appliedSubId) {
-            appliedSubId = topCandidate.subscriptionId;
-          }
-        }
-      }
-
-      const isCovered = Boolean(
-        appliedSubId ||
-        s.appliedSubscriptionId ||
-        s.subscriptionUsageId ||
-        subCode,
-      );
-
-      const rawCat =
-        (s as { categoryId?: string | { _id?: string; id?: string }; category?: string | { _id?: string; id?: string } }).categoryId ??
-        s.category;
-      const aptCatId =
-        typeof rawCat === "object" && rawCat !== null
-          ? rawCat._id || rawCat.id || undefined
-          : rawCat || undefined;
-
-      return {
-        appointmentId: apt.id,
-        appointmentCode,
-        serviceId: s.serviceId || undefined,
-        categoryId: aptCatId,
-        name: s.name,
-        duration: s.duration,
-        unitPrice: s.price,
-        quantity: 1,
-        isCoveredBySubscription: isCovered,
-        appliedSubscriptionId: appliedSubId,
-        subscriptionCode: subCode,
-        appliedCustomerMembershipId:
-          typeof s.appliedCustomerMembershipId === "string"
-            ? s.appliedCustomerMembershipId
-            : (s.appliedCustomerMembershipId as { _id?: string; id?: string } | null)
-                ?._id ||
-              (s.appliedCustomerMembershipId as { _id?: string; id?: string } | null)
-                ?.id ||
-              null,
-        membershipCode: s.membershipCode || null,
-        membershipDiscountAmount: s.membershipDiscountAmount || 0,
-        membershipDiscountPercentage: s.membershipDiscountPercentage || 0,
-      };
-    });
-
-    // Check if appointment already has an active draft invoice
-    const aptWithInvoice = apt as Appointment & {
-      invoiceId?: string;
-      invoiceNumber?: string;
-    };
-    const existingDraft = aptWithInvoice.invoiceId
-      ? {
-          id: aptWithInvoice.invoiceId,
-          invoiceNumber: aptWithInvoice.invoiceNumber || "DRAFT",
-        }
-      : null;
-
-    dispatch(
-      setBasketAppointment({
-        appointmentId: apt.id,
-        appointmentCode,
-        customer: cust,
-        services,
-        existingDraftInvoice: existingDraft,
-      }),
-    );
+    dispatch(setBasketAppointment(payload));
     toast.success(
-      `Appointment #${apt.appointmentCode} loaded into sale basket.`,
+      `Appointment #${apt.appointmentCode || payload.appointmentCode} loaded into sale basket.`,
     );
   };
 
@@ -895,6 +895,7 @@ export function SalesWorkspaceView() {
         unitPrice: svc.pricing?.basePrice || 0,
         quantity: 1,
         isCoveredBySubscription: hasRemainingQuota,
+        subscriptionOptOut: false,
         appliedSubscriptionId: hasRemainingQuota
           ? topCandidate?.subscriptionId
           : null,
@@ -985,6 +986,9 @@ export function SalesWorkspaceView() {
           productId: p.productId,
           quantity: p.quantity,
           soldByStaffId: p.soldByStaffId || undefined,
+          appliedCustomerMembershipId: p.membershipOptOut
+            ? null
+            : p.appliedCustomerMembershipId || undefined,
         })),
         subscriptionLines: catalogSubLines.map((line) => ({
           ...line,
@@ -1008,7 +1012,12 @@ export function SalesWorkspaceView() {
           performedByStaffId: s.performedByStaffId || undefined,
           appliedSubscriptionId: s.isCoveredBySubscription
             ? s.appliedSubscriptionId || undefined
-            : undefined,
+            : null,
+          appliedCustomerMembershipId: s.isCoveredBySubscription
+            ? undefined
+            : s.membershipOptOut
+              ? null
+              : s.appliedCustomerMembershipId || undefined,
         })),
         discountTotal:
           basket.discountTotal > 0 ? basket.discountTotal : undefined,
@@ -2231,6 +2240,7 @@ export function SalesWorkspaceView() {
         <SaleBasketPanel
           onCheckout={handleCheckoutSubmit}
           isSubmitting={createInvoiceMutation.isPending}
+          subscriptionsByService={subscriptionsByService}
         />
       </div>
 

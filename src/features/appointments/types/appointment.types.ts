@@ -44,11 +44,13 @@ export interface AppointmentServiceSnapshot {
   _id?: string;
   id?: string;
   appliedSubscriptionId?: string | null;
+  subscriptionOptOut?: boolean;
   subscriptionCode?: string | null;
   subscriptionPlanName?: string | null;
   isRedeemedViaSubscription?: boolean;
   subscriptionUsageId?: string | null;
   appliedCustomerMembershipId?: string | null;
+  membershipOptOut?: boolean;
   membershipCode?: string | null;
   membershipDiscountAmount?: number;
   membershipDiscountPercentage?: number;
@@ -135,6 +137,7 @@ export interface RegisteredServiceItem {
   serviceId: string;
   customPrice?: number;
   appliedSubscriptionId?: string | null;
+  appliedCustomerMembershipId?: string | null;
 }
 
 export interface CustomServiceItem {
@@ -142,6 +145,7 @@ export interface CustomServiceItem {
   name: string;
   duration: number; // in minutes (1–720)
   price: number; // Customer-agreed price (>= 0)
+  appliedCustomerMembershipId?: string | null;
   _id?: string;
   id?: string;
 }
@@ -155,12 +159,14 @@ export type CreateAppointmentServiceItem =
       serviceId: string;
       customPrice?: number;
       appliedSubscriptionId?: string | null;
+      appliedCustomerMembershipId?: string | null;
     }
   | {
       serviceType: "custom";
       name: string;
       duration: number;
       price: number;
+      appliedCustomerMembershipId?: string | null;
       _id?: string;
       id?: string;
     };
@@ -229,6 +235,7 @@ export interface RegisteredServiceModificationItem {
   serviceId: string;
   customPrice?: number;
   appliedSubscriptionId?: string | null;
+  appliedCustomerMembershipId?: string | null;
 }
 
 export interface CustomServiceModificationItem {
@@ -236,6 +243,7 @@ export interface CustomServiceModificationItem {
   name: string;
   duration: number;
   price: number;
+  appliedCustomerMembershipId?: string | null;
   _id?: string;
   id?: string;
 }

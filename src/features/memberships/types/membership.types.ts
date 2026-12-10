@@ -176,6 +176,22 @@ export interface CreateMembershipPlanPayload {
 
 export type UpdateMembershipPlanPayload = Partial<CreateMembershipPlanPayload>;
 
+export interface ActiveMembershipBenefitItem {
+  membershipId: string;
+  status?: CustomerMembershipStatus;
+  membershipCode?: string;
+  planSnapshot?: {
+    name?: string;
+    tier?: string;
+    price?: number;
+    validityMonths?: number;
+    benefits?: MembershipBenefits;
+  };
+  startDate?: string;
+  endDate?: string;
+  permittedBranchIds?: string[];
+}
+
 export interface CustomerActiveBenefits {
   hasActiveMembership: boolean;
   membershipId: string | null;
@@ -191,6 +207,7 @@ export interface CustomerActiveBenefits {
   startDate?: string;
   endDate?: string;
   permittedBranchIds?: string[];
+  activeMemberships?: ActiveMembershipBenefitItem[];
 }
 
 export interface QueryMembershipPlansParams {

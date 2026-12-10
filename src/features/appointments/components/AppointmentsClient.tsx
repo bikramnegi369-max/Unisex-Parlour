@@ -706,8 +706,17 @@ export function AppointmentsClient() {
               });
               toast.success(`Appointment started early for ${appt.customer?.name || "Customer"}.`);
             } catch (err: unknown) {
-              const msg = (err as Error)?.message || "Failed to start appointment.";
-              toast.error(msg);
+              const axiosError = err as { response?: { data?: { errorCode?: string } } };
+              const errorCode = axiosError.response?.data?.errorCode;
+              const startErrorMessages: Record<string, string> = {
+                STAFF_REQUIRED_TO_START: "Please assign a staff member before starting this service.",
+                INVALID_STATUS_TRANSITION: "This appointment cannot be started from its current status.",
+                TERMINAL_APPOINTMENT_STATUS: "This appointment is already closed and cannot be modified.",
+              };
+              toast.error(
+                (errorCode && startErrorMessages[errorCode]) ||
+                  "Unable to start appointment. Please check the appointment details and try again."
+              );
             }
           }}
           onQuickWalkIn={
@@ -853,8 +862,17 @@ export function AppointmentsClient() {
             setIsDetailsOpen(false);
             toast.success(`Service started for ${appt.customer?.name || "Customer"}.`);
           } catch (err: unknown) {
-            const msg = (err as Error)?.message || "Failed to start appointment.";
-            toast.error(msg);
+            const axiosError = err as { response?: { data?: { errorCode?: string } } };
+            const errorCode = axiosError.response?.data?.errorCode;
+            const startErrorMessages: Record<string, string> = {
+              STAFF_REQUIRED_TO_START: "Please assign a staff member before starting this service.",
+              INVALID_STATUS_TRANSITION: "This appointment cannot be started from its current status.",
+              TERMINAL_APPOINTMENT_STATUS: "This appointment is already closed and cannot be modified.",
+            };
+            toast.error(
+              (errorCode && startErrorMessages[errorCode]) ||
+                "Unable to start appointment. Please check the appointment details and try again."
+            );
           }
         }}
         canEdit={canEdit}

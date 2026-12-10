@@ -117,21 +117,35 @@ export const useCustomerMembership = (id: string) => {
   });
 };
 
+function invalidateMembershipLifecycleCaches(
+  queryClient: ReturnType<typeof useQueryClient>,
+  membershipId: string,
+) {
+  queryClient.invalidateQueries({ queryKey: [...membershipKeys.all, "customer-memberships"] });
+  queryClient.invalidateQueries({ queryKey: membershipKeys.customerMembership(membershipId) });
+  queryClient.invalidateQueries({ queryKey: [...membershipKeys.all, "customer-benefits"] });
+  queryClient.invalidateQueries({ queryKey: [...membershipKeys.all, "purchase-group"] });
+  queryClient.invalidateQueries({ queryKey: [...membershipKeys.all, "reports"] });
+  queryClient.invalidateQueries({ queryKey: ["appointments"] });
+  queryClient.invalidateQueries({ queryKey: ["appointment"] });
+  queryClient.invalidateQueries({ queryKey: ["checkout-queue"] });
+  queryClient.invalidateQueries({ queryKey: ["billing"] });
+  queryClient.invalidateQueries({ queryKey: ["invoices"] });
+  queryClient.invalidateQueries({ queryKey: ["invoice"] });
+  queryClient.invalidateQueries({ queryKey: ["customers"] });
+  broadcastCrossTabInvalidation("memberships");
+  broadcastCrossTabInvalidation("appointments");
+  broadcastCrossTabInvalidation("invoices");
+  broadcastCrossTabInvalidation("customers");
+}
+
 export const useCancelBeneficiaryMembership = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
       cancelBeneficiaryMembership(id, reason),
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: [...membershipKeys.all, "customer-memberships"] });
-      queryClient.invalidateQueries({ queryKey: membershipKeys.customerMembership(variables.id) });
-      queryClient.invalidateQueries({ queryKey: [...membershipKeys.all, "reports"] });
-      queryClient.invalidateQueries({ queryKey: ["appointments"] });
-      queryClient.invalidateQueries({ queryKey: ["billing"] });
-      queryClient.invalidateQueries({ queryKey: ["invoices"] });
-      queryClient.invalidateQueries({ queryKey: ["customers"] });
-      broadcastCrossTabInvalidation("appointments");
-      broadcastCrossTabInvalidation("invoices");
+      invalidateMembershipLifecycleCaches(queryClient, variables.id);
     },
   });
 };
@@ -142,15 +156,7 @@ export const useSuspendBeneficiaryMembership = () => {
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
       suspendBeneficiaryMembership(id, reason),
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: [...membershipKeys.all, "customer-memberships"] });
-      queryClient.invalidateQueries({ queryKey: membershipKeys.customerMembership(variables.id) });
-      queryClient.invalidateQueries({ queryKey: [...membershipKeys.all, "reports"] });
-      queryClient.invalidateQueries({ queryKey: ["appointments"] });
-      queryClient.invalidateQueries({ queryKey: ["billing"] });
-      queryClient.invalidateQueries({ queryKey: ["invoices"] });
-      queryClient.invalidateQueries({ queryKey: ["customers"] });
-      broadcastCrossTabInvalidation("appointments");
-      broadcastCrossTabInvalidation("invoices");
+      invalidateMembershipLifecycleCaches(queryClient, variables.id);
     },
   });
 };
@@ -160,9 +166,7 @@ export const useReactivateBeneficiaryMembership = () => {
   return useMutation({
     mutationFn: (id: string) => reactivateBeneficiaryMembership(id),
     onSuccess: (_, id) => {
-      queryClient.invalidateQueries({ queryKey: [...membershipKeys.all, "customer-memberships"] });
-      queryClient.invalidateQueries({ queryKey: membershipKeys.customerMembership(id) });
-      queryClient.invalidateQueries({ queryKey: [...membershipKeys.all, "reports"] });
+      invalidateMembershipLifecycleCaches(queryClient, id);
     },
   });
 };
@@ -204,10 +208,8 @@ export const useAddBeneficiaryToMembership = () => {
     }) =>
       addBeneficiaryToMembership(membershipId, { customerId, benefitsOverride }),
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: [...membershipKeys.all, "customer-memberships"] });
-      queryClient.invalidateQueries({ queryKey: membershipKeys.customerMembership(variables.membershipId) });
+      invalidateMembershipLifecycleCaches(queryClient, variables.membershipId);
       queryClient.invalidateQueries({ queryKey: membershipKeys.purchaseGroup(variables.membershipId) });
-      queryClient.invalidateQueries({ queryKey: [...membershipKeys.all, "reports"] });
     },
   });
 };
@@ -240,7 +242,16 @@ export const useSellMembership = () => {
         }
       }
       queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["invoice"] });
+      queryClient.invalidateQueries({ queryKey: ["billing"] });
+      queryClient.invalidateQueries({ queryKey: ["customers"] });
       queryClient.invalidateQueries({ queryKey: ["appointments"] });
+      queryClient.invalidateQueries({ queryKey: ["appointment"] });
+      queryClient.invalidateQueries({ queryKey: ["checkout-queue"] });
+      broadcastCrossTabInvalidation("memberships");
+      broadcastCrossTabInvalidation("appointments");
+      broadcastCrossTabInvalidation("invoices");
+      broadcastCrossTabInvalidation("customers");
     },
   });
 };

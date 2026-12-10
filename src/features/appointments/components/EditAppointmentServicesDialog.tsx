@@ -44,6 +44,7 @@ import { useSubscriptions } from "@/features/subscriptions/hooks/useSubscription
 import { useCustomerActiveBenefits } from "@/features/memberships/hooks/useMemberships";
 import { isServiceEligibleForMembershipBenefits } from "@/features/memberships/utils/membershipEligibility";
 import type { Subscription } from "@/features/subscriptions/types/subscription.types";
+import type { ActiveMembershipBenefitItem } from "@/features/memberships/types/membership.types";
 import type {
   Appointment,
   ServiceModificationItem,
@@ -105,22 +106,23 @@ export function EditAppointmentServicesDialog({
     appointment?.branchId,
   );
 
-  // Build remaining quota map per serviceId across active customer subscriptions
+  // Build remaining quota map per serviceId across active customer subscriptions (sorted by earliest expiration FIFO)
   const appointmentBranchId = appointment?.branchId;
   const subscriptionQuotaByService = useMemo(() => {
-    const map = new Map<
+    const candidatesMap = new Map<
       string,
-      {
+      Array<{
         subscriptionId: string;
         subscriptionCode: string;
         planName?: string;
         total: number;
         used: number;
         remaining: number;
+        endDate?: string;
         paymentStatus?: string;
         amountDue?: number;
         isRedeemable: boolean;
-      }
+      }>
     >();
 
     for (const sub of activeCustomerSubscriptions) {
@@ -166,25 +168,79 @@ export function EditAppointmentServicesDialog({
 
       for (const ent of candidateEntitlements) {
         const isRedeemable = ent.isRedeemable !== false;
-        const remaining = ent.totalQuantity - (ent.usedQuantity || 0);
+        const remaining =
+          ent.remainingQuantity !== undefined
+            ? ent.remainingQuantity
+            : ent.totalQuantity - (ent.usedQuantity || 0);
         if (remaining > 0 && isRedeemable) {
-          const current = map.get(ent.serviceId);
-          if (!current || remaining > current.remaining) {
-            map.set(ent.serviceId, {
-              subscriptionId: sub.id,
-              subscriptionCode: sub.subscriptionCode,
-              planName,
-              total: ent.totalQuantity,
-              used: ent.usedQuantity || 0,
-              remaining,
-              paymentStatus: sub.paymentStatus,
-              amountDue: sub.amountDue,
-              isRedeemable,
-            });
-          }
+          const list = candidatesMap.get(ent.serviceId) || [];
+          list.push({
+            subscriptionId: sub.id,
+            subscriptionCode: sub.subscriptionCode,
+            planName,
+            total: ent.totalQuantity,
+            used: ent.usedQuantity || 0,
+            remaining,
+            endDate: sub.endDate,
+            paymentStatus: sub.paymentStatus,
+            amountDue: sub.amountDue,
+            isRedeemable,
+          });
+          candidatesMap.set(ent.serviceId, list);
         }
       }
     }
+
+    const map = new Map<
+      string,
+      {
+        subscriptionId: string;
+        subscriptionCode: string;
+        planName?: string;
+        total: number;
+        used: number;
+        remaining: number;
+        paymentStatus?: string;
+        amountDue?: number;
+        isRedeemable: boolean;
+        candidates: Array<{
+          subscriptionId: string;
+          subscriptionCode: string;
+          planName?: string;
+          total: number;
+          used: number;
+          remaining: number;
+          endDate?: string;
+          paymentStatus?: string;
+          amountDue?: number;
+          isRedeemable: boolean;
+        }>;
+      }
+    >();
+
+    candidatesMap.forEach((candidates, serviceId) => {
+      candidates.sort((a, b) => {
+        const timeA = a.endDate ? new Date(a.endDate).getTime() : Infinity;
+        const timeB = b.endDate ? new Date(b.endDate).getTime() : Infinity;
+        return timeA - timeB;
+      });
+      if (candidates.length > 0) {
+        const primary = candidates[0];
+        map.set(serviceId, {
+          subscriptionId: primary.subscriptionId,
+          subscriptionCode: primary.subscriptionCode,
+          planName: primary.planName,
+          total: candidates.reduce((s, c) => s + c.total, 0),
+          used: candidates.reduce((s, c) => s + c.used, 0),
+          remaining: candidates.reduce((s, c) => s + c.remaining, 0),
+          paymentStatus: primary.paymentStatus,
+          amountDue: primary.amountDue,
+          isRedeemable: primary.isRedeemable,
+          candidates,
+        });
+      }
+    });
+
     return map;
   }, [activeCustomerSubscriptions, appointmentBranchId, customerId]);
 
@@ -209,6 +265,7 @@ export function EditAppointmentServicesDialog({
       price: number;
       customPrice?: number;
       appliedSubscriptionId?: string | null;
+      appliedCustomerMembershipId?: string | null;
       isRedeemedViaSubscription?: boolean;
       serviceType?: "registered" | "custom";
       isCustom?: boolean;
@@ -269,7 +326,12 @@ export function EditAppointmentServicesDialog({
             basePrice: s.price,
             price: s.price,
             customPrice: s.price, // Preserve customer-agreed price snapshot
-            appliedSubscriptionId: isCustom ? null : s.appliedSubscriptionId,
+            appliedSubscriptionId: isCustom
+              ? null
+              : (s.appliedSubscriptionId ?? null),
+            appliedCustomerMembershipId: s.membershipOptOut
+              ? null
+              : (s.appliedCustomerMembershipId ?? undefined),
             isRedeemedViaSubscription: isCustom
               ? false
               : s.isRedeemedViaSubscription,
@@ -424,6 +486,49 @@ export function EditAppointmentServicesDialog({
     [selectedLines],
   );
 
+  const activeMembershipOptions = useMemo<ActiveMembershipBenefitItem[]>(() => {
+    if (
+      activeMembershipBenefits?.activeMemberships &&
+      activeMembershipBenefits.activeMemberships.length > 0
+    ) {
+      return activeMembershipBenefits.activeMemberships;
+    }
+    if (
+      activeMembershipBenefits?.hasActiveMembership &&
+      activeMembershipBenefits.membershipId
+    ) {
+      return [
+        {
+          membershipId: activeMembershipBenefits.membershipId,
+          status: activeMembershipBenefits.status,
+          membershipCode: activeMembershipBenefits.membershipCode,
+          planSnapshot: activeMembershipBenefits.planSnapshot,
+          startDate: activeMembershipBenefits.startDate,
+          endDate: activeMembershipBenefits.endDate,
+          permittedBranchIds: activeMembershipBenefits.permittedBranchIds,
+        },
+      ];
+    }
+    return [];
+  }, [activeMembershipBenefits]);
+
+  const getEligibleMembershipsForLine = React.useCallback(
+    (serviceId?: string | null, isCustom = false): ActiveMembershipBenefitItem[] => {
+      const srvObj = serviceId
+        ? allServices.find((s) => s.id === serviceId) || { id: serviceId }
+        : undefined;
+      return activeMembershipOptions.filter((m) => {
+        const benefits = m.planSnapshot?.benefits;
+        const pct = benefits?.serviceDiscountPercentage || 0;
+        if (pct <= 0) return false;
+        if (isCustom) return true;
+        if (!srvObj) return false;
+        return isServiceEligibleForMembershipBenefits(srvObj, benefits);
+      });
+    },
+    [activeMembershipOptions, allServices],
+  );
+
   const draftTotals = useMemo(() => {
     let gross = 0;
     let subscriptionDeduction = 0;
@@ -431,35 +536,33 @@ export function EditAppointmentServicesDialog({
     let coveredCount = 0;
     let memberDiscountedCount = 0;
 
-    const memBenefits = activeMembershipBenefits?.hasActiveMembership
-      ? activeMembershipBenefits.planSnapshot?.benefits
-      : null;
-    const memDiscountPct = memBenefits?.serviceDiscountPercentage || 0;
-
     for (const l of selectedLines) {
       const lineCost = l.customPrice ?? l.price ?? 0;
       gross += lineCost;
       if (l.appliedSubscriptionId || l.isRedeemedViaSubscription) {
         subscriptionDeduction += lineCost;
         coveredCount += 1;
-      } else if (memBenefits && memDiscountPct > 0) {
+      } else if (l.appliedCustomerMembershipId !== null) {
         const isCustomLine = Boolean(
           l.isCustom || l.serviceType === "custom" || !l.serviceId,
         );
-        if (isCustomLine) {
-          // Custom services receive membership benefit if the plan includes a general service discount
-          const discountAmt = Math.round((lineCost * memDiscountPct) / 100);
+        const eligibleMems = getEligibleMembershipsForLine(
+          l.serviceId,
+          isCustomLine,
+        );
+        const chosenMem =
+          l.appliedCustomerMembershipId &&
+          l.appliedCustomerMembershipId !== "auto"
+            ? eligibleMems.find(
+                (m) => m.membershipId === l.appliedCustomerMembershipId,
+              ) || null
+            : eligibleMems[0] || null;
+        const pct =
+          chosenMem?.planSnapshot?.benefits?.serviceDiscountPercentage || 0;
+        if (pct > 0) {
+          const discountAmt = Math.round((lineCost * pct) / 100);
           membershipDeduction += discountAmt;
           memberDiscountedCount += 1;
-        } else {
-          const srvObj = l.serviceId
-            ? allServices.find((s) => s.id === l.serviceId) || { id: l.serviceId }
-            : undefined;
-          if (srvObj && isServiceEligibleForMembershipBenefits(srvObj, memBenefits)) {
-            const discountAmt = Math.round((lineCost * memDiscountPct) / 100);
-            membershipDeduction += discountAmt;
-            memberDiscountedCount += 1;
-          }
         }
       }
     }
@@ -472,7 +575,7 @@ export function EditAppointmentServicesDialog({
       coveredCount,
       memberDiscountedCount,
     };
-  }, [selectedLines, activeMembershipBenefits, allServices]);
+  }, [selectedLines, getEligibleMembershipsForLine]);
 
   const draftTotalPrice = draftTotals.netPayable;
 
@@ -490,6 +593,9 @@ export function EditAppointmentServicesDialog({
     const subQuota = subscriptionQuotaByService.get(srv.id);
     const defaultSubId =
       subQuota && subQuota.remaining > 0 ? subQuota.subscriptionId : undefined;
+    const eligibleMems = getEligibleMembershipsForLine(srv.id, false);
+    const defaultMemId =
+      eligibleMems.length > 0 ? eligibleMems[0].membershipId : undefined;
 
     setSelectedLines((prev) => [
       ...prev,
@@ -501,6 +607,7 @@ export function EditAppointmentServicesDialog({
         price: srv.pricing?.basePrice ?? 0,
         customPrice: srv.pricing?.basePrice ?? 0,
         appliedSubscriptionId: defaultSubId || null,
+        appliedCustomerMembershipId: defaultMemId,
         isRedeemedViaSubscription: false,
       },
     ]);
@@ -510,6 +617,38 @@ export function EditAppointmentServicesDialog({
 
   const handleRemoveService = (index: number) => {
     setSelectedLines((prev) => prev.filter((_, i) => i !== index));
+    setPreviewData(null);
+  };
+
+  const handleSelectSubscriptionForLine = (
+    index: number,
+    subId: string | null,
+  ) => {
+    setSelectedLines((prev) =>
+      prev.map((line, i) => {
+        if (i !== index) return line;
+        return {
+          ...line,
+          appliedSubscriptionId: subId,
+        };
+      }),
+    );
+    setPreviewData(null);
+  };
+
+  const handleSelectMembershipForLine = (
+    index: number,
+    membershipId: string | null,
+  ) => {
+    setSelectedLines((prev) =>
+      prev.map((line, i) => {
+        if (i !== index) return line;
+        return {
+          ...line,
+          appliedCustomerMembershipId: membershipId,
+        };
+      }),
+    );
     setPreviewData(null);
   };
 
@@ -590,6 +729,7 @@ export function EditAppointmentServicesDialog({
       return;
     }
 
+    const eligibleCustomMems = getEligibleMembershipsForLine(null, true);
     const newCustomLine = {
       serviceType: "custom" as const,
       isCustom: true,
@@ -599,6 +739,10 @@ export function EditAppointmentServicesDialog({
       price: priceNum,
       customPrice: priceNum,
       appliedSubscriptionId: null,
+      appliedCustomerMembershipId:
+        eligibleCustomMems.length > 0
+          ? eligibleCustomMems[0].membershipId
+          : undefined,
       isRedeemedViaSubscription: false,
       id: `custom_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     };
@@ -628,6 +772,10 @@ export function EditAppointmentServicesDialog({
             Math.min(720, Math.round(Number(l.duration) || 1)),
           ),
           price: Math.max(0, Number(l.customPrice ?? l.price) || 0),
+          appliedCustomerMembershipId:
+            l.appliedCustomerMembershipId === undefined
+              ? undefined
+              : l.appliedCustomerMembershipId,
           _id: l._id,
           id: l.id,
         };
@@ -636,7 +784,12 @@ export function EditAppointmentServicesDialog({
         serviceType: "registered" as const,
         serviceId: l.serviceId!,
         customPrice: l.customPrice !== undefined ? l.customPrice : l.basePrice,
-        appliedSubscriptionId: l.appliedSubscriptionId || undefined,
+        // Preserve explicit null (opt-out) so backend never retains or auto-applies
+        appliedSubscriptionId: l.appliedSubscriptionId ?? null,
+        appliedCustomerMembershipId:
+          l.appliedCustomerMembershipId === undefined
+            ? undefined
+            : l.appliedCustomerMembershipId,
       };
     });
   };
@@ -1116,27 +1269,27 @@ export function EditAppointmentServicesDialog({
                     !line.serviceId,
                   );
 
-                  const memBenefits = activeMembershipBenefits?.hasActiveMembership
-                    ? activeMembershipBenefits.planSnapshot?.benefits
-                    : null;
-                  const memDiscountPct = memBenefits?.serviceDiscountPercentage || 0;
-                  const srvObj = line.serviceId
-                    ? allServices.find((s) => s.id === line.serviceId) || {
-                        id: line.serviceId,
-                      }
-                    : undefined;
-                  const isMemEligible =
-                    !isCovered &&
-                    Boolean(
-                      memBenefits &&
-                        memDiscountPct > 0 &&
-                        (isCustomLine ||
-                          (srvObj &&
-                            isServiceEligibleForMembershipBenefits(
-                              srvObj,
-                              memBenefits,
-                            ))),
-                    );
+                  const eligibleMems = getEligibleMembershipsForLine(
+                    line.serviceId,
+                    isCustomLine,
+                  );
+                  const chosenMem =
+                    !isCovered && line.appliedCustomerMembershipId !== null
+                      ? line.appliedCustomerMembershipId &&
+                        line.appliedCustomerMembershipId !== "auto"
+                        ? eligibleMems.find(
+                            (m) =>
+                              m.membershipId ===
+                              line.appliedCustomerMembershipId,
+                          ) || null
+                        : eligibleMems[0] || null
+                      : null;
+                  const memDiscountPct =
+                    chosenMem?.planSnapshot?.benefits
+                      ?.serviceDiscountPercentage || 0;
+                  const isMemEligible = Boolean(
+                    !isCovered && chosenMem && memDiscountPct > 0,
+                  );
                   const memDiscountAmt = isMemEligible
                     ? Math.round(
                         ((line.customPrice ?? line.price ?? 0) * memDiscountPct) /
@@ -1187,14 +1340,63 @@ export function EditAppointmentServicesDialog({
                                   )}
                                 </span>
                               </div>
+                            ) : subQuota && subQuota.candidates.length > 1 ? (
+                              <div className="relative inline-flex items-center">
+                                <select
+                                  value={line.appliedSubscriptionId || ""}
+                                  disabled={isTerminal || !canEdit}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    handleSelectSubscriptionForLine(
+                                      idx,
+                                      val ? val : null,
+                                    );
+                                  }}
+                                  className={`h-6 text-[11px] font-semibold rounded-full border px-2.5 pr-6 appearance-none cursor-pointer transition-colors ${
+                                    isCovered
+                                      ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-800 dark:text-emerald-200"
+                                      : "bg-muted/40 border-border text-muted-foreground hover:border-border/80"
+                                  }`}
+                                >
+                                  <option value="">
+                                    No Plan (Standard Billing)
+                                  </option>
+                                  <option value="auto">
+                                    ⚡ Auto: Earliest Expiring (
+                                    {subQuota.remaining} left)
+                                  </option>
+                                  {subQuota.candidates.map((cand) => (
+                                    <option
+                                      key={cand.subscriptionId}
+                                      value={cand.subscriptionId}
+                                    >
+                                      {cand.subscriptionCode} ({cand.remaining}/
+                                      {cand.total} left)
+                                    </option>
+                                  ))}
+                                </select>
+                                <ChevronDown className="h-3 w-3 absolute right-2 pointer-events-none text-muted-foreground" />
+                              </div>
                             ) : isCovered ? (
                               <div className="inline-flex items-center gap-1.5 flex-nowrap shrink-0">
                                 <span className="h-6 inline-flex items-center gap-1.5 px-2.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border border-emerald-500/30 whitespace-nowrap shadow-2xs shrink-0">
                                   <Sparkles className="h-3 w-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                   <span>Plan Applied</span>
-                                  {subQuota?.subscriptionCode && (
+                                  {(subQuota?.candidates.find(
+                                    (c) =>
+                                      c.subscriptionId ===
+                                      line.appliedSubscriptionId,
+                                  )?.subscriptionCode ||
+                                    subQuota?.subscriptionCode) && (
                                     <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold opacity-90">
-                                      [{subQuota.subscriptionCode}]
+                                      [
+                                      {subQuota?.candidates.find(
+                                        (c) =>
+                                          c.subscriptionId ===
+                                          line.appliedSubscriptionId,
+                                      )?.subscriptionCode ||
+                                        subQuota?.subscriptionCode}
+                                      ]
                                     </span>
                                   )}
                                   {subQuota && (
@@ -1264,12 +1466,80 @@ export function EditAppointmentServicesDialog({
                               </div>
                             ) : null)}
 
-                          {!isCovered && isMemEligible && (
+                          {!isCovered && eligibleMems.length > 0 && (
                             <div className="inline-flex items-center gap-1.5 flex-nowrap shrink-0">
-                              <span className="h-6 inline-flex items-center gap-1.5 px-2.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-500/30 whitespace-nowrap shadow-2xs shrink-0">
-                                <Sparkles className="h-3 w-3 text-amber-600 dark:text-amber-400 shrink-0" />
-                                <span>Member Privilege (-{memDiscountPct}%)</span>
-                              </span>
+                              {eligibleMems.length > 1 ? (
+                                <div className="relative inline-flex items-center">
+                                  <select
+                                    value={line.appliedCustomerMembershipId ?? ""}
+                                    disabled={isTerminal || !canEdit}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      handleSelectMembershipForLine(
+                                        idx,
+                                        val ? val : null,
+                                      );
+                                    }}
+                                    className={`h-6 text-[11px] font-semibold rounded-full border px-2.5 pr-6 appearance-none cursor-pointer transition-colors ${
+                                      isMemEligible
+                                        ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-200"
+                                        : "bg-muted/40 border-border text-muted-foreground hover:border-border/80"
+                                    }`}
+                                  >
+                                    <option value="">
+                                      No Membership (Standard Billing)
+                                    </option>
+                                    <option value="auto">
+                                      ⚡ Auto: Best Eligible (
+                                      {eligibleMems[0]?.planSnapshot?.benefits
+                                        ?.serviceDiscountPercentage || 0}
+                                      % off)
+                                    </option>
+                                    {eligibleMems.map((m) => (
+                                      <option
+                                        key={m.membershipId}
+                                        value={m.membershipId}
+                                      >
+                                        {m.membershipCode ||
+                                          m.planSnapshot?.name ||
+                                          "Membership"}{" "}
+                                        (-
+                                        {m.planSnapshot?.benefits
+                                          ?.serviceDiscountPercentage || 0}
+                                        %)
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <ChevronDown className="h-3 w-3 absolute right-2 pointer-events-none text-muted-foreground" />
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isTerminal || !canEdit}
+                                  onClick={() => {
+                                    const singleMem = eligibleMems[0];
+                                    if (!singleMem) return;
+                                    handleSelectMembershipForLine(
+                                      idx,
+                                      isMemEligible
+                                        ? null
+                                        : singleMem.membershipId,
+                                    );
+                                  }}
+                                  className={`h-6 inline-flex items-center gap-1.5 px-2.5 rounded-full text-[11px] font-bold border whitespace-nowrap shadow-2xs shrink-0 cursor-pointer transition-colors ${
+                                    isMemEligible
+                                      ? "bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/30 hover:bg-amber-500/25"
+                                      : "bg-muted/40 text-muted-foreground border-border hover:bg-muted/60"
+                                  }`}
+                                >
+                                  <Sparkles className="h-3 w-3 shrink-0" />
+                                  <span>
+                                    {isMemEligible
+                                      ? `Member Privilege (-${memDiscountPct}%)`
+                                      : `Apply Member (-${eligibleMems[0]?.planSnapshot?.benefits?.serviceDiscountPercentage || 0}%)`}
+                                  </span>
+                                </button>
+                              )}
                             </div>
                           )}
                         </div>

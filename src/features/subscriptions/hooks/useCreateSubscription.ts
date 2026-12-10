@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { broadcastCrossTabInvalidation } from "@/lib/api/crossTabSync";
 import { createSubscription } from "../api/subscriptions.api";
 import type { CreateSubscriptionPayload } from "../types/subscription.types";
+import { invalidateSubscriptionBenefitCaches } from "../utils/invalidateSubscriptionCancellationCaches";
 
 export type CreateSubscriptionMutationInput =
   | CreateSubscriptionPayload
@@ -17,24 +17,8 @@ export function useCreateSubscription() {
       }
       return createSubscription(input as CreateSubscriptionPayload);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        predicate: (query) => {
-          const key = query.queryKey[0];
-          return (
-            key === "subscriptions" ||
-            key === "invoices" ||
-            key === "invoice" ||
-            key === "customers" ||
-            key === "customer" ||
-            key === "appointments" ||
-            key === "appointment"
-          );
-        },
-      });
-      broadcastCrossTabInvalidation("subscriptions");
-      broadcastCrossTabInvalidation("invoices");
-      broadcastCrossTabInvalidation("appointments");
+    onSuccess: (created) => {
+      invalidateSubscriptionBenefitCaches(queryClient, created?.id);
     },
   });
 }

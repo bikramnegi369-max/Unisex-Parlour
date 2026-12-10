@@ -29,6 +29,17 @@ export function CancelMembershipDialog({
 
   const beneficiaryName = membership.customer?.name || "Customer";
   const planName = membership.planSnapshot?.name || "Membership";
+  const invoicePaymentStatus =
+    (membership as unknown as { invoice?: { paymentStatus?: string; amountPaid?: number; invoiceNumber?: string }; paymentStatus?: string }).invoice?.paymentStatus ||
+    (membership as unknown as { paymentStatus?: string }).paymentStatus;
+  const invoiceAmountPaid =
+    (membership as unknown as { invoice?: { amountPaid?: number } }).invoice?.amountPaid ?? 0;
+  const invoiceNumber =
+    (membership as unknown as { invoice?: { invoiceNumber?: string } }).invoice?.invoiceNumber;
+  const isBlockedByPaidInvoice =
+    invoiceAmountPaid > 0 ||
+    invoicePaymentStatus === "partial" ||
+    invoicePaymentStatus === "paid";
 
   const handleClose = () => {
     if (isLoading) return;
@@ -69,6 +80,22 @@ export function CancelMembershipDialog({
           </div>
         </div>
 
+        {isBlockedByPaidInvoice && (
+          <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-lg flex gap-3 text-amber-800 dark:text-amber-200">
+            <AlertTriangle className="shrink-0 h-5 w-5 mt-0.5 text-amber-600 dark:text-amber-400" />
+            <div className="text-xs space-y-1">
+              <p className="font-semibold">
+                Cancellation Blocked: Linked Invoice Has Recorded Payments
+              </p>
+              <p className="opacity-90 leading-relaxed">
+                {invoiceNumber ? `Invoice ${invoiceNumber}` : "The linked invoice"} is currently{" "}
+                <span className="font-semibold uppercase">{invoicePaymentStatus || "paid"}</span>.
+                Void or refund all payments on the associated invoice first before cancelling this membership.
+              </p>
+            </div>
+          </div>
+        )}
+
         <div className="space-y-1.5">
           <label
             htmlFor="cancel-membership-reason"
@@ -103,7 +130,7 @@ export function CancelMembershipDialog({
           <Button
             type="submit"
             variant="destructive"
-            disabled={isLoading}
+            disabled={isLoading || isBlockedByPaidInvoice}
             className="flex items-center gap-2"
           >
             {isLoading ? (

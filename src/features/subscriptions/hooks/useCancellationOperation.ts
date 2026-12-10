@@ -2,10 +2,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { hasPermission } from "@/lib/permissions";
-import { broadcastCrossTabInvalidation } from "@/lib/api/crossTabSync";
 import { SUBSCRIPTIONS_CONFIG } from "../config/subscriptions.config";
 import { getCancellationOperation } from "../api/subscriptions.api";
 import type { CancellationOperationData } from "../types/subscription.types";
+import { invalidateSubscriptionCancellationCaches } from "../utils/invalidateSubscriptionCancellationCaches";
 
 export function useCancellationOperation(
   subscriptionId: string,
@@ -36,28 +36,7 @@ export function useCancellationOperation(
         invalidatedRef.current !== operationId
       ) {
         invalidatedRef.current = operationId || null;
-        queryClient.invalidateQueries({
-          queryKey: ["subscriptions", "detail", subscriptionId],
-        });
-        queryClient.invalidateQueries({
-          queryKey: ["subscriptions", "usage", subscriptionId],
-        });
-        queryClient.invalidateQueries({
-          queryKey: ["subscriptions", "list"],
-        });
-        queryClient.invalidateQueries({
-          queryKey: ["appointments"],
-        });
-        queryClient.invalidateQueries({
-          queryKey: ["invoices"],
-        });
-        queryClient.invalidateQueries({
-          queryKey: ["customers"],
-        });
-
-        broadcastCrossTabInvalidation("subscriptions");
-        broadcastCrossTabInvalidation("appointments");
-        broadcastCrossTabInvalidation("invoices");
+        invalidateSubscriptionCancellationCaches(queryClient, subscriptionId);
       }
       return data;
     },

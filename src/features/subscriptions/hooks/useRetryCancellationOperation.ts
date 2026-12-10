@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { retryCancellationOperation } from "../api/subscriptions.api";
 import type { CancellationOperationData } from "../types/subscription.types";
+import { invalidateSubscriptionCancellationCaches } from "../utils/invalidateSubscriptionCancellationCaches";
 
 interface RetryCancellationOperationVariables {
   subscriptionId: string;
@@ -21,6 +22,9 @@ export function useRetryCancellationOperation() {
       queryClient.invalidateQueries({
         queryKey: ["subscriptions", "cancel-operations", subscriptionId, operationId],
       });
+      if (data.status === "completed") {
+        invalidateSubscriptionCancellationCaches(queryClient, subscriptionId);
+      }
     },
   });
 }

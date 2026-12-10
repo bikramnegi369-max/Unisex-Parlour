@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import type { Customer } from "../types/customer.types";
 import { formatAddress } from "../types/customer.types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +19,12 @@ import {
   Receipt,
   ArrowRight,
   CreditCard,
+  Database,
+  Server,
+  Layers,
+  Copy,
+  Check,
+  Clock,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -41,6 +47,18 @@ export function CustomerOverview({
   visitedBranchNames,
   onNavigateToBilling,
 }: CustomerOverviewProps) {
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const copyToClipboard = (value: string, key: string) => {
+    if (!value || value === "—") return;
+    navigator.clipboard?.writeText(value);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(null), 1800);
+  };
+
+  const recordId = customer.id || (customer as { _id?: string })._id || "—";
+  const orgId = customer.organizationId || "—";
+
   const { data: invoicesData, isLoading: isLoadingInvoices } = useInvoices({
     customerId: customer.id,
     limit: 5,
@@ -420,6 +438,129 @@ export function CustomerOverview({
                   No skin sensitivities recorded
                 </p>
               )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 6. Enterprise System & Audit Metadata Card */}
+      <Card className="border border-border/80 shadow-sm overflow-hidden bg-card">
+        <CardHeader className="border-b border-border/80 bg-muted/20 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <CardTitle className="text-sm font-bold flex items-center gap-2 text-foreground">
+                <Database size={16} className="text-primary" />
+                Enterprise System & Audit Metadata
+              </CardTitle>
+              <p className="text-xs text-muted-foreground">
+                Production database identifiers, tenant partition scopes, and immutable audit timestamps.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge
+                variant="outline"
+                className="bg-primary/5 text-primary border-primary/20 font-mono text-[11px]"
+              >
+                Multi-Tenant Scoped
+              </Badge>
+              <Badge
+                variant={customer.isDeleted ? "destructive" : "outline"}
+                className={`font-mono text-[11px] ${
+                  !customer.isDeleted
+                    ? "text-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800"
+                    : ""
+                }`}
+              >
+                {customer.isDeleted ? "Soft Deleted" : "Active DB Entity"}
+              </Badge>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="p-6 space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="p-3.5 rounded-xl border border-border/70 bg-muted/10 space-y-2">
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span className="text-[10px] uppercase font-bold tracking-wider flex items-center gap-1.5">
+                  <Server size={13} className="text-primary" />
+                  Database Record ID
+                </span>
+                <Badge variant="outline" className="text-[10px] font-mono px-1.5 py-0">
+                  ObjectId
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <span className="font-mono text-xs font-semibold text-foreground truncate select-all" title={recordId}>
+                  {recordId}
+                </span>
+                {recordId !== "—" && (
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(recordId, "meta-recordId")}
+                    className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
+                    title="Copy Record ID"
+                  >
+                    {copiedKey === "meta-recordId" ? (
+                      <Check size={14} className="text-emerald-500" />
+                    ) : (
+                      <Copy size={14} />
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl border border-border/70 bg-muted/10 space-y-2">
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span className="text-[10px] uppercase font-bold tracking-wider flex items-center gap-1.5">
+                  <Layers size={13} className="text-primary" />
+                  Organization Tenant ID
+                </span>
+                <Badge variant="outline" className="text-[10px] font-mono px-1.5 py-0">
+                  Partition
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <span className="font-mono text-xs font-semibold text-foreground truncate select-all" title={orgId}>
+                  {orgId}
+                </span>
+                {orgId !== "—" && (
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(orgId, "meta-orgId")}
+                    className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
+                    title="Copy Organization ID"
+                  >
+                    {copiedKey === "meta-orgId" ? (
+                      <Check size={14} className="text-emerald-500" />
+                    ) : (
+                      <Copy size={14} />
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl border border-border/70 bg-muted/10 space-y-2">
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span className="text-[10px] uppercase font-bold tracking-wider flex items-center gap-1.5">
+                  <Clock size={13} className="text-primary" />
+                  Audit Timestamps
+                </span>
+              </div>
+              <div className="space-y-1 text-xs">
+                <div className="flex justify-between gap-2">
+                  <span className="text-muted-foreground">Created:</span>
+                  <span className="font-mono font-medium">
+                    {customer.createdAt ? formatDate(customer.createdAt, "dd MMM yyyy, hh:mm a") : "—"}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-muted-foreground">Updated:</span>
+                  <span className="font-mono font-medium">
+                    {customer.updatedAt ? formatDate(customer.updatedAt, "dd MMM yyyy, hh:mm a") : "—"}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </CardContent>
