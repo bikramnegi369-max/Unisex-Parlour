@@ -202,12 +202,7 @@ export function ManageMembershipBeneficiariesDialog({
           </div>
 
           {/* Capacity Badge & Refresh */}
-          <div className="flex items-center gap-3">
-            <SyncButton
-              isSyncing={isFetching}
-              onSync={() => refetch()}
-              label="Sync"
-            />
+          <div className="flex items-center gap-3 shrink-0">
             <div className="text-right">
               <span className="text-[11px] text-muted-foreground block font-medium">
                 Capacity Usage
@@ -224,6 +219,12 @@ export function ManageMembershipBeneficiariesDialog({
                 </span>
               </div>
             </div>
+            <div className="h-7 w-px bg-border/60" aria-hidden="true" />
+            <SyncButton
+              isSyncing={isFetching}
+              onSync={() => refetch()}
+              label="Sync"
+            />
           </div>
         </div>
 

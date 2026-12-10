@@ -217,7 +217,15 @@ export function CustomerMembershipDetailsModal({
     }
   };
 
-  const activeInvoiceRef = activeMember.invoiceId ?? membership.invoiceId;
+  const activeInvoiceRef =
+    (typeof activeMember.invoiceId === "object" && activeMember.invoiceId !== null
+      ? activeMember.invoiceId
+      : null) ??
+    (typeof membership.invoiceId === "object" && membership.invoiceId !== null
+      ? membership.invoiceId
+      : null) ??
+    activeMember.invoiceId ??
+    membership.invoiceId;
   const invoiceObj =
     typeof activeInvoiceRef === "object" && activeInvoiceRef !== null
       ? activeInvoiceRef

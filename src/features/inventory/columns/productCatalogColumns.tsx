@@ -23,8 +23,8 @@ export const buildProductCatalogColumns = ({
     cell: ({ row }) => {
       const p = row.original;
       return (
-        <div className="min-w-44">
-          <div className="font-semibold text-foreground text-sm">{p.name}</div>
+        <div className="min-w-44 whitespace-nowrap">
+          <div className="font-semibold text-foreground text-sm whitespace-nowrap">{p.name}</div>
         </div>
       );
     },

@@ -1159,7 +1159,7 @@ export function SalesWorkspaceView() {
               placeholder={`Search ${activeTab}...`}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-8 pl-8 pr-7 text-xs bg-background rounded-lg border-border focus-visible:ring-1 transition-all"
+              className="h-9 pl-8 pr-7 text-xs bg-background rounded-lg border-border focus-visible:ring-1 transition-all"
             />
             {searchQuery && (
               <button

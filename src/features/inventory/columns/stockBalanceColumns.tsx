@@ -31,11 +31,11 @@ export const buildStockBalanceColumns = ({
     cell: ({ row }) => {
       const item = row.original;
       return (
-        <div className="min-w-48">
-          <div className="font-semibold text-foreground text-sm">
+        <div className="min-w-48 whitespace-nowrap">
+          <div className="font-semibold text-foreground text-sm whitespace-nowrap">
             {item.product?.name || "Unknown Product"}
           </div>
-          <div className="text-[11px] font-mono text-muted-foreground flex items-center gap-1.5 mt-0.5">
+          <div className="text-[11px] font-mono text-muted-foreground flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
             <span>SKU: {item.product?.sku || "—"}</span>
           </div>
         </div>
@@ -48,8 +48,8 @@ export const buildStockBalanceColumns = ({
     cell: ({ row }) => {
       const item = row.original;
       return (
-        <div className="space-y-1 min-w-36">
-          <div className="text-xs text-foreground font-medium">
+        <div className="space-y-1 min-w-36 whitespace-nowrap">
+          <div className="text-xs text-foreground font-medium whitespace-nowrap">
             {item.product?.category || "General"}
           </div>
           {item.product?.usageType && (
@@ -66,29 +66,40 @@ export const buildStockBalanceColumns = ({
       const item = row.original;
       const available = Math.max(0, item.onHand - (item.allocated ?? 0));
       return (
-        <div className="text-right min-w-36">
-          <span className="font-bold text-foreground text-sm">
-            {item.onHand}
-          </span>{" "}
-          <span className="text-[11px] text-muted-foreground font-normal">
-            {item.product?.stockUnit || "units"}
-          </span>
-          <div className="text-[11px] text-muted-foreground mt-0.5 space-x-1">
-            <span title="Salon Consumables">Cons: {item.onHandConsumables ?? 0}</span>
-            <span>•</span>
-            <span title="Retail Products">Ret: {item.onHandRetail ?? 0}</span>
+        <div className="text-right min-w-44 space-y-1">
+          <div className="tabular-nums">
+            <span className="font-bold text-foreground text-sm">
+              {item.onHand}
+            </span>{" "}
+            <span className="text-[11px] text-muted-foreground font-normal">
+              {item.product?.stockUnit || "units"}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-1 text-[10px] tabular-nums">
+            <span
+              className="px-1.5 py-0.5 rounded bg-muted/70 text-muted-foreground"
+              title="Salon Consumables"
+            >
+              Consumables: {item.onHandConsumables ?? 0}
+            </span>
+            <span
+              className="px-1.5 py-0.5 rounded bg-muted/70 text-muted-foreground"
+              title="Retail Products"
+            >
+              Retail: {item.onHandRetail ?? 0}
+            </span>
             {(item.onHandUnallocated ?? 0) > 0 && (
-              <>
-                <span>•</span>
-                <span className="text-amber-600 dark:text-amber-400 font-medium" title="Unallocated remainder">
-                  Unalloc: {item.onHandUnallocated}
-                </span>
-              </>
+              <span
+                className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-medium"
+                title="Unallocated remainder"
+              >
+                Unallocated: {item.onHandUnallocated}
+              </span>
             )}
           </div>
           {item.allocated > 0 && (
-            <div className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
-              ({available} avail / {item.allocated} res)
+            <div className="text-[10px] text-amber-600 dark:text-amber-400 font-medium tabular-nums">
+              {available} available · {item.allocated} reserved
             </div>
           )}
         </div>
