@@ -308,7 +308,7 @@ export function SubscriptionDetailsPage({ id }: SubscriptionDetailsPageProps) {
               </Button>
             )}
 
-            {canEdit && (
+            {canEdit && subscription.status !== "cancelled" && (
               <Button
                 type="button"
                 variant="outline"
