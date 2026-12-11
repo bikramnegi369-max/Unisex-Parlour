@@ -84,7 +84,7 @@ export default function FinancialTransactionsRegister() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
               <Calendar className="h-4 w-4 text-primary" />
               <Input
                 type="date"
@@ -93,7 +93,7 @@ export default function FinancialTransactionsRegister() {
                   setStartDate(e.target.value);
                   setPage(1);
                 }}
-                className="h-8 w-32 text-xs font-mono"
+                className="h-8 w-36.25 shrink-0 px-2 text-xs font-mono [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:ml-auto [&::-webkit-calendar-picker-indicator]:p-0"
               />
               <span className="text-xs text-muted-foreground">to</span>
               <Input
@@ -103,7 +103,7 @@ export default function FinancialTransactionsRegister() {
                   setEndDate(e.target.value);
                   setPage(1);
                 }}
-                className="h-8 w-32 text-xs font-mono"
+                className="h-8 w-36.25 shrink-0 px-2 text-xs font-mono [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:ml-auto [&::-webkit-calendar-picker-indicator]:p-0"
               />
             </div>
 
