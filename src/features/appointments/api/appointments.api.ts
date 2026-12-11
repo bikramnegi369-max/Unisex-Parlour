@@ -231,6 +231,8 @@ export const normalizeAppointment = (raw: Record<string, unknown>): Appointment 
     cancelledAt,
     reminder: raw.reminder as AppointmentReminder | undefined,
     pricing: raw.pricing as AppointmentPricing | undefined,
+    invoiceId: (raw.invoiceId as string) || undefined,
+    invoice: raw.invoice as Appointment["invoice"] | undefined,
     createdAt: (raw.createdAt as string) || "",
     updatedAt: (raw.updatedAt as string) || "",
   };

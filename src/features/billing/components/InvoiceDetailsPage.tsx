@@ -63,6 +63,7 @@ import {
   getWalkInFulfillmentStatus,
 } from "../api/billing.api";
 import { useSubscriptions } from "@/features/subscriptions/hooks/useSubscriptions";
+import { useCustomerMemberships } from "@/features/memberships/hooks/useMemberships";
 import type { InvoiceLineItem, AppliedDiscount } from "../types/billing.types";
 import { StaffAttributionSelect } from "@/features/employees/components/StaffAttributionSelect";
 import {
@@ -158,6 +159,10 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
     { customerId: customerId || undefined, limit: 50 },
     { enabled: Boolean(customerId) },
   );
+  const { data: customerMembershipsData } = useCustomerMemberships(
+    { customerId: customerId || undefined, limit: 50 },
+    { enabled: Boolean(customerId) },
+  );
   const walkInFulfillmentQuery = useQuery({
     queryKey: ["incentives", "fulfillment", invoice?.id, invoice?.branchId],
     queryFn: () => getWalkInFulfillmentStatus(invoice!.id, invoice!.branchId),
@@ -186,6 +191,16 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
     }
     return map;
   }, [customerSubsData]);
+
+  const membershipMap = React.useMemo(() => {
+    const map = new Map<string, { code: string; id: string }>();
+    if (customerMembershipsData?.data) {
+      for (const m of customerMembershipsData.data) {
+        map.set(m.id, { code: m.membershipCode, id: m.id });
+      }
+    }
+    return map;
+  }, [customerMembershipsData]);
 
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
@@ -376,28 +391,6 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
             Membership ({item.membershipTierSnapshot || "VIP"})
           </Badge>
         )}
-        {item.isDiscountedByMembership && (
-          item.appliedCustomerMembershipId ? (
-            <Link
-              href={`/memberships?membershipId=${item.appliedCustomerMembershipId}`}
-              className="inline-flex items-center gap-1 text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25 hover:bg-amber-500/20 px-1.5 py-0.5 rounded-md font-medium transition-colors"
-              title="View applied membership details"
-            >
-              <span>
-                Member Benefit: -{formatCurrency(item.membershipDiscountAmount || 0)}
-              </span>
-              <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-            </Link>
-          ) : (
-            <Badge
-              variant="outline"
-              className="text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20 px-1.5 py-0"
-            >
-              Member Benefit: -
-              {formatCurrency(item.membershipDiscountAmount || 0)}
-            </Badge>
-          )
-        )}
         {item.sku && (
           <span className="text-[11px] text-muted-foreground font-mono">
             SKU: {item.sku}
@@ -457,7 +450,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
         </div>
       )}
 
-      {(isRedeemed || hasLineDiscounts) && (
+      {(isRedeemed || item.isDiscountedByMembership || hasLineDiscounts) && (
         <div className="flex items-center gap-2 flex-wrap">
           {isRedeemed && (
             <div className="inline-flex items-center gap-1.5 text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md">
@@ -477,6 +470,33 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
               </span>
             </div>
           )}
+
+          {item.isDiscountedByMembership && (() => {
+            const memId = item.appliedCustomerMembershipId;
+            const memCode = memId
+              ? membershipMap.get(memId)?.code || `#${memId.slice(-6)}`
+              : null;
+            return memId ? (
+              <Link
+                href={`/memberships?membershipId=${memId}`}
+                className="inline-flex items-center gap-1.5 text-[10px] text-amber-700 dark:text-amber-300 font-semibold bg-amber-500/10 border border-amber-500/25 hover:bg-amber-500/20 px-2 py-0.5 rounded-md transition-colors"
+                title="View applied membership details"
+              >
+                <span>
+                  Member Benefit ({memCode}): -
+                  {formatCurrency(item.membershipDiscountAmount || 0)}
+                </span>
+                <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+              </Link>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 text-[10px] text-amber-700 dark:text-amber-300 font-semibold bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md">
+                <span>
+                  Member Benefit: -
+                  {formatCurrency(item.membershipDiscountAmount || 0)}
+                </span>
+              </div>
+            );
+          })()}
 
           {hasLineDiscounts &&
             itemDiscounts.map((disc, dIdx) => (
@@ -1107,7 +1127,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                   Unit Price
                 </th>
                 <th className="py-3 px-4 text-right w-32 whitespace-nowrap">
-                  Sub. Waived
+                  Benefit / Waived
                 </th>
                 <th className="py-3 px-4 text-right w-36 whitespace-nowrap">
                   Customer Payable
@@ -1184,7 +1204,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                       )}
                     </td>
 
-                    {/* Subscription Waived Amount */}
+                    {/* Subscription / Membership Benefit */}
                     <td className="py-3.5 px-4 text-right align-middle whitespace-nowrap">
                       {subCoveredAmount > 0 ? (
                         <div className="space-y-0.5">
@@ -1195,8 +1215,17 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                             100% Waived
                           </span>
                         </div>
+                      ) : (item.membershipDiscountAmount || 0) > 0 ? (
+                        <div className="space-y-0.5">
+                          <span className="text-amber-600 dark:text-amber-400 font-bold font-mono text-xs sm:text-sm block">
+                            -{formatCurrency(item.membershipDiscountAmount || 0)}
+                          </span>
+                          <span className="text-[10px] text-amber-600/80 font-medium block">
+                            Member Benefit
+                          </span>
+                        </div>
                       ) : (
-                        <span className="text-muted-foreground/50 text-xs font-mono">
+                        <span className="text-muted-foreground/40 font-mono">
                           —
                         </span>
                       )}
@@ -1365,13 +1394,21 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                   </div>
                   <div>
                     <span className="text-[10px] text-muted-foreground uppercase tracking-wider block font-medium">
-                      Sub. Waived
+                      Benefit / Waived
                     </span>
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400 font-mono">
-                      {subCoveredAmount > 0
-                        ? `-${formatCurrency(subCoveredAmount)}`
-                        : "—"}
-                    </span>
+                    {subCoveredAmount > 0 ? (
+                      <span className="font-semibold text-emerald-600 dark:text-emerald-400 font-mono">
+                        -{formatCurrency(subCoveredAmount)}
+                      </span>
+                    ) : (item.membershipDiscountAmount || 0) > 0 ? (
+                      <span className="font-semibold text-amber-600 dark:text-amber-400 font-mono">
+                        -{formatCurrency(item.membershipDiscountAmount || 0)}
+                      </span>
+                    ) : (
+                      <span className="font-semibold text-muted-foreground/50 font-mono">
+                        —
+                      </span>
+                    )}
                   </div>
                   <div className="text-right">
                     <span className="text-[10px] text-muted-foreground uppercase tracking-wider block font-medium">

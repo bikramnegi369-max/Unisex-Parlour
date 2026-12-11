@@ -363,32 +363,59 @@ export function AppointmentDetailsDialog({
                 <span>Complete Appointment</span>
               </Button>
             )}
-            {canCheckout && appointment.status === "completed" && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  const payload = buildBasketAppointmentPayload(
-                    appointment,
-                    (appliedSubId) =>
-                      appliedSubId
-                        ? subscriptionMap.get(appliedSubId)?.code || null
-                        : null,
-                  );
-                  dispatch(setBasketAppointment(payload));
-                  toast.info(
-                    `Appointment #${payload.appointmentCode} loaded into Sales Register.`,
-                  );
-                  onClose();
-                  router.push("/billing/sales/new");
-                }}
-                className="h-9 px-4 text-xs font-semibold gap-1.5 cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
-                title="Open appointment in Unified Sales Workspace for checkout"
-              >
-                <CreditCard className="h-4 w-4" />
-                <span>POS Checkout</span>
-              </Button>
-            )}
+            {canCheckout && appointment.status === "completed" && (() => {
+              const existingInvoiceId =
+                appointment.invoiceId || appointment.invoice?.id;
+              const hasActiveInvoice =
+                Boolean(existingInvoiceId) &&
+                appointment.invoice?.status !== "void" &&
+                appointment.invoice?.status !== "cancelled";
+
+              if (hasActiveInvoice && existingInvoiceId) {
+                return (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      onClose();
+                      router.push(`/billing/${existingInvoiceId}`);
+                    }}
+                    className="h-9 px-4 text-xs font-semibold gap-1.5 cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                    title="View generated invoice for this appointment"
+                  >
+                    <Receipt className="h-4 w-4" />
+                    <span>View Invoice</span>
+                  </Button>
+                );
+              }
+
+              return (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    const payload = buildBasketAppointmentPayload(
+                      appointment,
+                      (appliedSubId) =>
+                        appliedSubId
+                          ? subscriptionMap.get(appliedSubId)?.code || null
+                          : null,
+                    );
+                    dispatch(setBasketAppointment(payload));
+                    toast.info(
+                      `Appointment #${payload.appointmentCode} loaded into Sales Register.`,
+                    );
+                    onClose();
+                    router.push("/billing/sales/new");
+                  }}
+                  className="h-9 px-4 text-xs font-semibold gap-1.5 cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
+                  title="Open appointment in Unified Sales Workspace for checkout"
+                >
+                  <CreditCard className="h-4 w-4" />
+                  <span>POS Checkout</span>
+                </Button>
+              );
+            })()}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -1663,8 +1690,14 @@ export function AppointmentDetailsDialog({
                 </Button>
               )}
 
-            {/* PRIMARY CTA: Completed -> Open in Sales Register */}
-            {canCheckout && appointment.status === "completed" && (
+            {/* PRIMARY CTA: Completed -> Open in Sales Register (or View Invoice if already billed) */}
+            {canCheckout &&
+              appointment.status === "completed" &&
+              !(
+                (appointment.invoiceId || appointment.invoice?.id) &&
+                appointment.invoice?.status !== "void" &&
+                appointment.invoice?.status !== "cancelled"
+              ) && (
               <Button
                 variant="default"
                 size="sm"

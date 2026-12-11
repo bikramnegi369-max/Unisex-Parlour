@@ -609,9 +609,18 @@ export function SalesWorkspaceView() {
         return;
       }
 
-      toast.error(
-        err instanceof Error ? err.message : "Failed to create invoice",
-      );
+      const rawMsg = axiosError.response?.data?.message || "";
+      if (
+        axiosError.response?.status === 400 &&
+        rawMsg.includes("already exists for this appointment")
+      ) {
+        toast.error(
+          "An active invoice already exists for this appointment. Please open the existing invoice instead.",
+        );
+        return;
+      }
+
+      toast.error("Failed to create invoice. Please try again.");
     }
   };
 
@@ -795,9 +804,18 @@ export function SalesWorkspaceView() {
         return;
       }
 
-      toast.error(
-        err instanceof Error ? err.message : "Failed to create invoice",
-      );
+      const rawMsg = axiosError.response?.data?.message || "";
+      if (
+        axiosError.response?.status === 400 &&
+        rawMsg.includes("already exists for this appointment")
+      ) {
+        toast.error(
+          "An active invoice already exists for this appointment. Please open the existing invoice instead.",
+        );
+        return;
+      }
+
+      toast.error("Failed to create invoice. Please try again.");
     }
   };
 
@@ -1057,9 +1075,18 @@ export function SalesWorkspaceView() {
         return;
       }
 
-      toast.error(
-        err instanceof Error ? err.message : "Failed to create invoice",
-      );
+      const rawMsg = axiosError.response?.data?.message || "";
+      if (
+        axiosError.response?.status === 400 &&
+        rawMsg.includes("already exists for this appointment")
+      ) {
+        toast.error(
+          "An active invoice already exists for this appointment. Please open the existing invoice instead.",
+        );
+        return;
+      }
+
+      toast.error("Failed to create invoice. Please try again.");
     }
   };
 
