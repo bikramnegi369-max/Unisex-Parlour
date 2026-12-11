@@ -304,9 +304,22 @@ export function CalculationBreakdownDialog({
               <span className="font-mono">₹{calc.totalGrossPay.toLocaleString()}</span>
             </h4>
             <div className="text-xs space-y-1.5 pt-1">
-              <div className="flex justify-between py-1 border-b">
-                <span className="text-muted-foreground">Prorated Base Salary</span>
-                <span className="font-mono font-medium">₹{calc.grossBaseSalary.toLocaleString()}</span>
+              <div className="py-1 border-b space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Prorated Base Salary</span>
+                  <span className="font-mono font-medium">₹{calc.grossBaseSalary.toLocaleString()}</span>
+                </div>
+                {(calc.unpaidLeaveDeduction > 0 || (record.attendanceSummarySnapshot?.unpaidLeaveDays || 0) > 0) && (
+                  <div className="flex justify-between items-center pl-3 text-[11px] text-muted-foreground/80">
+                    <span>
+                      ↳ Unpaid Leave (LOP): {record.attendanceSummarySnapshot?.unpaidLeaveDays || 0} day
+                      {(record.attendanceSummarySnapshot?.unpaidLeaveDays || 0) === 1 ? "" : "s"} (already excluded from base)
+                    </span>
+                    <span className="font-mono tabular-nums">
+                      ₹{calc.unpaidLeaveDeduction.toLocaleString()}
+                    </span>
+                  </div>
+                )}
               </div>
               {(structure.allowances || []).map((a, i) => (
                 <div key={i} className="flex justify-between py-1 border-b">
@@ -389,18 +402,16 @@ export function CalculationBreakdownDialog({
               <span className="font-mono">-₹{calc.totalDeductions.toLocaleString()}</span>
             </h4>
             <div className="text-xs space-y-1.5 pt-1">
-              <div className="flex justify-between py-1 border-b">
-                <span className="text-muted-foreground">Unpaid Leave (LOP)</span>
-                <span className="font-mono font-medium text-red-500">
-                  -₹{calc.unpaidLeaveDeduction.toLocaleString()}
-                </span>
-              </div>
-              {(structure.deductions || []).map((d, i) => (
-                <div key={i} className="flex justify-between py-1 border-b">
-                  <span className="text-muted-foreground">{d.name}</span>
-                  <span className="font-mono font-medium text-red-500">-₹{d.amount.toLocaleString()}</span>
-                </div>
-              ))}
+              {(structure.deductions || []).length === 0 ? (
+                <div className="py-1 text-muted-foreground/80">No fixed deductions</div>
+              ) : (
+                (structure.deductions || []).map((d, i) => (
+                  <div key={i} className="flex justify-between py-1 border-b">
+                    <span className="text-muted-foreground">{d.name}</span>
+                    <span className="font-mono font-medium text-red-500">-₹{d.amount.toLocaleString()}</span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
