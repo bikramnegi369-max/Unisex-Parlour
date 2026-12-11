@@ -117,7 +117,7 @@ export default function ExpenseList({
       {!hideHeader && (
         <PageHeaderBanner
           title="Operational Expenses & Cash Drawer"
-          description="Record salon branch operational costs, track cash drawer funding, reconcile supplier invoices, and manage approvals."
+          description="Record direct salon branch operational costs, track cash drawer funding, and manage approvals."
           icon={Receipt}
           actions={
             <div className="flex flex-wrap items-center gap-2.5">

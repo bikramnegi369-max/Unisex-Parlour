@@ -60,6 +60,7 @@ export const supplierInvoiceFormSchema = z.object({
   invoiceDate: z.string().min(1, "Invoice date is required"),
   dueDate: z.string().min(1, "Due date is required"),
   totalAmount: z.number().positive("Total amount must be greater than zero"),
+  invoiceType: z.enum(["inventory_stock", "operating_expense"]).optional(),
   notes: z.string().trim().optional(),
 });
 
@@ -70,7 +71,7 @@ export const supplierPaymentFormSchema = z.object({
   supplierInvoiceId: z.string().min(1, "Invoice is required"),
   branchId: z.string().optional(),
   amount: z.number().positive("Amount must be greater than zero"),
-  paymentMethod: z.enum(["cash", "card", "bank_transfer", "upi", "other"]),
+  paymentMethod: z.enum(["petty_cash", "cash", "card", "bank_transfer", "upi", "other"]),
   referenceNote: z.string().trim().optional(),
   paymentDate: z.string().min(1, "Payment date is required"),
 });

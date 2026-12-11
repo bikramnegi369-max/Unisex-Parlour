@@ -864,7 +864,8 @@ export default function SupplierInvoicesView() {
               >
                 <option value="bank_transfer">Bank Transfer / NEFT</option>
                 <option value="upi">UPI / QR</option>
-                <option value="cash">Cash</option>
+                <option value="petty_cash">Branch Petty Cash Drawer</option>
+                <option value="cash">Cash (External / Till)</option>
                 <option value="card">Card</option>
                 <option value="other">Other</option>
               </select>
