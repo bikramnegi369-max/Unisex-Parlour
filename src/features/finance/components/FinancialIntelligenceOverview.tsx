@@ -165,7 +165,7 @@ export default function FinancialIntelligenceOverview() {
         <div className="p-4 rounded-2xl bg-linear-to-br from-primary/10 via-card to-card border border-primary/25 shadow-xs space-y-1">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-primary flex items-center gap-1.5">
             <TrendingUp className="h-3.5 w-3.5" />
-            Operating Result (Before Stock COGS)
+            Operating Result (After Stock Consumption / COGS)
           </span>
           <div className="text-2xl font-bold font-mono tracking-tight text-foreground flex items-baseline gap-2">
             <span>{formatCurrency(operatingResult)}</span>

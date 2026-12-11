@@ -97,11 +97,11 @@ export default function ProfitabilityView() {
         <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
         <div className="space-y-1">
           <span className="font-bold">
-            Statement of Operating Results (Before Stock Consumption)
+            Statement of Operating Results (After Stock Consumption / COGS)
           </span>
           <p className="text-muted-foreground text-xs leading-relaxed">
             {report?.costCoverageNotice ||
-              "Operating Result reflects Net Invoiced Revenue minus Approved Operating Expenses and Finalized Gross Payroll. Stock consumption (COGS) is excluded due to lack of batch valuation."}
+              "Operating Result reflects Net Invoiced Revenue minus Stock Consumption (COGS), Approved Operating Expenses, and Finalized Gross Payroll."}
           </p>
         </div>
       </div>

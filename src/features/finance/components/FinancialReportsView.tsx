@@ -275,8 +275,7 @@ export default function FinancialReportsView() {
               <div className="space-y-4">
                 <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl p-3 text-xs text-amber-900 dark:text-amber-200">
                   <strong>Notice:</strong> Operating Result reflects Net Revenue minus Operating
-                  Overhead and Finalized Gross Payroll. Stock consumption (COGS) is excluded due to lack
-                  of batch valuation.
+                  Overhead, Stock Consumption (COGS), and Finalized Gross Payroll.
                 </div>
 
                 <div className="overflow-x-auto">

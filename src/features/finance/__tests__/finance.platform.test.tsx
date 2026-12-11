@@ -85,7 +85,7 @@ vi.mock("../hooks", async () => {
       data: {
         period: { startDate: "2026-11-01", endDate: "2026-11-30", timezone: "Asia/Kolkata" },
         costCoverageNotice:
-          "Operating Result reflects Net Revenue minus Approved Operating Expenses and Finalized Gross Payroll. Stock consumption (COGS) is excluded due to lack of batch valuation.",
+          "Operating Result reflects Net Revenue minus Stock Consumption (COGS), Approved Operating Expenses, and Finalized Gross Payroll.",
         grossRevenue: 100000,
         refunds: 2000,
         netRevenue: 98000,
@@ -355,9 +355,9 @@ describe("Finance Platform UI Components & Mentorship Coverage", () => {
     it("renders Statement of Operating Results, cost coverage notice, and margin %", () => {
       renderWithClient(<ProfitabilityView />);
       expect(
-        screen.getByText("Statement of Operating Results (Before Stock Consumption)")
+        screen.getByText("Statement of Operating Results (After Stock Consumption / COGS)")
       ).toBeInTheDocument();
-      expect(screen.getByText(/Stock consumption \(COGS\) is excluded/i)).toBeInTheDocument();
+      expect(screen.getByText(/minus Stock Consumption \(COGS\)/i)).toBeInTheDocument();
       expect(screen.getByText("Operating Margin:")).toBeInTheDocument();
       expect(screen.getByText("52.04%")).toBeInTheDocument();
     });

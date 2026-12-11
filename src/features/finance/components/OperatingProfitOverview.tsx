@@ -259,7 +259,7 @@ export default function OperatingProfitOverview() {
             {/* Operating Profit Total */}
             <div className="flex items-center justify-between py-3.5 bg-primary/10 border border-primary/20 px-4 rounded-xl font-bold text-sm text-foreground">
               <div className="space-y-0.5">
-                <div>Operating Result (Before Stock Consumption)</div>
+                <div>Operating Result (After Stock Consumption / COGS)</div>
                 <div className="text-[11px] font-normal text-muted-foreground">
                   Operating Margin: {marginPct}%
                 </div>
