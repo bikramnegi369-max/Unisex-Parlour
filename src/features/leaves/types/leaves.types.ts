@@ -5,6 +5,7 @@ export type LeaveSubmittedFor = "self" | string;
 export interface Leave {
   id: string;
   branchId: string;
+  branchName?: string | null;
   staffId: string;
   name: string;
   leaveCode: string;
@@ -71,6 +72,8 @@ export interface LeaveConflictAppointment {
   appointmentCode: string;
   customerName: string;
   customerId?: string;
+  branchId?: string | null;
+  branchName?: string | null;
   serviceNames: string[];
   startTime: string; // HH:mm or ISO
   endTime: string;   // HH:mm or ISO

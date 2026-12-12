@@ -29,6 +29,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Plus, CalendarOff, AlertTriangle } from "lucide-react";
 import type { Leave, CreateLeavePayload, UpdateLeavePayload } from "../types/leaves.types";
+import type { LeaveApiScope } from "../api/leaves.api";
 
 export default function LeaveList() {
   const router = useRouter();
@@ -37,6 +38,7 @@ export default function LeaveList() {
 
   const { user } = useAuth();
   const { isAllBranchesSelected, currentBranch } = useBranchContext();
+  const isOrgWideUser = user?.hasOrgWideAccess === true;
 
   const canCreate = hasPermission(user, "employees.leaves.view");
 
@@ -52,6 +54,9 @@ export default function LeaveList() {
   const staffIdParam = searchParams.get("staffId") || "";
   const startDateParam = searchParams.get("startDate") || "";
   const endDateParam = searchParams.get("endDate") || "";
+  const scopeParam = searchParams.get("scope");
+  const effectiveScope: LeaveApiScope =
+    isAllBranchesSelected || (isOrgWideUser && scopeParam === "all") ? "all" : "current";
 
   // Local state for search/inputs
   const [search, setSearch] = useState(searchQueryParam);
@@ -93,7 +98,7 @@ export default function LeaveList() {
     endDate: endDateParam || undefined,
   };
 
-  const { data, isLoading, error, refetch } = useLeaves(queryParams);
+  const { data, isLoading, error, refetch } = useLeaves(queryParams, { scope: effectiveScope });
 
   // Debounce search
   useEffect(() => {
@@ -142,9 +147,11 @@ export default function LeaveList() {
   // Action callbacks
   const handleView = useCallback(
     (leave: Leave) => {
-      router.push(`/leaves/${leave.id}`);
+      router.push(
+        effectiveScope === "all" ? `/leaves/${leave.id}?scope=all` : `/leaves/${leave.id}`
+      );
     },
-    [router]
+    [router, effectiveScope]
   );
 
   const handleEdit = useCallback((leave: Leave) => {
@@ -183,7 +190,7 @@ export default function LeaveList() {
   const handleEditSubmit = (payload: CreateLeavePayload | UpdateLeavePayload) => {
     if (!activeLeave) return;
     updateMutation.mutate(
-      { id: activeLeave.id, payload: payload as UpdateLeavePayload },
+      { id: activeLeave.id, payload: payload as UpdateLeavePayload, scope: effectiveScope },
       {
         onSuccess: () => {
           toast.success("Leave request updated successfully.");
@@ -201,7 +208,7 @@ export default function LeaveList() {
   const handleApproveConfirm = (reviewNote: string) => {
     if (!actionLeave) return;
     approveMutation.mutate(
-      { id: actionLeave.id, reviewNote: reviewNote || undefined },
+      { id: actionLeave.id, reviewNote: reviewNote || undefined, scope: effectiveScope },
       {
         onSuccess: () => {
           toast.success("Leave request approved successfully.");
@@ -231,7 +238,7 @@ export default function LeaveList() {
   const handleRejectConfirm = (reviewNote: string) => {
     if (!actionLeave) return;
     rejectMutation.mutate(
-      { id: actionLeave.id, reviewNote },
+      { id: actionLeave.id, reviewNote, scope: effectiveScope },
       {
         onSuccess: () => {
           toast.success("Leave request rejected successfully.");
@@ -248,7 +255,7 @@ export default function LeaveList() {
   const handleCancelConfirm = (cancelReason: string) => {
     if (!actionLeave) return;
     cancelMutation.mutate(
-      { id: actionLeave.id, cancelReason },
+      { id: actionLeave.id, cancelReason, scope: effectiveScope },
       {
         onSuccess: () => {
           toast.success("Leave request cancelled successfully.");
@@ -306,7 +313,12 @@ export default function LeaveList() {
         endDate={endDateParam}
         onEndDateChange={(val) => updateParam("endDate", val)}
         onClear={handleClearFilters}
-        activeScopeName={isAllBranchesSelected ? "All Branches (Consolidated)" : currentBranch?.name || ""}
+        activeScopeName={
+          effectiveScope === "all" ? "All Branches (Consolidated)" : currentBranch?.name || ""
+        }
+        scope={effectiveScope}
+        onScopeChange={(nextScope) => updateParam("scope", nextScope === "all" ? "all" : "")}
+        canToggleOrgScope={isOrgWideUser && !isAllBranchesSelected}
         isRefetching={isLoading}
         totalResults={data?.meta?.total ?? data?.data?.length}
       />
@@ -407,6 +419,7 @@ export default function LeaveList() {
           isSubmitting={approveMutation.isPending}
           leave={actionLeave}
           leaveCode={actionLeave.leaveCode}
+          scope={effectiveScope}
         />
       )}
 

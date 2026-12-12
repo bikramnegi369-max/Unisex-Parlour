@@ -90,7 +90,7 @@ const mixedStaffList: Employee[] = [
   },
 ];
 
-const useEmployeesSpy = vi.fn(() => ({
+const useEmployeesSpy = vi.fn((_params?: unknown) => ({
   data: { data: mixedStaffList },
   isLoading: false,
   isError: false,

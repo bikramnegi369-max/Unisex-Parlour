@@ -54,6 +54,74 @@ export function formatCurrency(
   }
 }
 
+/** Maximum supported monetary amount in paise (₹10 Crore = 10,000,000,000 paise). */
+export const MAX_CASH_REGISTER_PAISE = 10_000_000_000;
+
+/**
+ * Formats an integer paise amount as a currency string without floating-point drift.
+ */
+export function formatPaiseCurrency(
+  paise: number,
+  options?: {
+    currency?: string;
+    locale?: string;
+    minimumFractionDigits?: number;
+    maximumFractionDigits?: number;
+  }
+): string {
+  const safePaise = Number.isFinite(paise) ? Math.round(paise) : 0;
+  return formatCurrency(safePaise / 100, options);
+}
+
+/**
+ * Parses a decimal INR string (e.g. "1250.50") into integer paise using exact
+ * string splitting (no floating-point arithmetic).
+ * Returns null if blank, negative, malformed, or outside [minPaise, maxPaise].
+ */
+export function parseRupeesInputToPaise(
+  raw: string,
+  options?: { minPaise?: number; maxPaise?: number }
+): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (!/^\d{1,9}(\.\d{1,2})?$/.test(trimmed)) return null;
+
+  const [wholePart, fracPart = ""] = trimmed.split(".");
+  const whole = Number(wholePart);
+  const frac = Number(fracPart.padEnd(2, "0"));
+  const paise = whole * 100 + frac;
+
+  if (!Number.isSafeInteger(paise)) return null;
+
+  const minPaise = options?.minPaise ?? 0;
+  const maxPaise = options?.maxPaise ?? MAX_CASH_REGISTER_PAISE;
+  if (paise < minPaise || paise > maxPaise) return null;
+
+  return paise;
+}
+
+/**
+ * Returns today's YYYY-MM-DD business date in the given IANA timezone.
+ */
+export function getBranchTodayDate(timezone?: string | null): string {
+  const tz = timezone?.trim() || "Asia/Kolkata";
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  } catch {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  }
+}
+
 /**
  * Parses date inputs reliably.
  */

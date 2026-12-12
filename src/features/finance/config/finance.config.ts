@@ -13,6 +13,7 @@ export const FINANCE_CONFIG = {
   },
   permissions: {
     view: "finance.view",
+    cashRegisterView: "finance.cash_register.view",
     create: "finance.create",
     edit: "finance.edit",
   },

@@ -185,7 +185,7 @@ vi.mock("@/features/appointments/hooks/useAppointmentMutations", () => ({
   useUpdateAppointmentStatus: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
-const mockUseEmployees = vi.fn(() => ({
+const mockUseEmployees = vi.fn((_params?: unknown, _opts?: unknown) => ({
   data: {
     data: [
       { id: "emp-stylist", name: "Aarti Stylist", designation: "Senior Stylist", staffCode: "STF-01" },

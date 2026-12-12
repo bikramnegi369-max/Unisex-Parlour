@@ -43,6 +43,7 @@ export type PermissionType =
   | "payments.receive"
   | "payments.refund"
   | "finance.view"
+  | "finance.cash_register.view"
   | "finance.create"
   | "finance.edit"
   | "finance.transactions.view"

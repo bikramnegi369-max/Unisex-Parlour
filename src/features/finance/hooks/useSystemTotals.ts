@@ -12,7 +12,8 @@ export function useSystemTotals(businessDate: string, enabled = true) {
     enabled &&
     Boolean(businessDate) &&
     isAuthenticated &&
-    hasPermission(user, "finance.view") &&
+    hasPermission(user, "finance.view") ||
+    hasPermission(user, "finance.cash_register.view") &&
     currentBranchId !== null &&
     currentBranchId !== "all";
 

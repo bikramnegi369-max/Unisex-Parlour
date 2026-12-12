@@ -203,7 +203,7 @@ export function ApplyDiscountDialog({
           (
             (l.lineTotal ?? 0) -
             (l.membershipDiscountAmount ?? 0) -
-            (l.lineDiscountTotal ?? 0) -
+            (l.discountTotal ?? 0) -
             (l.allocatedInvoiceDiscount ?? 0)
           ).toFixed(2),
         ),

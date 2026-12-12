@@ -1,9 +1,11 @@
 "use client";
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { useBranchContext } from "@/hooks/useBranchContext";
 import { hasPermission } from "@/lib/permissions";
+import type { LeaveApiScope } from "../api/leaves.api";
 import {
   useLeave,
   useUpdateLeave,
@@ -47,11 +49,19 @@ interface LeaveDetailsPageProps {
 
 export default function LeaveDetailsPage({ leaveId }: LeaveDetailsPageProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
+  const { isAllBranchesSelected } = useBranchContext();
   const canManage = hasPermission(user, "employees.leaves.manage");
+  const isOrgWideUser = user?.hasOrgWideAccess === true;
+  const effectiveScope: LeaveApiScope =
+    isAllBranchesSelected || (isOrgWideUser && searchParams.get("scope") === "all")
+      ? "all"
+      : "current";
+  const backUrl = effectiveScope === "all" && !isAllBranchesSelected ? "/leaves?scope=all" : "/leaves";
 
   // Fetch leave
-  const { data: leave, isLoading, error } = useLeave(leaveId);
+  const { data: leave, isLoading, error } = useLeave(leaveId, { scope: effectiveScope });
 
   // Mutations
   const updateMutation = useUpdateLeave();
@@ -81,7 +91,7 @@ export default function LeaveDetailsPage({ leaveId }: LeaveDetailsPageProps) {
 
   const handleEditSubmit = (payload: UpdateLeavePayload) => {
     updateMutation.mutate(
-      { id: leaveId, payload },
+      { id: leaveId, payload, scope: effectiveScope },
       {
         onSuccess: () => {
           toast.success("Leave request updated successfully.");
@@ -96,7 +106,7 @@ export default function LeaveDetailsPage({ leaveId }: LeaveDetailsPageProps) {
 
   const handleApproveConfirm = (reviewNote: string) => {
     approveMutation.mutate(
-      { id: leaveId, reviewNote: reviewNote || undefined },
+      { id: leaveId, reviewNote: reviewNote || undefined, scope: effectiveScope },
       {
         onSuccess: () => {
           toast.success("Leave request approved successfully.");
@@ -111,7 +121,7 @@ export default function LeaveDetailsPage({ leaveId }: LeaveDetailsPageProps) {
 
   const handleRejectConfirm = (reviewNote: string) => {
     rejectMutation.mutate(
-      { id: leaveId, reviewNote },
+      { id: leaveId, reviewNote, scope: effectiveScope },
       {
         onSuccess: () => {
           toast.success("Leave request rejected successfully.");
@@ -126,7 +136,7 @@ export default function LeaveDetailsPage({ leaveId }: LeaveDetailsPageProps) {
 
   const handleCancelConfirm = (cancelReason: string) => {
     cancelMutation.mutate(
-      { id: leaveId, cancelReason },
+      { id: leaveId, cancelReason, scope: effectiveScope },
       {
         onSuccess: () => {
           toast.success("Leave request cancelled successfully.");
@@ -152,7 +162,7 @@ export default function LeaveDetailsPage({ leaveId }: LeaveDetailsPageProps) {
       <ErrorState
         title="Leave Request Not Found"
         description="We couldn't find the requested leave record, or you do not have permission to view it."
-        retryAction={{ label: "Go Back", onClick: () => router.push("/leaves") }}
+        retryAction={{ label: "Go Back", onClick: () => router.push(backUrl) }}
       />
     );
   }
@@ -176,7 +186,7 @@ export default function LeaveDetailsPage({ leaveId }: LeaveDetailsPageProps) {
       <div className="flex items-center justify-between">
         <Button
           variant="ghost"
-          onClick={() => router.push("/leaves")}
+          onClick={() => router.push(backUrl)}
           className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
         >
           <ArrowLeft size={14} /> Back to Leaves
@@ -365,6 +375,11 @@ export default function LeaveDetailsPage({ leaveId }: LeaveDetailsPageProps) {
               </div>
               <hr className="border-border/40" />
               <div className="space-y-1">
+                <span className="block text-[10px] uppercase font-bold tracking-wider text-muted-foreground">Requested Branch</span>
+                <span className="font-semibold text-foreground">{leave.branchName || "—"}</span>
+              </div>
+              <hr className="border-border/40" />
+              <div className="space-y-1">
                 <span className="block text-[10px] uppercase font-bold tracking-wider text-muted-foreground">Submitted For</span>
                 <span className="font-semibold text-foreground">
                   {leave.submittedFor}
@@ -410,7 +425,9 @@ export default function LeaveDetailsPage({ leaveId }: LeaveDetailsPageProps) {
         onClose={() => setIsApproveOpen(false)}
         onConfirm={handleApproveConfirm}
         isSubmitting={approveMutation.isPending}
+        leave={leave}
         leaveCode={leave.leaveCode}
+        scope={effectiveScope}
       />
 
       {/* Reject Dialog */}

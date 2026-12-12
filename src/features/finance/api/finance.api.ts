@@ -13,6 +13,15 @@ import {
   AuditHistoryQueryParams,
   ReportQueryParams,
   FinancialReportsSummaryData,
+  CashRegisterStatusResponse,
+  CashRegisterDayClosure,
+  CashRegisterMovement,
+  CashRegisterMovementsResponse,
+  InitializeCashRegisterPayload,
+  OpenCashRegisterPayload,
+  RecordCashMovementPayload,
+  ConfirmCashMovementReceiverPayload,
+  CloseCashRegisterPayload,
 } from "../types/finance.types";
 
 export const financeApi = {
@@ -150,5 +159,121 @@ export const financeApi = {
       responseType: "text",
     });
     return res.data;
+  },
+
+  // ─── Main Cash Register (Integer-Paise Contract) ─────────────────────────
+
+  getCashRegisterStatus: async (businessDate: string) => {
+    const res = await apiClient.get<{
+      success: boolean;
+      data: CashRegisterStatusResponse;
+    }>("/finance/cash-register/status", {
+      branchScope: "current",
+      params: { businessDate },
+    });
+    return res.data.data;
+  },
+
+  initializeCashRegister: async (payload: InitializeCashRegisterPayload) => {
+    const res = await apiClient.post<{
+      success: boolean;
+      data: CashRegisterDayClosure;
+    }>("/finance/cash-register/initialize", payload, {
+      branchScope: "current",
+    });
+    return res.data.data;
+  },
+
+  openCashRegister: async (payload: OpenCashRegisterPayload) => {
+    const res = await apiClient.post<{
+      success: boolean;
+      data: CashRegisterDayClosure;
+    }>("/finance/cash-register/open", payload, {
+      branchScope: "current",
+    });
+    return res.data.data;
+  },
+
+  getCashRegisterMovements: async (businessDate: string) => {
+    const res = await apiClient.get<{
+      success: boolean;
+      data: CashRegisterMovementsResponse;
+    }>("/finance/cash-register/movements", {
+      branchScope: "current",
+      params: { businessDate },
+    });
+    return res.data.data;
+  },
+
+  recordCashMovement: async (payload: RecordCashMovementPayload) => {
+    const res = await apiClient.post<{
+      success: boolean;
+      data: CashRegisterMovement;
+    }>("/finance/cash-register/movements", payload, {
+      branchScope: "current",
+    });
+    return res.data.data;
+  },
+
+  confirmCashMovementReceiver: async (
+    movementId: string,
+    payload: ConfirmCashMovementReceiverPayload
+  ) => {
+    const res = await apiClient.post<{
+      success: boolean;
+      data: CashRegisterMovement;
+      isIdempotentReplay: boolean;
+    }>(
+      `/finance/cash-register/movements/${movementId}/confirm-receiver`,
+      payload,
+      { branchScope: "current" }
+    );
+    return res.data;
+  },
+
+  closeCashRegister: async (payload: CloseCashRegisterPayload) => {
+    const res = await apiClient.post<{
+      success: boolean;
+      data: CashRegisterDayClosure;
+    }>("/finance/cash-register/close", payload, {
+      branchScope: "current",
+    });
+    return res.data.data;
+  },
+
+  returnClosureForCorrection: async (id: string, reason: string) => {
+    const res = await apiClient.post<{
+      success: boolean;
+      data: CashRegisterDayClosure;
+    }>(
+      `/finance/day-closure/${id}/return-for-correction`,
+      { reason },
+      { branchScope: "current" }
+    );
+    return res.data.data;
+  },
+
+  reopenApprovedClosure: async (id: string, reason: string) => {
+    const res = await apiClient.post<{
+      success: boolean;
+      data: CashRegisterDayClosure;
+    }>(
+      `/finance/day-closure/${id}/reopen`,
+      { reason },
+      { branchScope: "current" }
+    );
+    return res.data.data;
+  },
+
+  resolveCarryForwardDrift: async (id: string, resolutionNote: string) => {
+    const res = await apiClient.post<{
+      success: boolean;
+      data: CashRegisterDayClosure;
+    }>(
+      `/finance/day-closure/${id}/resolve-drift`,
+      { resolutionNote },
+      { branchScope: "current" }
+    );
+    return res.data.data;
   },
 };

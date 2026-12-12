@@ -54,6 +54,8 @@ export default function FinanceNavigation({
   const { user } = useAuth();
 
   const canViewFinance = hasPermission(user, "finance.view");
+  const canViewCashRegister =
+    canViewFinance || hasPermission(user, "finance.cash_register.view");
   const canViewExpenses = hasPermission(user, "expenses.view");
   const canViewTransactions =
     hasPermission(user, "finance.transactions.view") || canViewFinance;
@@ -63,44 +65,38 @@ export default function FinanceNavigation({
     canViewFinance;
   const canExportReports =
     hasPermission(user, "finance.reports.export") || canViewFinance;
-  const canCreateOrApproveClosure =
-    hasPermission(user, "finance.create") ||
-    hasPermission(user, "finance.edit");
-
-  // Determine user role profile for focused navigation
-  const isCashier = user?.role === "cashier" || user?.role === "receptionist";
 
   const allNavItems: NavItem[] = [
     {
       key: "overview",
       label: "Financial Overview",
       icon: Layers,
-      isPermitted: canViewFinance && !isCashier,
+      isPermitted: canViewFinance,
     },
     {
       key: "revenue",
       label: "Revenue & Collections",
       icon: CircleDollarSign,
-      isPermitted: canViewFinance || isCashier,
+      isPermitted: canViewFinance,
     },
     {
       key: "expenses",
       label: "Operating Expenses",
       icon: Receipt,
-      isPermitted: canViewExpenses && !isCashier,
+      isPermitted: canViewExpenses,
       badge: pendingApprovalsCount > 0 ? pendingApprovalsCount : undefined,
     },
     {
       key: "petty-cash",
       label: "Petty Cash Drawer",
       icon: Wallet,
-      isPermitted: canViewExpenses && !isCashier,
+      isPermitted: canViewExpenses,
     },
     {
       key: "daily-closing",
       label: "Daily Register Closing",
       icon: Store,
-      isPermitted: canCreateOrApproveClosure || canViewFinance || isCashier,
+      isPermitted: canViewCashRegister,
       badge:
         unreconciledClosuresCount > 0
           ? `${unreconciledClosuresCount} Unreconciled`
@@ -110,37 +106,37 @@ export default function FinanceNavigation({
       key: "payroll",
       label: "Payroll Costs",
       icon: Users,
-      isPermitted: canViewFinance && !isCashier,
+      isPermitted: canViewFinance,
     },
     {
       key: "suppliers",
       label: "Supplier Obligations",
       icon: Truck,
-      isPermitted: canViewFinance && !isCashier,
+      isPermitted: canViewFinance,
     },
     {
       key: "profitability",
       label: "Profitability & Branches",
       icon: TrendingUp,
-      isPermitted: canViewFinance && !isCashier,
+      isPermitted: canViewFinance,
     },
     {
       key: "transactions",
       label: "Financial Transactions",
       icon: ArrowLeftRight,
-      isPermitted: canViewTransactions && !isCashier,
+      isPermitted: canViewTransactions,
     },
     {
       key: "reports",
       label: "Financial Reports",
       icon: FileSpreadsheet,
-      isPermitted: canExportReports && !isCashier,
+      isPermitted: canExportReports,
     },
     {
       key: "audit",
       label: "Audit History",
       icon: History,
-      isPermitted: canViewAudit && !isCashier,
+      isPermitted: canViewAudit,
     },
   ];
 

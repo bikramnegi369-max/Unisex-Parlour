@@ -1228,7 +1228,7 @@ export function SalesWorkspaceView() {
                       basket.appointment?.appointmentId === apt.id;
                     const hasDraft = Boolean(aptWithInvoice.invoiceId);
                     const isCompleted = apt.status === "completed";
-                    const aptDateStr = apt.appointmentDate || "";
+                    const aptDateStr = apt.date || "";
                     const todayStr = new Date().toLocaleDateString("en-CA");
                     const isPastDate = Boolean(aptDateStr && aptDateStr !== todayStr);
 

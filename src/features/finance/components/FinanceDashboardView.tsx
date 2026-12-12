@@ -38,30 +38,41 @@ export default function FinanceDashboardView() {
 
   const canViewFinance = hasPermission(user, "finance.view");
   const canCreateClosure = hasPermission(user, "finance.create");
-  const isCashier = user?.role === "cashier" || user?.role === "receptionist";
-  const isAuditor = user?.role === "auditor";
-  const isExpenseApprover =
-    hasPermission(user, "expenses.update") && !hasPermission(user, "finance.view");
+  const canViewCashRegister =
+    canViewFinance || hasPermission(user, "finance.cash_register.view");
+  const canViewExpenses = hasPermission(user, "expenses.view");
+  const canViewTransactions =
+    canViewFinance || hasPermission(user, "finance.transactions.view");
+  const canViewAudit =
+    canViewFinance ||
+    hasPermission(user, "finance.audit.view") ||
+    hasPermission(user, "logs.view");
+  const canExportReports =
+    canViewFinance || hasPermission(user, "finance.reports.export");
 
   const getDefaultTab = (): FinanceTabKey => {
-    if (isCashier) return "daily-closing";
-    if (isAuditor) return "audit";
-    if (isExpenseApprover) return "expenses";
-    return "overview";
+    if (canViewFinance) return "overview";
+    if (canViewCashRegister) return "daily-closing";
+    if (canViewExpenses) return "expenses";
+    if (canViewTransactions) return "transactions";
+    if (canViewAudit) return "audit";
+    if (canExportReports) return "reports";
+    return "daily-closing";
   };
 
   const [activeTab, setActiveTab] = useState<FinanceTabKey>(getDefaultTab);
   const [closingSubTab, setClosingSubTab] = useState<"submit" | "history">(
-    canCreateClosure ? "submit" : "history"
+    "submit"
   );
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  // Fallback: If user has neither finance.view nor expenses.view nor cashier
   const canAccessAny =
     canViewFinance ||
-    hasPermission(user, "expenses.view") ||
-    hasPermission(user, "finance.create") ||
-    isCashier;
+    canViewCashRegister ||
+    canViewExpenses ||
+    canViewTransactions ||
+    canViewAudit ||
+    canExportReports;
 
   if (!canAccessAny) {
     return (

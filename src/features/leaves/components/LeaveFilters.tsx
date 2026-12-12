@@ -17,6 +17,7 @@ import { useEmployees } from "@/features/employees/hooks/useEmployees";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { hasPermission } from "@/lib/permissions";
 import type { Employee } from "@/features/employees/types/employee.types";
+import type { LeaveApiScope } from "../api/leaves.api";
 
 interface LeaveFiltersProps {
   search: string;
@@ -31,6 +32,9 @@ interface LeaveFiltersProps {
   onEndDateChange: (val: string) => void;
   onClear: () => void;
   activeScopeName?: string;
+  scope?: LeaveApiScope;
+  onScopeChange?: (val: LeaveApiScope) => void;
+  canToggleOrgScope?: boolean;
   isRefetching?: boolean;
   totalResults?: number;
 }
@@ -48,6 +52,9 @@ export default function LeaveFilters({
   onEndDateChange,
   onClear,
   activeScopeName,
+  scope = "current",
+  onScopeChange,
+  canToggleOrgScope = false,
   isRefetching,
   totalResults,
 }: LeaveFiltersProps) {
@@ -101,7 +108,7 @@ export default function LeaveFilters({
           )}
         </div>
 
-        {/* Scope Indicator & Active Filter Count Info */}
+        {/* Scope Indicator & Live Status */}
         <div className="flex items-center gap-2 justify-end shrink-0 self-end sm:self-center">
           {activeScopeName && (
             <div

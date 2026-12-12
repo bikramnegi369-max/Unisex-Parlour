@@ -93,6 +93,7 @@ export interface Customer {
   sensitivities?: string[];
   createdAt: string;
   updatedAt: string;
+  isDeleted?: boolean;
 }
 
 export interface CustomerListResponse {

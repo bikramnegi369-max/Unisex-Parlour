@@ -42,12 +42,23 @@ export interface DayClosure {
   physicalCounts: PhysicalCounts;
   discrepancy: Discrepancy;
   reconciliationResult: "balanced" | "discrepant";
-  status: "submitted" | "approved";
+  status: "open" | "submitted" | "correction_required" | "approved" | "reopened";
   submittedBy: { id: string; name: string; email: string };
   submittedAt: string;
   approvedBy?: { id: string; name: string; email: string } | null;
   approvedAt?: string | null;
   managerNotes?: string;
+  revisionHistory?: Array<{
+    revisionNumber: number;
+    revisionType: "submitted_correction" | "approved_reopen";
+    actorId?: { id?: string; _id?: string; name?: string; email?: string } | string;
+    actionAt: string;
+    reason: string;
+    resubmittedBy?: { id?: string; _id?: string; name?: string; email?: string } | string | null;
+    resubmittedAt?: string | null;
+    reapprovedBy?: { id?: string; _id?: string; name?: string; email?: string } | string | null;
+    reapprovedAt?: string | null;
+  }>;
   createdAt: string;
   updatedAt: string;
 }
@@ -271,3 +282,220 @@ export interface ReportQueryParams {
 }
 
 export type FinancialReportsSummaryData = OperatingProfitReport;
+
+
+// ─── Main Cash Register (Integer-Paise Contract) ───────────────────────────────
+
+export type CashRegisterClosureStatus =
+  | "open"
+  | "submitted"
+  | "correction_required"
+  | "approved"
+  | "reopened";
+
+export type CashRegisterMovementType =
+  | "transfer_to_safe"
+  | "bank_deposit"
+  | "owner_withdrawal";
+
+export interface CashRegisterOpeningData {
+  expectedOpeningCashPaise: number;
+  physicalOpeningCashPaise?: number;
+  openingDiscrepancyPaise: number;
+  openingDiscrepancyReason?: string;
+  isInitialSetup: boolean;
+  carriedForwardFromClosureId?: string;
+  carriedForwardFromDate?: string;
+  previousDayMissingOverride?: boolean;
+  previousDayMissingOverrideReason?: string;
+  openedBy?: { _id?: string; name?: string } | string;
+  openedAt?: string;
+}
+
+export interface CashRegisterSummaryData {
+  cashSalesPaise: number;
+  cashRefundsPaise: number;
+  transfersOutPaise: number;
+  expectedClosingCashPaise: number;
+  physicalClosingCashPaise?: number;
+  closingDiscrepancyPaise?: number;
+  remainingCarryForwardCashPaise?: number;
+}
+
+export interface CarryForwardDriftData {
+  hasDrift: boolean;
+  expectedBeforeReopenPaise: number;
+  revisedPreviousClosingPaise: number;
+  driftPaise: number;
+  status: "none" | "pending_review" | "resolved";
+  resolvedBy?: { _id?: string; name?: string } | string;
+  resolvedAt?: string;
+  resolutionNote?: string;
+}
+
+export interface CashRegisterRevisionEntry {
+  revisionNumber?: number;
+  revisionType?: "submitted_correction" | "approved_reopen";
+  action?: string;
+  actorId?: { _id?: string; name?: string } | string;
+  actorName?: string;
+  reason?: string;
+  timestamp?: string;
+  previousSnapshot?: Record<string, unknown>;
+}
+
+export interface CashRegisterMovement {
+  _id: string;
+  branchId: string;
+  businessDate: string;
+  type: CashRegisterMovementType;
+  amountPaise: number;
+  destination: string;
+  reason: string;
+  referenceNumber?: string;
+  receiverConfirmation?:
+    | {
+        confirmed?: boolean;
+        receiverName?: string;
+        confirmedByName?: string;
+        confirmedByUserId?: string;
+        confirmedAt?: string;
+        confirmationNote?: string;
+      }
+    | null;
+  performedBy?: { _id?: string; name?: string } | string;
+  performedByName?: string;
+  occurredAt: string;
+  createdAt?: string;
+}
+
+export interface CashRegisterDayClosure {
+  _id: string;
+  branchId: string;
+  businessDate: string;
+  status: CashRegisterClosureStatus;
+  reconciliationResult?: "balanced" | "short" | "excess";
+  opening?: CashRegisterOpeningData;
+  cashRegisterSummary?: CashRegisterSummaryData;
+  carryForwardDrift?: CarryForwardDriftData;
+  revisionHistory?: CashRegisterRevisionEntry[];
+  systemTotals: {
+    cash: number;
+    card: number;
+    upi: number;
+    other: number;
+    total: number;
+    cashRefunds: number;
+  };
+  physicalCounts: {
+    cash: number;
+    card: number;
+    upi: number;
+    other: number;
+    total: number;
+  };
+  discrepancies: {
+    cash: number;
+    card: number;
+    upi: number;
+    other: number;
+    total: number;
+  };
+  discrepancyReason?: string;
+  managerNotes?: string;
+  submittedBy?: { _id?: string; name?: string } | string;
+  submittedAt?: string;
+  approvedBy?: { _id?: string; name?: string } | string;
+  approvedAt?: string;
+}
+
+export interface CashRegisterStatusResponse {
+  businessDate: string;
+  timezone: string;
+  isInitialized: boolean;
+  legacyReference?: {
+    closureId: string;
+    businessDate: string;
+    physicalCashPaise: number;
+  } | null;
+  expectedOpeningCashPaise: number;
+  previousApprovedClosure?: {
+    _id: string;
+    businessDate: string;
+    remainingCarryForwardCashPaise: number;
+  } | null;
+  unresolvedPreviousClosures: Array<{
+    _id: string;
+    businessDate: string;
+    status: string;
+  }>;
+  missingClosureDates: string[];
+  currentClosure: CashRegisterDayClosure | null;
+  liveTotalsPaise: {
+    cashSalesPaise: number;
+    cashRefundsPaise: number;
+    transfersOutPaise: number;
+    cardPaise: number;
+    upiPaise: number;
+    otherPaise: number;
+  };
+}
+
+export interface InitializeCashRegisterPayload {
+  businessDate: string;
+  initialOpeningCashPaise: number;
+  notes?: string;
+  idempotencyKey?: string;
+}
+
+export interface OpenCashRegisterPayload {
+  businessDate: string;
+  physicalOpeningCashPaise: number;
+  openingDiscrepancyReason?: string;
+  managerOverrideReason?: string;
+  idempotencyKey?: string;
+}
+
+export interface RecordCashMovementPayload {
+  businessDate: string;
+  type: CashRegisterMovementType;
+  amountPaise: number;
+  destination: string;
+  reason: string;
+  referenceNumber?: string;
+  receiverConfirmation?:
+    | {
+        confirmed?: boolean;
+        receiverName?: string;
+        confirmedByName?: string;
+        confirmedByUserId?: string;
+        confirmedAt?: string;
+        confirmationNote?: string;
+      }
+    | null;
+  idempotencyKey: string;
+}
+
+export interface ConfirmCashMovementReceiverPayload {
+  receiverName: string;
+  confirmationNote?: string;
+  idempotencyKey: string;
+}
+
+export interface CloseCashRegisterPayload {
+  businessDate: string;
+  physicalCountsPaise: {
+    cashPaise: number;
+    cardPaise: number;
+    upiPaise: number;
+    otherPaise: number;
+  };
+  discrepancyReason?: string;
+  idempotencyKey?: string;
+}
+
+export interface CashRegisterMovementsResponse {
+  businessDate: string;
+  movements: CashRegisterMovement[];
+  totalOutPaise: number;
+}

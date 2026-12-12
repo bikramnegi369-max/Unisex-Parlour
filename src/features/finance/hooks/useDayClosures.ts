@@ -12,7 +12,8 @@ export function useDayClosures(params: DayClosureQueryParams = {}, enabled = tru
   const isEnabled =
     enabled &&
     isAuthenticated &&
-    hasPermission(user, "finance.view") &&
+    hasPermission(user, "finance.view") ||
+    hasPermission(user, "finance.cash_register.view") &&
     currentBranchId !== null &&
     currentBranchId !== "all";
 

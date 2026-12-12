@@ -12,7 +12,13 @@ export const routePermissions = {
   "/branches": "branches.view",
   "/billing": "billing.view",
   "/expenses": "expenses.view",
-  "/finance": "finance.view",
+  "/finance": [
+    "finance.view",
+    "finance.cash_register.view",
+    "finance.transactions.view",
+    "finance.audit.view",
+    "finance.reports.export",
+  ],
   "/reports": [
     "reports.revenue.view",
     "reports.performance.view",

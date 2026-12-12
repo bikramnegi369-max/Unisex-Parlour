@@ -332,7 +332,7 @@ export function CreateInvoiceDialog({
 
   // Determine Membership Tier Benefits (in-cart membership takes precedence, fallback to persisted active membership)
   const { data: customerBenefitsData } = useCustomerActiveBenefits(
-    isOpen ? customerId : undefined,
+    isOpen && customerId ? customerId : "",
     effectiveBranchId,
   );
   const activeInCartMembership = membershipCartItems[0] || null;
@@ -417,7 +417,7 @@ export function CreateInvoiceDialog({
           isServiceEligibleForMembershipBenefits(
             {
               serviceId: s.serviceId || undefined,
-              categoryId: s.categoryId || s.category || undefined,
+              categoryId: s.category || undefined,
             },
             effectiveMembershipBenefits,
           )

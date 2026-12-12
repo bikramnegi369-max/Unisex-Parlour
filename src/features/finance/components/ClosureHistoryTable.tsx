@@ -108,7 +108,10 @@ export default function ClosureHistoryTable() {
             className="w-32 h-9 text-xs"
           >
             <option value="">All Review States</option>
+            <option value="open">Open — In Progress</option>
             <option value="submitted">Submitted</option>
+            <option value="correction_required">Returned for Correction</option>
+            <option value="reopened">Reopened for Correction</option>
             <option value="approved">Approved & Locked</option>
           </Select>
 
@@ -197,6 +200,16 @@ export default function ClosureHistoryTable() {
                     const isBalanced =
                       closure.reconciliationResult === "balanced";
                     const isApproved = closure.status === "approved";
+                      const statusLabel =
+                        closure.status === "correction_required"
+                          ? "Returned for Correction"
+                          : closure.status === "reopened"
+                            ? "Reopened for Correction"
+                            : closure.status === "open"
+                              ? "Open — In Progress"
+                              : isApproved
+                                ? "Approved & Locked"
+                                : "Submitted (Pending)";
                     const totalDelta = closure.discrepancy?.totalDelta || 0;
 
                     return (
@@ -272,9 +285,7 @@ export default function ClosureHistoryTable() {
                                 : "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400"
                             }`}
                           >
-                            {isApproved
-                              ? "Approved & Locked"
-                              : "Submitted (Pending)"}
+                            {statusLabel}
                           </span>
                         </td>
 

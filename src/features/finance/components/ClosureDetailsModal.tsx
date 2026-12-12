@@ -2,6 +2,10 @@
 
 import React, { useState } from "react";
 import { useApproveDayClosure } from "../hooks";
+import {
+  useReopenApprovedClosure,
+  useReturnClosureForCorrection,
+} from "../hooks/useCashRegister";
 import { DayClosure } from "../types/finance.types";
 import { FINANCE_CONFIG } from "../config/finance.config";
 import { formatCurrency } from "@/lib/formatters";
@@ -14,7 +18,6 @@ import { getErrorMessage } from "@/lib/api/errors";
 import {
   CheckCircle2,
   AlertCircle,
-  Calendar,
   Clock,
   User,
   CreditCard,
@@ -32,6 +35,17 @@ interface ClosureDetailsModalProps {
   onUpdated: () => void;
 }
 
+export function getLatestCorrectionReason(closure: DayClosure): string {
+  return [...(closure.revisionHistory || [])]
+    .reverse()
+    .find((revision) => revision.revisionType === "submitted_correction")
+    ?.reason?.trim() || "";
+}
+
+export function canApproveClosure(closure: DayClosure): boolean {
+  return closure.status === "submitted";
+}
+
 export default function ClosureDetailsModal({
   closure,
   isOpen,
@@ -42,12 +56,43 @@ export default function ClosureDetailsModal({
   const canApprove = hasPermission(user, FINANCE_CONFIG.permissions.edit);
 
   const [managerNotes, setManagerNotes] = useState(closure.managerNotes || "");
+  const [actionReason, setActionReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  const returnMutation = useReturnClosureForCorrection();
+  const reopenMutation = useReopenApprovedClosure();
+
+  const submittedByObj = closure.submittedBy as
+    | { _id?: string; id?: string }
+    | string
+    | undefined;
+  const submittedById =
+    typeof submittedByObj === "string"
+      ? submittedByObj
+      : submittedByObj?._id || submittedByObj?.id;
+  const currentUserId =
+    user?.id || (user as { _id?: string } | null)?._id;
+  const closureId = closure.id;
+  const isSelfSubmitted = Boolean(
+    submittedById && currentUserId && submittedById === currentUserId
+  );
 
   // Canonical Mutation Hook
   const approveMutation = useApproveDayClosure();
 
   const isApproved = closure.status === "approved";
+  const correctionReason = getLatestCorrectionReason(closure);
+  const isSubmitted = canApproveClosure(closure);
+  const statusLabel =
+    closure.status === "correction_required"
+      ? "Returned for Correction"
+      : closure.status === "reopened"
+        ? "Reopened for Correction"
+        : closure.status === "submitted"
+          ? "Submitted (Pending Review)"
+          : closure.status === "open"
+            ? "Open — In Progress"
+            : "Approved by Manager";
   const isBalanced = closure.reconciliationResult === "balanced";
 
   const handleApprove = () => {
@@ -135,7 +180,7 @@ export default function ClosureDetailsModal({
                   : "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border border-yellow-500/20"
               }`}
             >
-              {isApproved ? "Approved by Manager" : "Submitted (Pending Review)"}
+              {statusLabel}
             </span>
           </div>
 
@@ -231,6 +276,15 @@ export default function ClosureDetailsModal({
           </div>
         )}
 
+        {correctionReason && (
+          <div className="bg-destructive/10 border border-destructive/25 rounded-xl p-4 text-xs space-y-1">
+            <span className="font-semibold text-destructive block">
+              Manager Correction Reason:
+            </span>
+            <p className="text-foreground whitespace-pre-wrap">{correctionReason}</p>
+          </div>
+        )}
+
         {/* Audit Sign-Off Details */}
         <div className="bg-muted/20 border border-border rounded-xl p-4 space-y-2 text-xs">
           <div className="flex items-center justify-between text-muted-foreground">
@@ -283,7 +337,7 @@ export default function ClosureDetailsModal({
         </div>
 
         {/* Manager Sign-Off Section */}
-        {!isApproved && canApprove && (
+        {!isApproved && canApprove && isSubmitted && (
           <div className="p-4 bg-blue-500/5 border border-blue-500/20 rounded-xl space-y-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-blue-900 dark:text-blue-200">
               <Lock className="h-4 w-4 text-blue-600 dark:text-blue-400" />
@@ -307,21 +361,135 @@ export default function ClosureDetailsModal({
               />
             </div>
 
+            {closure.status === "submitted" && (
+              <div>
+                <label className="block text-xs font-medium text-foreground mb-1">
+                  Correction Reason (Required to Return — min 10 characters)
+                </label>
+                <Textarea
+                  value={actionReason}
+                  onChange={(e) => setActionReason(e.target.value)}
+                  placeholder="Explain what needs to be corrected before resubmission..."
+                  rows={2}
+                  className="text-xs"
+                />
+              </div>
+            )}
+
             {error && (
               <div className="text-xs text-destructive bg-destructive/10 p-2.5 rounded-lg">
                 {error}
               </div>
             )}
 
-            <div className="flex justify-end pt-2">
+            {isSelfSubmitted && (
+              <div className="text-xs text-amber-800 dark:text-amber-200 bg-amber-500/10 p-2.5 rounded-lg">
+                Self-approval is not permitted. Another authorized manager must approve this
+                closure.
+              </div>
+            )}
+
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              {closure.status === "submitted" && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    if (actionReason.trim().length < 10) {
+                      setError("Please enter a correction reason (at least 10 characters).");
+                      return;
+                    }
+                    setError(null);
+                    returnMutation.mutate(
+                      { id: closureId, reason: actionReason.trim() },
+                      {
+                        onSuccess: () => {
+                          setActionReason("");
+                          onUpdated();
+                          onClose();
+                        },
+                        onError: (err) => setError(getErrorMessage(err)),
+                      }
+                    );
+                  }}
+                  disabled={returnMutation.isPending}
+                  className="text-xs"
+                >
+                  {returnMutation.isPending ? "Returning..." : "Return for Correction"}
+                </Button>
+              )}
               <Button
                 variant="default"
                 size="sm"
                 onClick={handleApprove}
-                disabled={approveMutation.isPending}
+                disabled={approveMutation.isPending || isSelfSubmitted}
                 className="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs"
               >
                 {approveMutation.isPending ? "Locking Closure..." : "Approve & Lock Register"}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Audited Reopen Section for Approved Closures */}
+        {isApproved && canApprove && (
+          <div className="p-4 bg-amber-500/5 border border-amber-500/25 rounded-xl space-y-3">
+            <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+              Audited Reopen (Late Transactions / Corrections)
+            </p>
+            <Textarea
+              value={actionReason}
+              onChange={(e) => setActionReason(e.target.value)}
+              placeholder="Enter mandatory audit reason (min 10 characters) to reopen..."
+              rows={2}
+              className="text-xs"
+            />
+            {closure.status === "submitted" && (
+              <div>
+                <label className="block text-xs font-medium text-foreground mb-1">
+                  Correction Reason (Required to Return — min 10 characters)
+                </label>
+                <Textarea
+                  value={actionReason}
+                  onChange={(e) => setActionReason(e.target.value)}
+                  placeholder="Explain what needs to be corrected before resubmission..."
+                  rows={2}
+                  className="text-xs"
+                />
+              </div>
+            )}
+
+            {error && (
+              <div className="text-xs text-destructive bg-destructive/10 p-2.5 rounded-lg">
+                {error}
+              </div>
+            )}
+            <div className="flex justify-end">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (actionReason.trim().length < 10) {
+                    setError("Reopen reason must be at least 10 characters.");
+                    return;
+                  }
+                  setError(null);
+                  reopenMutation.mutate(
+                    { id: closureId, reason: actionReason.trim() },
+                    {
+                      onSuccess: () => {
+                        setActionReason("");
+                        onUpdated();
+                        onClose();
+                      },
+                      onError: (err) => setError(getErrorMessage(err)),
+                    }
+                  );
+                }}
+                disabled={reopenMutation.isPending}
+                className="text-xs"
+              >
+                {reopenMutation.isPending ? "Reopening..." : "Reopen Approved Day"}
               </Button>
             </div>
           </div>

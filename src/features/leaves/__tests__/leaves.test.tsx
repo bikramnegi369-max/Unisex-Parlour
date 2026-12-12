@@ -229,6 +229,42 @@ describe("Leaves Feature Module", () => {
       expect(result.data[0].submittedFor).toBe("John Doe");
     });
 
+    it("getLeaves supports org-wide scope and normalizes populated branchName", async () => {
+      const mockApiResponse = {
+        data: {
+          data: [
+            {
+              id: "leave-102",
+              branchId: { _id: "branch-202", name: "Uptown Salon" },
+              staffId: "staff-202",
+              name: "Jane Doe",
+              leaveCode: "LV-0002",
+              leaveType: "Sick",
+              startDate: "2026-09-02",
+              endDate: "2026-09-02",
+              reason: "Fever",
+              status: "pending",
+              submittedBy: "Manager User",
+              submittedFor: "staff",
+              createdAt: "2026-08-01T10:00:00Z",
+              updatedAt: "2026-08-01T10:00:00Z",
+            },
+          ],
+          meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+        },
+      };
+
+      vi.mocked(apiClient.get).mockResolvedValueOnce(mockApiResponse);
+
+      const result = await getLeaves({ status: "pending" }, "all");
+      expect(apiClient.get).toHaveBeenCalledWith("/leaves", {
+        params: { status: "pending" },
+        branchScope: "organization",
+      });
+      expect(result.data[0].branchId).toBe("branch-202");
+      expect(result.data[0].branchName).toBe("Uptown Salon");
+    });
+
     it("getLeave fetches single leave detail by ID", async () => {
       const mockApiResponse = {
         data: {

@@ -130,6 +130,16 @@ export interface Appointment {
   customer?: CustomerSummary;
   staff?: StaffSummary | null;
   branch?: BranchSummary;
+  invoiceId?: string;
+  invoice?: {
+    id?: string;
+    _id?: string;
+    invoiceNumber?: string;
+    status?: string;
+    paymentStatus?: string;
+    grandTotal?: number;
+    balanceDue?: number;
+  };
 }
 
 export interface RegisteredServiceItem {

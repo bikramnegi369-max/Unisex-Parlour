@@ -70,6 +70,18 @@ export default function LeaveTable({
         },
       },
       {
+        accessorKey: "branchName",
+        header: "Requested Branch",
+        cell: (info) => {
+          const branchName = info.row.original.branchName;
+          return (
+            <span className="text-xs font-medium text-muted-foreground whitespace-nowrap min-w-28 inline-block">
+              {branchName || "—"}
+            </span>
+          );
+        },
+      },
+      {
         accessorKey: "leaveType",
         header: "Leave Type",
         cell: (info) => (

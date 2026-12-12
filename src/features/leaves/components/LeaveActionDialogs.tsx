@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, RefreshCw } from "lucide-react";
 import { useLeaveConflicts } from "../hooks/useLeaves";
+import type { LeaveApiScope } from "../api/leaves.api";
 import type { Leave } from "../types/leaves.types";
 
 interface ActionDialogProps {
@@ -22,6 +23,7 @@ interface ApproveActionDialogProps {
   isSubmitting: boolean;
   leave?: Leave | null;
   leaveCode?: string;
+  scope?: LeaveApiScope;
 }
 
 export function ApproveLeaveDialog({
@@ -31,6 +33,7 @@ export function ApproveLeaveDialog({
   isSubmitting,
   leave,
   leaveCode: fallbackLeaveCode,
+  scope = "current",
 }: ApproveActionDialogProps) {
   const [note, setNote] = useState("");
   const leaveId = leave?.id;
@@ -43,6 +46,7 @@ export function ApproveLeaveDialog({
     refetch: refetchConflicts,
   } = useLeaveConflicts(leaveId, {
     enabled: isOpen && Boolean(leaveId),
+    scope,
   });
 
   const conflicts = conflictsData?.conflicts || [];
@@ -100,6 +104,7 @@ export function ApproveLeaveDialog({
                   <tr className="border-b border-border/40 bg-muted/40 text-[10px] uppercase text-muted-foreground">
                     <th className="p-2">Code</th>
                     <th className="p-2">Customer</th>
+                    <th className="p-2">Branch</th>
                     <th className="p-2">Services</th>
                     <th className="p-2">Time Slot</th>
                     <th className="p-2 text-right">Action</th>
@@ -110,6 +115,9 @@ export function ApproveLeaveDialog({
                     <tr key={c.id} className="hover:bg-muted/20">
                       <td className="p-2 font-mono font-medium">{c.appointmentCode}</td>
                       <td className="p-2 font-medium">{c.customerName}</td>
+                      <td className="p-2 text-muted-foreground whitespace-nowrap">
+                        {c.branchName || "—"}
+                      </td>
                       <td className="p-2 text-muted-foreground">
                         {c.serviceNames?.length ? c.serviceNames.join(", ") : "—"}
                       </td>

@@ -86,6 +86,8 @@ export interface InvoiceLineItem {
   customerPayable?: number;
   appliedDiscounts?: AppliedDiscount[];
   discountTotal?: number;
+  allocatedInvoiceDiscount?: number;
+  isDeleted?: boolean;
 }
 
 export type DiscountLevel = "line" | "selected_lines" | "invoice";

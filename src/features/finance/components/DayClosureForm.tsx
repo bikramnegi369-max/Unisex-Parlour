@@ -1,430 +1,578 @@
 "use client";
 
-import React, { useState } from "react";
-import { useSystemTotals, useSubmitDayClosure } from "../hooks";
-import { formatCurrency } from "@/lib/formatters";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import React, { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { toast } from "sonner";
 import { useBranchContext } from "@/hooks/useBranchContext";
-import { getErrorMessage } from "@/lib/api/errors";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { hasPermission } from "@/lib/permissions";
 import {
-  Calendar,
-  CheckCircle2,
+  formatPaiseCurrency,
+  getBranchTodayDate,
+  parseRupeesInputToPaise,
+} from "@/lib/formatters";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import {
+  useCashRegisterMovements,
+  useCashRegisterStatus,
+  useCloseCashRegister,
+  useResolveCarryForwardDrift,
+} from "../hooks/useCashRegister";
+import { cashRegisterCloseSchema } from "../schemas/finance.schema";
+import type { CashRegisterClosureStatus } from "../types/finance.types";
+import CashRegisterSetupCard from "./CashRegisterSetupCard";
+import CashRegisterOpeningCard from "./CashRegisterOpeningCard";
+import CashRegisterMovementsPanel from "./CashRegisterMovementsPanel";
+import {
   AlertTriangle,
+  Building2,
+  Calculator,
+  CheckCircle2,
+  Clock,
   Lock,
-  AlertCircle,
-  Banknote,
-  CreditCard,
-  QrCode,
-  Layers,
+  RotateCcw,
 } from "lucide-react";
 
+type CloseFormValues = z.infer<typeof cashRegisterCloseSchema>;
+
+const STATUS_META: Record<
+  CashRegisterClosureStatus,
+  { label: string; variant: "default" | "secondary" | "destructive" | "outline" }
+> = {
+  open: { label: "Open — In Progress", variant: "secondary" },
+  submitted: { label: "Pending Manager Review", variant: "default" },
+  correction_required: { label: "Returned for Correction", variant: "destructive" },
+  approved: { label: "Approved & Locked", variant: "outline" },
+  reopened: { label: "Reopened for Correction", variant: "destructive" },
+};
+
 interface DayClosureFormProps {
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
-  const { currentBranch } = useBranchContext();
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const [selectedDate, setSelectedDate] = useState(todayStr);
+  const { currentBranch, isAllBranchesSelected } = useBranchContext();
+  const { user } = useAuth();
 
-  const [physicalCash, setPhysicalCash] = useState<string>("");
-  const [physicalCard, setPhysicalCard] = useState<string>("");
-  const [physicalUpi, setPhysicalUpi] = useState<string>("");
-  const [physicalOther, setPhysicalOther] = useState<string>("0");
-  const [discrepancyReason, setDiscrepancyReason] = useState<string>("");
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const canCreate = hasPermission(user, "finance.create");
+  const canEdit = hasPermission(user, "finance.edit");
 
-  // Canonical Query Hook
-  const { data: totalsData, isLoading } = useSystemTotals(selectedDate);
+  const [businessDate, setBusinessDate] = useState<string>(() =>
+    getBranchTodayDate(currentBranch?.timezone)
+  );
 
-  // Canonical Mutation Hook
-  const submitMutation = useSubmitDayClosure();
+  useEffect(() => {
+    setBusinessDate(getBranchTodayDate(currentBranch?.timezone));
+  }, [currentBranch?.timezone]);
 
-  const totals = totalsData?.systemTotals;
-  const isAlreadyClosed = totalsData?.alreadyClosed;
+  const [idempotencyKey, setIdempotencyKey] = useState(() =>
+    typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `close-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  );
+  const [driftNote, setDriftNote] = useState("");
 
-  // Real-time Tender Deltas
-  const countCash = Number(physicalCash) || 0;
-  const countCard = Number(physicalCard) || 0;
-  const countUpi = Number(physicalUpi) || 0;
-  const countOther = Number(physicalOther) || 0;
+  const statusQuery = useCashRegisterStatus(businessDate, !isAllBranchesSelected);
+  const movementsQuery = useCashRegisterMovements(
+    businessDate,
+    !isAllBranchesSelected && Boolean(statusQuery.data?.currentClosure)
+  );
+  const closeMutation = useCloseCashRegister();
+  const resolveDriftMutation = useResolveCarryForwardDrift();
 
-  const expectedCash = totals?.cash || 0;
-  const expectedCard = totals?.card || 0;
-  const expectedUpi = totals?.upi || 0;
-  const expectedOther = totals?.other || 0;
+  const {
+    register,
+    handleSubmit,
+    watch,
+    setValue,
+    formState: { errors },
+  } = useForm<CloseFormValues>({
+    resolver: zodResolver(cashRegisterCloseSchema),
+    defaultValues: {
+      businessDate,
+      physicalCash: "",
+      physicalCard: "0.00",
+      physicalUpi: "0.00",
+      physicalOther: "0.00",
+      discrepancyReason: "",
+    },
+  });
 
-  const deltaCash = countCash - expectedCash;
-  const deltaCard = countCard - expectedCard;
-  const deltaUpi = countUpi - expectedUpi;
-  const deltaOther = countOther - expectedOther;
+  useEffect(() => {
+    setValue("businessDate", businessDate);
+  }, [businessDate, setValue]);
 
-  const totalCounted = countCash + countCard + countUpi + countOther;
-  const totalExpected = totals?.netExpected || 0;
-  const totalDelta = totalCounted - totalExpected;
+  if (isAllBranchesSelected) {
+    return (
+      <EmptyState
+        icon={Building2}
+        title="Select a Specific Branch"
+        description="Main Cash Register operations are isolated per branch. Please switch from All Branches to a specific salon branch."
+      />
+    );
+  }
 
-  // Strict Balanced Check: Every tender delta must be 0
-  const isBalanced =
-    Math.abs(deltaCash) < 0.01 &&
-    Math.abs(deltaCard) < 0.01 &&
-    Math.abs(deltaUpi) < 0.01 &&
-    Math.abs(deltaOther) < 0.01;
+  if (statusQuery.isLoading) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
 
-  const requiresReason = !isBalanced;
+  if (statusQuery.isError || !statusQuery.data) {
+    return (
+      <ErrorState
+        title="Unable to Load Main Cash Register"
+        description="We could not fetch the register status for this branch."
+        retryAction={{
+          label: "Retry",
+          onClick: () => statusQuery.refetch(),
+        }}
+      />
+    );
+  }
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitError(null);
+  const statusData = statusQuery.data;
+  const closure = statusData.currentClosure;
 
-    if (requiresReason && !discrepancyReason.trim()) {
-      setSubmitError(
-        "A difference was detected between physical counts and system expected collections. Please explain the reason for the difference."
-      );
+  const dateSelector = (
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
+      <div>
+        <h3 className="text-base font-semibold text-foreground">
+          Main Cash Register — {currentBranch?.name}
+        </h3>
+        <p className="text-xs text-muted-foreground">
+          Timezone: {statusData.timezone || currentBranch?.timezone || "Asia/Kolkata"}
+        </p>
+      </div>
+      <div className="flex items-center gap-2">
+        <label htmlFor="registerBusinessDate" className="text-xs font-medium text-muted-foreground">
+          Business Date:
+        </label>
+        <Input
+          id="registerBusinessDate"
+          type="date"
+          value={businessDate}
+          onChange={(e) => setBusinessDate(e.target.value)}
+          className="w-40 h-9"
+        />
+      </div>
+    </div>
+  );
+
+  if (!statusData.isInitialized) {
+    return (
+      <div className="space-y-4">
+        {dateSelector}
+        <CashRegisterSetupCard
+          businessDate={businessDate}
+          canEdit={canEdit}
+          legacyReference={statusData.legacyReference}
+        />
+      </div>
+    );
+  }
+
+  if (!closure) {
+    return (
+      <div className="space-y-4">
+        {dateSelector}
+        <CashRegisterOpeningCard
+          businessDate={businessDate}
+          expectedOpeningCashPaise={statusData.expectedOpeningCashPaise}
+          previousApprovedClosure={statusData.previousApprovedClosure}
+          unresolvedPreviousClosures={statusData.unresolvedPreviousClosures}
+          missingClosureDates={statusData.missingClosureDates}
+          canCreate={canCreate}
+          canEdit={canEdit}
+        />
+      </div>
+    );
+  }
+
+  const openingPaise =
+    closure.opening?.physicalOpeningCashPaise ??
+    closure.opening?.expectedOpeningCashPaise ??
+    0;
+  const cashSalesPaise = statusData.liveTotalsPaise.cashSalesPaise;
+  const cashRefundsPaise = statusData.liveTotalsPaise.cashRefundsPaise;
+  const transfersOutPaise =
+    movementsQuery.data?.totalOutPaise ?? statusData.liveTotalsPaise.transfersOutPaise;
+  const expectedClosingCashPaise =
+    openingPaise + cashSalesPaise - cashRefundsPaise - transfersOutPaise;
+
+  const physicalCashInput = watch("physicalCash");
+  const parsedPhysicalCashPaise = parseRupeesInputToPaise(physicalCashInput || "", {
+    minPaise: 0,
+  });
+  const closingDiscrepancyPaise =
+    parsedPhysicalCashPaise !== null
+      ? parsedPhysicalCashPaise - expectedClosingCashPaise
+      : 0;
+  const hasClosingDiscrepancy =
+    parsedPhysicalCashPaise !== null && closingDiscrepancyPaise !== 0;
+
+  const isEditable =
+    closure.status === "open" ||
+    closure.status === "correction_required" ||
+    closure.status === "reopened";
+
+  const statusMeta = STATUS_META[closure.status] || STATUS_META.open;
+  const latestCorrectionReason =
+    [...(closure.revisionHistory || [])]
+      .reverse()
+      .find((revision) => revision.revisionType === "submitted_correction")
+      ?.reason?.trim() || "";
+
+  const onCloseSubmit = (values: CloseFormValues) => {
+    const cashPaise = parseRupeesInputToPaise(values.physicalCash, { minPaise: 0 });
+    const cardPaise = parseRupeesInputToPaise(values.physicalCard, { minPaise: 0 });
+    const upiPaise = parseRupeesInputToPaise(values.physicalUpi, { minPaise: 0 });
+    const otherPaise = parseRupeesInputToPaise(values.physicalOther, { minPaise: 0 });
+
+    if (
+      cashPaise === null ||
+      cardPaise === null ||
+      upiPaise === null ||
+      otherPaise === null
+    ) {
+      toast.error("Please enter valid non-negative amounts for all cash and tender counts.");
       return;
     }
 
-    submitMutation.mutate(
+    if (cashPaise !== expectedClosingCashPaise && !values.discrepancyReason?.trim()) {
+      toast.error("Please provide a reason for the closing cash discrepancy.");
+      return;
+    }
+
+    closeMutation.mutate(
       {
-        businessDate: selectedDate,
-        physicalCounts: {
-          cash: Number(physicalCash) || 0,
-          card: Number(physicalCard) || 0,
-          upi: Number(physicalUpi) || 0,
-          other: Number(physicalOther) || 0,
+        businessDate: values.businessDate,
+        physicalCountsPaise: {
+          cashPaise,
+          cardPaise,
+          upiPaise,
+          otherPaise,
         },
-        discrepancyReason: discrepancyReason.trim() || undefined,
+        discrepancyReason: values.discrepancyReason?.trim() || undefined,
+        idempotencyKey,
       },
       {
         onSuccess: () => {
-          onSuccess();
+          toast.success("Daily Cash Register closing submitted for manager review.");
+          setIdempotencyKey(
+            typeof crypto !== "undefined" && crypto.randomUUID
+              ? crypto.randomUUID()
+              : `close-${Date.now()}-${Math.random().toString(36).slice(2)}`
+          );
+          onSuccess?.();
         },
         onError: (err: unknown) => {
-          setSubmitError(
-            getErrorMessage(
-              err,
-              "Unable to complete register closure. Please verify counts."
-            )
-          );
+          const message =
+            (err as { response?: { data?: { message?: string } } })?.response?.data
+              ?.message || "Failed to submit register closing.";
+          toast.error(message);
         },
       }
     );
   };
 
-  if (isAlreadyClosed) {
-    return (
-      <div className="p-8 rounded-2xl border border-border bg-card max-w-xl mx-auto text-center space-y-4">
-        <div className="h-12 w-12 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto">
-          <Lock className="h-6 w-6" />
-        </div>
-        <div className="space-y-1">
-          <h3 className="text-base font-bold text-foreground">
-            Day Register Already Closed
-          </h3>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            The register drawer for <strong className="text-foreground">{selectedDate}</strong> at{" "}
-            <strong className="text-foreground">{currentBranch?.name}</strong> has already been
-            counted and submitted. Register closures are strictly unique per business date.
-          </p>
-        </div>
-        <div className="pt-2 flex justify-center gap-3">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              const yesterday = new Date();
-              yesterday.setDate(yesterday.getDate() - 1);
-              setSelectedDate(yesterday.toISOString().slice(0, 10));
-            }}
-            className="text-xs"
-          >
-            Check Another Date
-          </Button>
-          <Button size="sm" onClick={onSuccess} className="text-xs font-semibold">
-            View Closure History
-          </Button>
-        </div>
-      </div>
+  const handleResolveDrift = () => {
+    if (driftNote.trim().length < 10) {
+      toast.error("Resolution note must be at least 10 characters.");
+      return;
+    }
+    resolveDriftMutation.mutate(
+      { id: closure._id, resolutionNote: driftNote.trim() },
+      {
+        onSuccess: () => {
+          toast.success("Carry-forward drift resolved.");
+          setDriftNote("");
+        },
+        onError: (err: unknown) => {
+          const message =
+            (err as { response?: { data?: { message?: string } } })?.response?.data
+              ?.message || "Failed to resolve carry-forward drift.";
+          toast.error(message);
+        },
+      }
     );
-  }
+  };
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
-      {/* Date & Branch Context Toolbar */}
-      <div className="bg-card p-4 rounded-2xl border border-border flex flex-wrap gap-4 items-center justify-between shadow-xs">
-        <div className="flex items-center gap-3">
-          <Calendar className="h-4 w-4 text-primary" />
-          <span className="text-xs font-semibold text-foreground">
-            Reconcile Register for Business Date:
-          </span>
-          <Input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            className="h-8 w-36 text-xs font-mono"
-          />
-        </div>
+    <div className="space-y-4">
+      {dateSelector}
 
-        <div className="text-xs text-muted-foreground">
-          Branch Timezone:{" "}
-          <strong className="font-mono text-foreground">
-            {totalsData?.branchTimezone || currentBranch?.timezone || "Asia/Kolkata"}
-          </strong>
-        </div>
-      </div>
-
-      {submitError && (
-        <div className="p-3.5 bg-destructive/10 text-destructive text-xs rounded-xl border border-destructive/20 flex items-center gap-2">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{submitError}</span>
-        </div>
-      )}
-
-      {/* Guided Reconciliation Form */}
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Tender Table */}
-        <div className="border border-border rounded-2xl bg-card shadow-xs overflow-hidden">
-          <div className="bg-muted/40 px-5 py-3 border-b border-border flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-foreground">
-              Physical Tender Verification
-            </span>
-            <span className="text-[11px] text-muted-foreground">
-              Enter the exact amounts counted in the register
-            </span>
-          </div>
-
-          <div className="p-5">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground pb-2 text-left">
-                  <th className="pb-2.5">Payment Method</th>
-                  <th className="pb-2.5">System Recorded Expected</th>
-                  <th className="pb-2.5 w-44">Physical Counted Amount (₹)</th>
-                  <th className="pb-2.5 text-right">Amount Difference</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
-                {/* Cash Tender */}
-                <tr>
-                  <td className="py-3.5 font-medium flex items-center gap-2">
-                    <Banknote className="h-4 w-4 text-emerald-500" />
-                    <span>Physical Cash in Drawer</span>
-                  </td>
-                  <td className="py-3.5 font-mono text-muted-foreground">
-                    {formatCurrency(expectedCash)}
-                  </td>
-                  <td className="py-3.5">
-                    <Input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder="0.00"
-                      value={physicalCash}
-                      onChange={(e) => setPhysicalCash(e.target.value)}
-                      className="h-8 text-xs font-mono font-semibold"
-                    />
-                  </td>
-                  <td className="py-3.5 text-right font-mono font-bold">
-                    <span
-                      className={
-                        deltaCash === 0
-                          ? "text-muted-foreground"
-                          : deltaCash > 0
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-rose-600 dark:text-rose-400"
-                      }
-                    >
-                      {deltaCash > 0 ? `+${formatCurrency(deltaCash)}` : formatCurrency(deltaCash)}
-                    </span>
-                  </td>
-                </tr>
-
-                {/* Card Tender */}
-                <tr>
-                  <td className="py-3.5 font-medium flex items-center gap-2">
-                    <CreditCard className="h-4 w-4 text-blue-500" />
-                    <span>Credit / Debit Card EDC Slips</span>
-                  </td>
-                  <td className="py-3.5 font-mono text-muted-foreground">
-                    {formatCurrency(expectedCard)}
-                  </td>
-                  <td className="py-3.5">
-                    <Input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder="0.00"
-                      value={physicalCard}
-                      onChange={(e) => setPhysicalCard(e.target.value)}
-                      className="h-8 text-xs font-mono font-semibold"
-                    />
-                  </td>
-                  <td className="py-3.5 text-right font-mono font-bold">
-                    <span
-                      className={
-                        deltaCard === 0
-                          ? "text-muted-foreground"
-                          : deltaCard > 0
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-rose-600 dark:text-rose-400"
-                      }
-                    >
-                      {deltaCard > 0 ? `+${formatCurrency(deltaCard)}` : formatCurrency(deltaCard)}
-                    </span>
-                  </td>
-                </tr>
-
-                {/* UPI Tender */}
-                <tr>
-                  <td className="py-3.5 font-medium flex items-center gap-2">
-                    <QrCode className="h-4 w-4 text-indigo-500" />
-                    <span>UPI & Digital QR Settlements</span>
-                  </td>
-                  <td className="py-3.5 font-mono text-muted-foreground">
-                    {formatCurrency(expectedUpi)}
-                  </td>
-                  <td className="py-3.5">
-                    <Input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder="0.00"
-                      value={physicalUpi}
-                      onChange={(e) => setPhysicalUpi(e.target.value)}
-                      className="h-8 text-xs font-mono font-semibold"
-                    />
-                  </td>
-                  <td className="py-3.5 text-right font-mono font-bold">
-                    <span
-                      className={
-                        deltaUpi === 0
-                          ? "text-muted-foreground"
-                          : deltaUpi > 0
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-rose-600 dark:text-rose-400"
-                      }
-                    >
-                      {deltaUpi > 0 ? `+${formatCurrency(deltaUpi)}` : formatCurrency(deltaUpi)}
-                    </span>
-                  </td>
-                </tr>
-
-                {/* Other Tender */}
-                <tr>
-                  <td className="py-3.5 font-medium flex items-center gap-2">
-                    <Layers className="h-4 w-4 text-slate-500" />
-                    <span>Other Tenders (Cheques, Gift Vouchers)</span>
-                  </td>
-                  <td className="py-3.5 font-mono text-muted-foreground">
-                    {formatCurrency(expectedOther)}
-                  </td>
-                  <td className="py-3.5">
-                    <Input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder="0.00"
-                      value={physicalOther}
-                      onChange={(e) => setPhysicalOther(e.target.value)}
-                      className="h-8 text-xs font-mono font-semibold"
-                    />
-                  </td>
-                  <td className="py-3.5 text-right font-mono font-bold">
-                    <span
-                      className={
-                        deltaOther === 0
-                          ? "text-muted-foreground"
-                          : deltaOther > 0
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-rose-600 dark:text-rose-400"
-                      }
-                    >
-                      {deltaOther > 0 ? `+${formatCurrency(deltaOther)}` : formatCurrency(deltaOther)}
-                    </span>
-                  </td>
-                </tr>
-              </tbody>
-              <tfoot>
-                <tr className="font-bold text-xs pt-3">
-                  <td className="pt-4">Total Net Tender Collections</td>
-                  <td className="pt-4 font-mono text-muted-foreground">
-                    {formatCurrency(totalExpected)}
-                  </td>
-                  <td className="pt-4 font-mono text-foreground">
-                    {formatCurrency(totalCounted)}
-                  </td>
-                  <td className="pt-4 text-right font-mono text-sm">
-                    <span
-                      className={
-                        totalDelta === 0
-                          ? "text-muted-foreground"
-                          : totalDelta > 0
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-rose-600 dark:text-rose-400"
-                      }
-                    >
-                      {totalDelta > 0 ? `+${formatCurrency(totalDelta)}` : formatCurrency(totalDelta)}
-                    </span>
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </div>
-
-        {/* Real-time Status Card & Discrepancy Justification */}
-        {requiresReason ? (
-          <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 space-y-3">
-            <div className="flex items-start gap-2 text-amber-800 dark:text-amber-300">
-              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-              <div className="space-y-0.5 text-xs">
-                <span className="font-semibold block">
-                  Amount Difference Detected
-                </span>
-                <p>
-                  The counted amounts do not exactly match the system collections for this business date.
-                  Please explain why there is a difference (e.g. unswiped card slip, shortage in change, delayed UPI confirmation).
-                </p>
-              </div>
-            </div>
-
+      {/* Lifecycle Status Banner */}
+      <Card className="border-border">
+        <CardContent className="pt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            {closure.status === "approved" ? (
+              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+            ) : closure.status === "correction_required" || closure.status === "reopened" ? (
+              <RotateCcw className="h-5 w-5 text-destructive" />
+            ) : (
+              <Clock className="h-5 w-5 text-primary" />
+            )}
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">
-                Reason for Amount Difference *
-              </label>
-              <Textarea
-                placeholder="Explain the reason for this shortage or surplus in everyday language..."
-                value={discrepancyReason}
-                onChange={(e) => setDiscrepancyReason(e.target.value)}
-                rows={2}
-                className="text-xs"
-                required
-              />
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-foreground">Register Status:</span>
+                <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {closure.status === "open" &&
+                  "Register is open. Record any cash movements and submit your physical closing count at end of day."}
+                {closure.status === "submitted" &&
+                  "Submitted for manager review. Cash movements and edits are locked until approved or returned."}
+                {closure.status === "correction_required" &&
+                  "Returned by manager for correction. Review the notes, update counts, and resubmit."}
+                {closure.status === "approved" &&
+                  "Approved and locked. Reopening requires an authorized manager with an audit reason."}
+                {closure.status === "reopened" &&
+                  "Reopened for audited correction. Update counts and resubmit for manager re-approval."}
+              </p>
+              {latestCorrectionReason && (
+                <p className="mt-2 rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                  <span className="font-semibold">Correction reason:</span>{" "}
+                  {latestCorrectionReason}
+                </p>
+              )}
             </div>
           </div>
-        ) : (
-          <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-2 text-xs text-emerald-800 dark:text-emerald-300 font-semibold">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <span>Perfect Match: Every counted tender matches the system record exactly.</span>
-          </div>
+        </CardContent>
+      </Card>
+
+      {/* Carry-Forward Drift Alert */}
+      {closure.carryForwardDrift?.hasDrift &&
+        closure.carryForwardDrift.status === "pending_review" && (
+          <Card className="border-amber-400 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base flex items-center gap-2 text-amber-950 dark:text-amber-200">
+                <AlertTriangle className="h-5 w-5" />
+                Carry-Forward Drift Detected
+              </CardTitle>
+              <CardDescription className="text-amber-900/90 dark:text-amber-300">
+                The previous day&apos;s approved closing was reopened and revised after this
+                day opened. Difference:{" "}
+                <span className="font-bold">
+                  {formatPaiseCurrency(closure.carryForwardDrift.driftPaise)}
+                </span>
+                .
+              </CardDescription>
+            </CardHeader>
+            {canEdit && (
+              <CardContent className="space-y-2">
+                <Textarea
+                  rows={2}
+                  placeholder="Enter manager resolution note (min 10 characters)..."
+                  value={driftNote}
+                  onChange={(e) => setDriftNote(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleResolveDrift}
+                  disabled={resolveDriftMutation.isPending}
+                >
+                  {resolveDriftMutation.isPending
+                    ? "Resolving..."
+                    : "Acknowledge & Resolve Drift"}
+                </Button>
+              </CardContent>
+            )}
+          </Card>
         )}
 
-        {/* Confirmation & Submit */}
-        <div className="p-4 rounded-2xl bg-muted/20 border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="text-xs text-muted-foreground">
-            Once submitted, counted amounts become permanently read-only and will await manager review.
+      {/* Main Cash Register Drawer Summary */}
+      <Card className="border-border">
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Calculator className="h-4 w-4 text-primary" />
+            Main Cash Register Drawer Summary
+          </CardTitle>
+          <CardDescription>
+            Physical cash only. Operating expenses and Petty Cash are tracked separately and
+            never deducted here.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div className="rounded-lg border border-border p-3">
+              <p className="text-[11px] uppercase text-muted-foreground">Physical Opening</p>
+              <p className="text-base font-bold text-foreground mt-0.5">
+                {formatPaiseCurrency(openingPaise)}
+              </p>
+            </div>
+            <div className="rounded-lg border border-border p-3">
+              <p className="text-[11px] uppercase text-muted-foreground">+ Cash Sales</p>
+              <p className="text-base font-bold text-emerald-600 mt-0.5">
+                {formatPaiseCurrency(cashSalesPaise)}
+              </p>
+            </div>
+            <div className="rounded-lg border border-border p-3">
+              <p className="text-[11px] uppercase text-muted-foreground">- Cash Refunds</p>
+              <p className="text-base font-bold text-destructive mt-0.5">
+                {formatPaiseCurrency(cashRefundsPaise)}
+              </p>
+            </div>
+            <div className="rounded-lg border border-border p-3">
+              <p className="text-[11px] uppercase text-muted-foreground">- Transfers Out</p>
+              <p className="text-base font-bold text-amber-600 mt-0.5">
+                {formatPaiseCurrency(transfersOutPaise)}
+              </p>
+            </div>
+            <div className="rounded-lg border border-primary/40 bg-primary/5 p-3 col-span-2 sm:col-span-1">
+              <p className="text-[11px] uppercase text-primary font-medium">
+                Expected Drawer Cash
+              </p>
+              <p className="text-base font-bold text-primary mt-0.5">
+                {formatPaiseCurrency(expectedClosingCashPaise)}
+              </p>
+            </div>
           </div>
+        </CardContent>
+      </Card>
 
-          <Button
-            type="submit"
-            disabled={submitMutation.isPending || isLoading}
-            className="text-xs font-semibold h-9 px-6"
-          >
-            {submitMutation.isPending ? "Submitting Register..." : "Submit Day Closure"}
-          </Button>
-        </div>
-      </form>
+      {/* Cash Movements Panel */}
+      <CashRegisterMovementsPanel
+        businessDate={businessDate}
+        movements={movementsQuery.data?.movements || []}
+        totalOutPaise={transfersOutPaise}
+        canRecordMovement={canCreate}
+        isRegisterEditable={isEditable}
+        canConfirmReceiver={canEdit && isEditable}
+      />
+
+      {/* Closing Reconciliation Form */}
+      <Card className="border-border">
+        <CardHeader>
+          <CardTitle className="text-base">End-of-Day Physical Cash Reconciliation</CardTitle>
+          <CardDescription>
+            Count the physical cash remaining in the drawer. Non-cash tenders are reconciled
+            separately below.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {!isEditable || !canCreate ? (
+            <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
+              <Lock className="h-4 w-4 shrink-0" />
+              <span>
+                {!canCreate
+                  ? "Read-only access. You do not have permission (finance.create) to submit register closings."
+                  : `Register is currently "${statusMeta.label}" and cannot be edited.`}
+              </span>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit(onCloseSubmit)} className="space-y-5">
+              <input type="hidden" {...register("businessDate")} />
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="physicalCash"
+                  className="text-sm font-medium text-foreground"
+                >
+                  Physical Drawer Cash Count (INR) <span className="text-destructive">*</span>
+                </label>
+                <Input
+                  id="physicalCash"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="Enter exact counted drawer cash..."
+                  {...register("physicalCash")}
+                />
+                {errors.physicalCash && (
+                  <p className="text-xs text-destructive">{errors.physicalCash.message}</p>
+                )}
+              </div>
+
+              {hasClosingDiscrepancy && (
+                <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50/60 p-3 dark:border-amber-900 dark:bg-amber-950/20">
+                  <p className="text-xs font-medium text-amber-900 dark:text-amber-200">
+                    Closing Cash Discrepancy:{" "}
+                    <span className="font-bold">
+                      {closingDiscrepancyPaise > 0 ? "+" : ""}
+                      {formatPaiseCurrency(closingDiscrepancyPaise)}
+                    </span>
+                  </p>
+                  <label
+                    htmlFor="discrepancyReason"
+                    className="text-xs font-medium text-foreground block"
+                  >
+                    Discrepancy Reason <span className="text-destructive">*</span>
+                  </label>
+                  <Textarea
+                    id="discrepancyReason"
+                    rows={2}
+                    placeholder="Explain why physical drawer cash differs from expected..."
+                    {...register("discrepancyReason")}
+                  />
+                </div>
+              )}
+
+              <div className="rounded-lg border border-border/80 bg-muted/20 p-4 space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Non-Cash Tender Reconciliation (Separate from Drawer Cash)
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1">
+                    <label htmlFor="physicalCard" className="text-xs font-medium text-foreground">
+                      Card Settlement (System:{" "}
+                      {formatPaiseCurrency(statusData.liveTotalsPaise.cardPaise)})
+                    </label>
+                    <Input
+                      id="physicalCard"
+                      type="text"
+                      inputMode="decimal"
+                      {...register("physicalCard")}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="physicalUpi" className="text-xs font-medium text-foreground">
+                      UPI Settlement (System:{" "}
+                      {formatPaiseCurrency(statusData.liveTotalsPaise.upiPaise)})
+                    </label>
+                    <Input
+                      id="physicalUpi"
+                      type="text"
+                      inputMode="decimal"
+                      {...register("physicalUpi")}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="physicalOther" className="text-xs font-medium text-foreground">
+                      Other Tender (System:{" "}
+                      {formatPaiseCurrency(statusData.liveTotalsPaise.otherPaise)})
+                    </label>
+                    <Input
+                      id="physicalOther"
+                      type="text"
+                      inputMode="decimal"
+                      {...register("physicalOther")}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <Button type="submit" disabled={closeMutation.isPending}>
+                {closeMutation.isPending
+                  ? "Submitting Closing..."
+                  : "Submit Daily Register Closing"}
+              </Button>
+            </form>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
