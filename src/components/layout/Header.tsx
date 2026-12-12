@@ -5,11 +5,9 @@ import { toggleSidebar, toggleTheme } from "@/store/slices/uiSlice";
 import {
   Bell,
   Menu,
-  Search,
   Sun,
   Moon,
   LogOut,
-  Settings,
   CheckCheck,
   Volume2,
   VolumeX,
@@ -457,15 +455,6 @@ export default function Header() {
               </div>
 
               <div className="py-1 space-y-0.5">
-                <Link
-                  href="/settings"
-                  onClick={() => setShowUserMenu(false)}
-                  className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-foreground rounded-lg hover:bg-muted transition-colors"
-                >
-                  <Settings className="h-4 w-4 text-muted-foreground" />
-                  Account Settings
-                </Link>
-
                 <button
                   type="button"
                   onClick={() => {
