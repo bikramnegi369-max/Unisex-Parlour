@@ -269,7 +269,13 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
         idempotencyKey,
       },
       {
-        onSuccess: () => {
+        onSuccess: (submittedClosure) => {
+          const paiseToInput = (paise: number) => (paise / 100).toFixed(2);
+          setValue("physicalCash", paiseToInput(submittedClosure.physicalCounts?.cash || 0));
+          setValue("physicalCard", paiseToInput(submittedClosure.physicalCounts?.card || 0));
+          setValue("physicalUpi", paiseToInput(submittedClosure.physicalCounts?.upi || 0));
+          setValue("physicalOther", paiseToInput(submittedClosure.physicalCounts?.other || 0));
+          setValue("discrepancyReason", submittedClosure.discrepancyReason || "");
           toast.success("Daily Cash Register closing submitted for manager review.");
           setIdempotencyKey(
             typeof crypto !== "undefined" && crypto.randomUUID
@@ -299,6 +305,8 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
         onSuccess: () => {
           toast.success("Carry-forward drift resolved.");
           setDriftNote("");
+          statusQuery.refetch();
+          movementsQuery.refetch();
         },
         onError: (err: unknown) => {
           const message =
@@ -354,8 +362,11 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
       </Card>
 
       {/* Carry-Forward Drift Alert */}
-      {closure.carryForwardDrift?.hasDrift &&
-        closure.carryForwardDrift.status === "pending_review" && (
+      {(
+        closure.carryForwardDrift?.hasUnresolvedDrift ||
+        (closure.carryForwardDrift?.hasDrift &&
+          closure.carryForwardDrift.status === "pending_review")
+      ) && (
           <Card className="border-amber-400 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30">
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2 text-amber-950 dark:text-amber-200">
@@ -366,7 +377,11 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
                 The previous day&apos;s approved closing was reopened and revised after this
                 day opened. Difference:{" "}
                 <span className="font-bold">
-                  {formatPaiseCurrency(closure.carryForwardDrift.driftPaise)}
+                  {formatPaiseCurrency(
+                    closure.carryForwardDrift.driftPaise ??
+                    closure.carryForwardDrift.driftDeltaPaise ??
+                    0
+                  )}
                 </span>
                 .
               </CardDescription>

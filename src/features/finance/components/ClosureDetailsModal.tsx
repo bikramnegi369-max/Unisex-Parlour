@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { hasPermission } from "@/lib/permissions";
 import { getErrorMessage } from "@/lib/api/errors";
+import { toast } from "sonner";
 import {
   CheckCircle2,
   AlertCircle,
@@ -101,10 +102,13 @@ export default function ClosureDetailsModal({
       { id: closure.id, managerNotes },
       {
         onSuccess: () => {
+          toast.success("Register closure approved and locked.");
           onUpdated();
         },
         onError: (err: unknown) => {
-          setError(getErrorMessage(err, "Failed to approve day closure"));
+          const message = getErrorMessage(err, "Failed to approve day closure");
+          setError(message);
+          toast.error(message);
         },
       }
     );
@@ -404,11 +408,16 @@ export default function ClosureDetailsModal({
                       { id: closureId, reason: actionReason.trim() },
                       {
                         onSuccess: () => {
+                          toast.success("Register closure returned for correction.");
                           setActionReason("");
                           onUpdated();
                           onClose();
                         },
-                        onError: (err) => setError(getErrorMessage(err)),
+                        onError: (err) => {
+                          const message = getErrorMessage(err);
+                          setError(message);
+                          toast.error(message);
+                        },
                       }
                     );
                   }}
@@ -478,11 +487,16 @@ export default function ClosureDetailsModal({
                     { id: closureId, reason: actionReason.trim() },
                     {
                       onSuccess: () => {
+                        toast.success("Approved register closure reopened for correction.");
                         setActionReason("");
                         onUpdated();
                         onClose();
                       },
-                      onError: (err) => setError(getErrorMessage(err)),
+                      onError: (err) => {
+                        const message = getErrorMessage(err);
+                        setError(message);
+                        toast.error(message);
+                      },
                     }
                   );
                 }}

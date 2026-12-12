@@ -3,6 +3,7 @@ import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { hasPermission } from "@/lib/permissions";
 import { financeApi } from "../api/finance.api";
+import { broadcastCrossTabInvalidation } from "@/lib/api/crossTabSync";
 import type {
   CloseCashRegisterPayload,
   InitializeCashRegisterPayload,
@@ -55,18 +56,98 @@ export function useCashRegisterMovements(businessDate: string, enabled = true) {
   });
 }
 
-function useInvalidateCashRegister() {
+function useInvalidateCashRegisterQueries(
+  currentBranchId: string | null | undefined,
+  businessDate?: string
+) {
   const queryClient = useQueryClient();
-  return () => {
-    queryClient.invalidateQueries({ queryKey: ["finance", "cash-register"] });
-    queryClient.invalidateQueries({ queryKey: ["finance", "day-closures"] });
-    queryClient.invalidateQueries({ queryKey: ["finance", "system-totals"] });
-    queryClient.invalidateQueries({ queryKey: ["finance", "overview-alerts"] });
+  const { getBranchQueryKey } = useBranchContext();
+
+  return (serverClosure?: unknown) => {
+    // If no branch is selected or "all branches", skip branch-specific invalidation
+    if (!currentBranchId || currentBranchId === "all") {
+      return;
+    }
+
+    const closure = serverClosure as { businessDate?: string } | undefined;
+    const affectedDate = closure?.businessDate || businessDate;
+
+    if (affectedDate) {
+      queryClient.setQueryData(
+        ["finance", "cash-register", "status", currentBranchId, affectedDate],
+        (previous: unknown) => {
+          if (!previous || typeof previous !== "object") return previous;
+          const status = previous as { currentClosure?: unknown };
+          return serverClosure
+            ? { ...status, currentClosure: serverClosure }
+            : status;
+        }
+      );
+    }
+
+    // Invalidate cash-register status for this branch (both with and without business date)
+    queryClient.invalidateQueries({
+      queryKey: ["finance", "cash-register", "status", currentBranchId],
+    });
+    if (affectedDate) {
+      queryClient.invalidateQueries({
+        queryKey: ["finance", "cash-register", "status", currentBranchId, affectedDate],
+      });
+    }
+
+    // Invalidate cash-register movements for this branch
+    queryClient.invalidateQueries({
+      queryKey: ["finance", "cash-register", "movements", currentBranchId],
+    });
+    if (businessDate) {
+      queryClient.invalidateQueries({
+        queryKey: ["finance", "cash-register", "movements", currentBranchId, businessDate],
+      });
+    }
+
+    // Invalidate day-closures list for this branch
+    queryClient.invalidateQueries({
+      predicate: (query) => {
+        const key = query.queryKey as unknown[];
+        const scope = key[1] as { scope?: string; branchId?: string } | undefined;
+        return key[0] === "day-closures" && 
+               scope?.scope === "branch" && 
+               scope?.branchId === currentBranchId;
+      },
+    });
+
+    // Invalidate system-totals for this branch and business date
+    if (affectedDate) {
+      queryClient.invalidateQueries({
+        queryKey: getBranchQueryKey("day-closure-system-totals", [{ businessDate: affectedDate }]),
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["finance", "system-totals", currentBranchId, affectedDate],
+      });
+    }
+
+    // Invalidate financial alerts for this branch
+    queryClient.invalidateQueries({
+      predicate: (query) => {
+        const key = query.queryKey as unknown[];
+        const scope = key[1] as { scope?: string; branchId?: string } | undefined;
+        return key[0] === "financial-alerts" &&
+               scope?.scope === "branch" &&
+               scope?.branchId === currentBranchId;
+      },
+    });
+    queryClient.invalidateQueries({ queryKey: getBranchQueryKey("financial-alerts") });
+    queryClient.invalidateQueries({ queryKey: ["finance", "overview-alerts", currentBranchId] });
+    queryClient.invalidateQueries({ queryKey: getBranchQueryKey("finance-audit-history") });
+
+    // Broadcast cross-tab invalidation
+    broadcastCrossTabInvalidation("finance");
   };
 }
 
 export function useInitializeCashRegister() {
-  const invalidate = useInvalidateCashRegister();
+  const { currentBranchId } = useBranchContext();
+  const invalidate = useInvalidateCashRegisterQueries(currentBranchId);
   return useMutation({
     mutationFn: (payload: InitializeCashRegisterPayload) =>
       financeApi.initializeCashRegister(payload),
@@ -75,7 +156,8 @@ export function useInitializeCashRegister() {
 }
 
 export function useOpenCashRegister() {
-  const invalidate = useInvalidateCashRegister();
+  const { currentBranchId } = useBranchContext();
+  const invalidate = useInvalidateCashRegisterQueries(currentBranchId);
   return useMutation({
     mutationFn: (payload: OpenCashRegisterPayload) =>
       financeApi.openCashRegister(payload),
@@ -84,7 +166,8 @@ export function useOpenCashRegister() {
 }
 
 export function useRecordCashMovement() {
-  const invalidate = useInvalidateCashRegister();
+  const { currentBranchId } = useBranchContext();
+  const invalidate = useInvalidateCashRegisterQueries(currentBranchId);
   return useMutation({
     mutationFn: (payload: RecordCashMovementPayload) =>
       financeApi.recordCashMovement(payload),
@@ -93,8 +176,8 @@ export function useRecordCashMovement() {
 }
 
 export function useConfirmCashMovementReceiver(businessDate: string) {
-  const queryClient = useQueryClient();
   const { currentBranchId } = useBranchContext();
+  const invalidate = useInvalidateCashRegisterQueries(currentBranchId, businessDate);
   return useMutation({
     mutationFn: ({
       movementId,
@@ -112,24 +195,13 @@ export function useConfirmCashMovementReceiver(businessDate: string) {
         confirmationNote,
         idempotencyKey,
       }),
-    onSuccess: () => {
-      if (currentBranchId) {
-        queryClient.invalidateQueries({
-          queryKey: ["finance", "cash-register", "movements", currentBranchId, businessDate],
-        });
-        queryClient.invalidateQueries({
-          queryKey: ["finance", "cash-register", "status", currentBranchId, businessDate],
-        });
-        queryClient.invalidateQueries({
-          queryKey: ["day-closures", { scope: "branch", branchId: currentBranchId }],
-        });
-      }
-    },
+    onSuccess: invalidate,
   });
 }
 
 export function useCloseCashRegister() {
-  const invalidate = useInvalidateCashRegister();
+  const { currentBranchId } = useBranchContext();
+  const invalidate = useInvalidateCashRegisterQueries(currentBranchId);
   return useMutation({
     mutationFn: (payload: CloseCashRegisterPayload) =>
       financeApi.closeCashRegister(payload),
@@ -138,7 +210,8 @@ export function useCloseCashRegister() {
 }
 
 export function useReturnClosureForCorrection() {
-  const invalidate = useInvalidateCashRegister();
+  const { currentBranchId } = useBranchContext();
+  const invalidate = useInvalidateCashRegisterQueries(currentBranchId);
   return useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
       financeApi.returnClosureForCorrection(id, reason),
@@ -147,7 +220,8 @@ export function useReturnClosureForCorrection() {
 }
 
 export function useReopenApprovedClosure() {
-  const invalidate = useInvalidateCashRegister();
+  const { currentBranchId } = useBranchContext();
+  const invalidate = useInvalidateCashRegisterQueries(currentBranchId);
   return useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
       financeApi.reopenApprovedClosure(id, reason),
@@ -156,7 +230,8 @@ export function useReopenApprovedClosure() {
 }
 
 export function useResolveCarryForwardDrift() {
-  const invalidate = useInvalidateCashRegister();
+  const { currentBranchId } = useBranchContext();
+  const invalidate = useInvalidateCashRegisterQueries(currentBranchId);
   return useMutation({
     mutationFn: ({ id, resolutionNote }: { id: string; resolutionNote: string }) =>
       financeApi.resolveCarryForwardDrift(id, resolutionNote),

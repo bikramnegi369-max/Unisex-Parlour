@@ -207,7 +207,9 @@ export function useCrossTabSync() {
               key === "finance" ||
               key === "operating-profit" ||
               key === "day-closures" ||
-              key === "day-closure-system-totals"
+              key === "day-closure-system-totals" ||
+              key === "financial-alerts" ||
+              key === "finance-audit-history"
             );
           }
           return key === scope;

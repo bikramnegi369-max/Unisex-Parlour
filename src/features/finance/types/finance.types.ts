@@ -323,14 +323,18 @@ export interface CashRegisterSummaryData {
 }
 
 export interface CarryForwardDriftData {
-  hasDrift: boolean;
-  expectedBeforeReopenPaise: number;
-  revisedPreviousClosingPaise: number;
-  driftPaise: number;
-  status: "none" | "pending_review" | "resolved";
+  hasUnresolvedDrift?: boolean;
+  resolved?: boolean;
   resolvedBy?: { _id?: string; name?: string } | string;
   resolvedAt?: string;
   resolutionNote?: string;
+  // Compatibility aliases retained for older API responses.
+  hasDrift: boolean;
+  expectedBeforeReopenPaise?: number;
+  revisedPreviousClosingPaise?: number;
+  driftPaise?: number;
+  driftDeltaPaise?: number;
+  status?: "none" | "pending_review" | "resolved";
 }
 
 export interface CashRegisterRevisionEntry {
