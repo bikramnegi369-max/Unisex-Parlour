@@ -8,12 +8,42 @@ export interface Role {
   updatedAt?: string;
 }
 
+export interface PermissionDependencyRef {
+  key: string;
+  name: string;
+}
+
+export interface PermissionDependencyEdge {
+  anyOf: PermissionDependencyRef[];
+  reason: string;
+  unavailableImpact?: string;
+  conditionId?: string;
+  conditionActive?: boolean | null;
+  conditionSource?: string;
+}
+
+export interface PermissionDependencies {
+  mandatory: PermissionDependencyEdge[];
+  conditional: PermissionDependencyEdge[];
+  advisory: PermissionDependencyEdge[];
+}
+
+export interface MissingDependencyDetail {
+  parentKey: string;
+  anyOf: string[];
+  type: "mandatory" | "conditional";
+  conditionId?: string;
+  reason: string;
+}
+
 export interface PermissionItem {
   id?: string;
   key: string;
   name: string;
   module: string;
   description?: string;
+  isCanonical?: boolean;
+  dependencies?: PermissionDependencies;
 }
 
 export interface CreateRolePayload {

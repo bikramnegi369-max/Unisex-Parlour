@@ -65,6 +65,19 @@ export const getRoles = async (): Promise<UserRole[]> => {
   }));
 };
 
+export const getAssignableRoles = async (): Promise<UserRole[]> => {
+  const { data } = await apiClient.get<{ success: boolean; data: RawRoleItem[] }>(
+    "/users/assignable-roles",
+    { branchScope: "organization" },
+  );
+  const rawRoles = Array.isArray(data?.data) ? data.data : [];
+  return rawRoles.map((role) => ({
+    id: String(role.id || role._id || ""),
+    name: String(role.name || ""),
+    description: String(role.description || ""),
+  }));
+};
+
 export const getUser = async (id: string): Promise<UserResponseDTO> => {
   const { data } = await apiClient.get<{ success: boolean; data: UserResponseDTO }>(`/users/${id}`);
   return data.data;

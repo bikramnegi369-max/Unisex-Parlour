@@ -8,9 +8,11 @@ import { useBranches } from "@/features/branches/hooks/useBranches";
 import { useEmployees } from "@/features/employees/hooks/useEmployees";
 import type { Employee } from "@/features/employees/types/employee.types";
 import { useRoles } from "../hooks/useRoles";
+import { useAssignableRoles } from "../hooks/useAssignableRoles";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { hasPermission } from "@/lib/permissions";
 import { createUserSchema, updateUserSchema } from "../schemas/users.schema";
-import type { UserBranchAccess, UserResponseDTO } from "../types/users.types";
+import type { UserBranchAccess, UserResponseDTO, UserRole } from "../types/users.types";
 import type { Role } from "@/features/roles/types/roles.types";
 import type { Branch } from "@/types/branch";
 
@@ -29,9 +31,15 @@ export default function UserForm({
   onCancel,
 }: UserFormProps) {
   const isEditMode = Boolean(initialUser);
-  const { data: roles = [], isLoading: isLoadingRoles } = useRoles();
-  const { branches = [], isLoading: isLoadingBranches } = useBranches();
+  const { data: roles = [], isLoading: isLoadingRoleCatalogue } = useRoles();
   const { user: currentUser } = useAuth();
+  const hasRoleView = hasPermission(currentUser, "roles.view");
+  const { data: assignableRoles = [], isLoading: isLoadingAssignableRoles } =
+    useAssignableRoles(true, isEditMode ? "users.update" : "users.create");
+  const selectableRoles = assignableRoles;
+  const isLoadingRoles =
+    isLoadingAssignableRoles || (hasRoleView && isLoadingRoleCatalogue);
+  const { branches = [], isLoading: isLoadingBranches } = useBranches();
   const [selectedStaffId, setSelectedStaffId] = useState<string>("");
   const { data: employeesData } = useEmployees(
     { status: "active", limit: 100 },
@@ -45,6 +53,18 @@ export default function UserForm({
   // If editing self, block hasOrgWideAccess changes
   const isSelfEdit = currentUser?.id === initialUser?.id;
 
+  const initialRoleId = useMemo(() => {
+    if (!initialUser) return "";
+    return typeof initialUser.role === "object" && initialUser.role !== null
+      ? initialUser.role.id
+      : roles.find((r: Role) => r.name === initialUser.role)?.id || "";
+  }, [initialUser, roles]);
+
+  const initialRoleName =
+    typeof initialUser?.role === "object" && initialUser.role !== null
+      ? initialUser.role.name
+      : initialUser?.role || "";
+
   const defaultValues = useMemo(() => {
     if (!initialUser) {
       return {
@@ -56,11 +76,6 @@ export default function UserForm({
         hasOrgWideAccess: false,
       };
     }
-
-    const initialRoleId =
-      typeof initialUser.role === "object" && initialUser.role !== null
-        ? initialUser.role.id
-        : roles.find((r: Role) => r.name === initialUser.role)?.id || "";
 
     const selectedBranches = (initialUser.branchAccess || []).map(
       (b: UserBranchAccess) => b.branchId,
@@ -74,7 +89,7 @@ export default function UserForm({
       branchAccess: selectedBranches,
       hasOrgWideAccess: !!initialUser.hasOrgWideAccess,
     };
-  }, [initialUser, roles]);
+  }, [initialUser, initialRoleId]);
 
   const activeSchema = isEditMode ? updateUserSchema : createUserSchema;
 
@@ -108,6 +123,15 @@ export default function UserForm({
     name: "branchAccess",
   });
   const selectedBranchAccess: string[] = branchAccessWatch || [];
+  const canGrantOrgWideAccess = currentUser?.hasOrgWideAccess === true;
+  const permittedBranchIds =
+    currentUser?.hasOrgWideAccess === true
+      ? null
+      : new Set(
+          (currentUser?.branchAccess || [])
+            .filter((branch: UserBranchAccess) => branch.isActive)
+            .map((branch: UserBranchAccess) => branch.branchId),
+        );
 
   const handleBranchCheckboxChange = (branchId: string, checked: boolean) => {
     let updated: string[];
@@ -139,7 +163,11 @@ export default function UserForm({
       name: values.name,
       email: values.email,
       phone: values.phone,
-      ...(values.roleId ? { roleId: values.roleId } : {}),
+      ...(!isEditMode || values.roleId !== initialRoleId
+        ? values.roleId
+          ? { roleId: values.roleId }
+          : {}
+        : {}),
       branchAccess: formattedBranchAccess,
       hasOrgWideAccess: values.hasOrgWideAccess,
       ...(!isEditMode && selectedStaffId ? { staffId: selectedStaffId } : {}),
@@ -308,7 +336,16 @@ export default function UserForm({
               {...register("roleId")}
             >
               <option value="">Select a role...</option>
-              {roles.map((r: Role, index: number) => (
+              {isEditMode &&
+                initialRoleId &&
+                !selectableRoles.some((role: UserRole) => role.id === initialRoleId) && (
+                  <option value={initialRoleId} disabled>
+                    {initialRoleName
+                      ? `${initialRoleName} (current; not assignable)`
+                      : "Current role (not assignable)"}
+                  </option>
+                )}
+              {selectableRoles.map((r: UserRole, index: number) => (
                 <option key={r.id || r.name || `role-${index}`} value={r.id}>
                   {r.name}
                 </option>
@@ -343,7 +380,11 @@ export default function UserForm({
             id="hasOrgWideAccess"
             type="checkbox"
             className="w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer disabled:opacity-50"
-            disabled={isSubmitting || isSelfEdit}
+            disabled={
+              isSubmitting ||
+              isSelfEdit ||
+              !canGrantOrgWideAccess
+            }
             {...register("hasOrgWideAccess")}
           />
           <label
@@ -366,7 +407,11 @@ export default function UserForm({
               </div>
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3 bg-muted/20 p-3 rounded-lg border border-border">
-                {branches.map((b: Branch) => (
+                {branches.map((b: Branch) => {
+                  const branchIsManageable =
+                    permittedBranchIds === null ||
+                    permittedBranchIds.has(b.id);
+                  return (
                   <div key={b.id} className="flex items-center gap-2">
                     <input
                       id={`branch-${b.id}`}
@@ -376,7 +421,7 @@ export default function UserForm({
                         handleBranchCheckboxChange(b.id, e.target.checked)
                       }
                       className="w-3.5 h-3.5 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
-                      disabled={isSubmitting}
+                      disabled={isSubmitting || !branchIsManageable}
                     />
                     <label
                       htmlFor={`branch-${b.id}`}
@@ -385,7 +430,8 @@ export default function UserForm({
                       {b.name}
                     </label>
                   </div>
-                ))}
+                  );
+                })}
                 {branches.length === 0 && (
                   <div className="col-span-full text-xs text-muted-foreground text-center py-2">
                     No active branches available.

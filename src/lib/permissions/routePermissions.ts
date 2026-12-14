@@ -6,8 +6,8 @@ import { PermissionType } from "./index";
  * The guard will check if the user has the mapped permission to access the route.
  */
 export const routePermissions = {
-  "/dashboard": null, // Common authenticated navigation
-  "/users": "users.view",
+  "/dashboard": "dashboard.view",
+  "/users": ["users.view", "users.create"],
   "/roles": "roles.view",
   "/branches": "branches.view",
   "/billing": "billing.view",
@@ -27,13 +27,13 @@ export const routePermissions = {
     "reports.services.view",
   ],
   "/customers": "customers.view",
-  "/appointments": "appointments.view",
+  "/appointments": ["appointments.view", "appointments.create"],
   "/employees": "employees.view",
   "/leaves": "employees.leaves.view",
   "/attendance": "attendance.view",
   "/services": "services.view",
   "/services/categories": "services.view",
-  "/memberships": "billing.view",
+  "/memberships": "memberships.view",
   "/coupons": "coupons.view",
   "/loyalty": "loyalty.view",
   "/inventory": "inventory.view",
@@ -45,7 +45,7 @@ export const routePermissions = {
   "/notifications": "logs.view",
   "/subscriptions": "subscriptions.view",
   "/payroll": "payroll.view",
-  "/incentives": "incentives.view",
+  "/incentives": ["incentives.view", "incentives.view.all"],
   "/settings": "settings.view",
 } as const satisfies Record<string, PermissionType | readonly PermissionType[] | null>;
 

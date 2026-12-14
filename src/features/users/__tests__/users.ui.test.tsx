@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import UsersPage from "@/app/(dashboard)/users/page";
 import UserForm from "../components/UserForm";
 import { useUsers } from "../hooks/useUsers";
+import { useAssignableRoles } from "../hooks/useAssignableRoles";
+import { useRoles } from "../hooks/useRoles";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { useBranches } from "@/features/branches/hooks/useBranches";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { UserSession } from "@/lib/permissions";
 
@@ -36,6 +39,10 @@ vi.mock("../hooks/useUpdateUserStatus", () => ({
 
 vi.mock("../hooks/useRoles", () => ({
   useRoles: vi.fn(() => ({ data: [], isLoading: false })),
+}));
+
+vi.mock("../hooks/useAssignableRoles", () => ({
+  useAssignableRoles: vi.fn(() => ({ data: [], isLoading: false })),
 }));
 
 vi.mock("@/features/branches/hooks/useBranches", () => ({
@@ -107,7 +114,7 @@ describe("User Management Directory UI Tests", () => {
         name: "Admin User",
         email: "admin@parlour.com",
         role: "Owner",
-        permissions: ["users.view", "users.create", "users.update"],
+        permissions: ["users.view", "users.create", "users.update", "roles.view"],
         organizationId: "org_1",
         branchAccess: [],
         hasOrgWideAccess: true,
@@ -140,6 +147,34 @@ describe("User Management Directory UI Tests", () => {
     render(<UsersPage />, { wrapper: createWrapper() });
 
     expect(screen.getByText("Access Denied")).toBeDefined();
+    expect(screen.queryByText("User Directory")).toBeNull();
+  });
+
+  it("renders a creation-only experience for users.create without users.view", () => {
+    vi.mocked(useAuth).mockReturnValue(
+      createMockAuthReturn({
+        id: "creator_1",
+        name: "User Creator",
+        email: "creator@parlour.com",
+        role: "Staff",
+        permissions: ["users.create"],
+        organizationId: "org_1",
+        branchAccess: [],
+      }),
+    );
+
+    vi.mocked(useUsers).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useUsers>);
+
+    render(<UsersPage />, { wrapper: createWrapper() });
+
+    expect(screen.getByText("Create User")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Add User" })).toBeDefined();
     expect(screen.queryByText("User Directory")).toBeNull();
   });
 
@@ -246,5 +281,164 @@ describe("User Management Directory UI Tests", () => {
 
     expect(roleSelect).toBeDefined();
     expect(roleSelect.disabled).toBe(false);
+  });
+
+  it("uses restricted assignable roles for user creation without roles.view", () => {
+    vi.mocked(useAuth).mockReturnValue(
+      createMockAuthReturn({
+        id: "staff_admin_1",
+        name: "Staff Admin",
+        email: "staff-admin@parlour.com",
+        role: "Staff Admin",
+        permissions: ["users.create"],
+        organizationId: "org_1",
+        branchAccess: [],
+      }),
+    );
+    vi.mocked(useAssignableRoles).mockReturnValue({
+      data: [
+        {
+          id: "role_assignable_1",
+          name: "Assignable Stylist",
+          description: "",
+        },
+      ],
+      isLoading: false,
+    } as unknown as ReturnType<typeof useAssignableRoles>);
+
+    render(
+      <UserForm
+        onSubmit={vi.fn()}
+        isSubmitting={false}
+        onCancel={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+
+    expect(screen.getByRole("option", { name: "Assignable Stylist" })).toBeDefined();
+    expect(vi.mocked(useAssignableRoles)).toHaveBeenCalledWith(
+      true,
+      "users.create",
+    );
+  });
+
+  it("limits edit-mode role choices to delegable roles and omits an unchanged role on submit", async () => {
+    vi.mocked(useAuth).mockReturnValue(
+      createMockAuthReturn({
+        id: "staff_admin_2",
+        name: "Staff Admin",
+        email: "staff-admin@parlour.com",
+        role: "Staff Admin",
+        permissions: ["users.update", "roles.view"],
+        organizationId: "org_1",
+        branchAccess: [],
+      }),
+    );
+    vi.mocked(useRoles).mockReturnValue({
+      data: [
+        { id: "role_current", name: "Current Role", description: "" },
+        { id: "role_unassignable", name: "Elevated Role", description: "" },
+      ],
+      isLoading: false,
+    } as unknown as ReturnType<typeof useRoles>);
+    vi.mocked(useAssignableRoles).mockReturnValue({
+      data: [
+        { id: "role_assignable", name: "Assignable Role", description: "" },
+      ],
+      isLoading: false,
+    } as unknown as ReturnType<typeof useAssignableRoles>);
+
+    const mockUser = {
+      id: "u11",
+      name: "Existing User",
+      email: "existing@parlour.com",
+      phone: "+1234567890",
+      role: {
+        id: "role_current",
+        name: "Current Role",
+        description: "",
+      },
+      organizationId: "org_1",
+      hasOrgWideAccess: false,
+      branchAccess: [],
+      isVerified: true,
+      isFirstLogin: false,
+      status: "active" as const,
+      createdAt: "2026-08-01T00:00:00Z",
+      updatedAt: "2026-08-01T00:00:00Z",
+    };
+
+    const onSubmit = vi.fn();
+    render(
+      <UserForm
+        initialUser={mockUser}
+        onSubmit={onSubmit}
+        isSubmitting={false}
+        onCancel={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+
+    expect(screen.getByRole("option", { name: "Assignable Role" })).toBeDefined();
+    expect(
+      screen.queryByRole("option", { name: "Elevated Role" }),
+    ).toBeNull();
+    expect(
+      (screen.getByRole("option", {
+        name: "Current Role (current; not assignable)",
+      }) as HTMLOptionElement).disabled,
+    ).toBe(true);
+    expect(vi.mocked(useAssignableRoles)).toHaveBeenCalledWith(
+      true,
+      "users.update",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty("roleId");
+  });
+
+  it("disables organization-wide and unauthorized branch grant controls", () => {
+    vi.mocked(useAuth).mockReturnValue(
+      createMockAuthReturn({
+        id: "branch_manager",
+        name: "Branch Manager",
+        email: "manager@parlour.com",
+        role: "Manager",
+        permissions: ["users.create", "users.update"],
+        organizationId: "org_1",
+        hasOrgWideAccess: false,
+        branchAccess: [
+          { branchId: "br_allowed", branchName: "Allowed", isActive: true },
+        ],
+      }),
+    );
+    vi.mocked(useBranches).mockReturnValue({
+      branches: [
+        { id: "br_allowed", name: "Allowed", isActive: true },
+        { id: "br_denied", name: "Denied", isActive: true },
+      ],
+      isLoading: false,
+    } as unknown as ReturnType<typeof useBranches>);
+
+    render(
+      <UserForm
+        onSubmit={vi.fn()}
+        isSubmitting={false}
+        onCancel={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+
+    expect(
+      (screen.getByLabelText("Grant Organization-Wide Access (All current and future branches)") as HTMLInputElement)
+        .disabled,
+    ).toBe(true);
+    expect(
+      (screen.getByLabelText("Allowed") as HTMLInputElement).disabled,
+    ).toBe(false);
+    expect(
+      (screen.getByLabelText("Denied") as HTMLInputElement).disabled,
+    ).toBe(true);
   });
 });

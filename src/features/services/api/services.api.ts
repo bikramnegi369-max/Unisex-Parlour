@@ -1,6 +1,10 @@
 import { apiClient } from "@/lib/api/axios";
 import type { ApiResponse, PaginatedResponse } from "@/types/api.types";
-import type { Service, ServicePayload } from "../types/service.types";
+import type {
+  AppointmentBookingServices,
+  Service,
+  ServicePayload,
+} from "../types/service.types";
 import type { ServiceFilters } from "../types/filters.types";
 
 export interface RawServiceDTO {
@@ -10,7 +14,7 @@ export interface RawServiceDTO {
   serviceCode?: string;
   code?: string;
   description?: string;
-  categoryId?: string | { _id?: string; name?: string; id?: string };
+  categoryId?: string | { _id?: string; name?: string; id?: string } | null;
   duration?: number;
   pricing?: {
     basePrice?: number;
@@ -84,6 +88,31 @@ export const getServices = async (
   return {
     ...data,
     data: (data.data || []).map((s) => mapServiceDTO(s)),
+  };
+};
+
+export const getAppointmentBookingServices = async (params: {
+  branchId: string;
+  customerGender?: "male" | "female" | "other" | "prefer_not_to_say";
+}): Promise<AppointmentBookingServices> => {
+  const { data } = await apiClient.get<{
+    success: boolean;
+    data: {
+      services: RawServiceDTO[];
+      categories: Array<{ _id?: string; id?: string; name: string; displayOrder?: number }>;
+    };
+  }>("/appointments/booking-lookups/services", {
+    params,
+    branchScope: { type: "branch", branchId: params.branchId },
+  });
+
+  return {
+    services: (data.data.services || []).map(mapServiceDTO),
+    categories: (data.data.categories || []).map((category) => ({
+      id: category._id || category.id || "",
+      name: category.name,
+      displayOrder: category.displayOrder ?? 0,
+    })),
   };
 };
 

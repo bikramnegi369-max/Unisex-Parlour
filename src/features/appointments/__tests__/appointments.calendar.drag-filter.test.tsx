@@ -28,6 +28,14 @@ vi.mock("../hooks/useStaffAvailability", () => ({
   useCalendarStaffAvailability: () => ({ data: null, isLoading: false }),
 }));
 
+vi.mock("@/features/settings/hooks/useSettings", () => ({
+  useBranchSettings: () => ({
+    data: null,
+    isLoading: false,
+    isError: false,
+  }),
+}));
+
 vi.mock("@/hooks/useBranchContext", () => ({
   useBranchContext: () => ({
     currentBranch: { id: "br_1", name: "Main Salon", timezone: "Asia/Kolkata" },

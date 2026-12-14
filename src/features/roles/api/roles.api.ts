@@ -9,6 +9,7 @@ import type {
   PermissionsListResponse,
   PaginatedPermissionsResult,
   PermissionModulesResponse,
+  PermissionDependencies,
 } from "../types/roles.types";
 
 interface RawPermissionObject {
@@ -34,6 +35,8 @@ interface RawPermissionDTO {
   name?: string;
   module?: string;
   description?: string;
+  isCanonical?: boolean;
+  dependencies?: PermissionDependencies;
 }
 
 const mapRoleKeys = (role: RawRoleDTO | null | undefined): Role => ({
@@ -111,6 +114,8 @@ export const getPermissions = async (
           name: item.name || item.key || "",
           module: item.module || (typeof item.key === "string" ? item.key.split(".")[0] : "General"),
           description: item.description,
+          ...(typeof item.isCanonical === "boolean" ? { isCanonical: item.isCanonical } : {}),
+          ...(item.dependencies ? { dependencies: item.dependencies } : {}),
         };
       })
     : [];

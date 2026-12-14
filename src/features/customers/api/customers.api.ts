@@ -11,6 +11,7 @@ import type {
   CustomerNotesResponse,
   CustomerNoteMutateResponse,
   CustomerActivityResponse,
+  AppointmentCustomerLookup,
 } from "../types/customer.types";
 
 export interface GetCustomersParams {
@@ -48,6 +49,21 @@ export interface SearchCustomersGlobalParams {
   status?: string;
   isActive?: boolean;
 }
+
+export const getAppointmentCustomerLookup = async (params: {
+  branchId: string;
+  search?: string;
+  customerId?: string;
+}): Promise<AppointmentCustomerLookup[]> => {
+  const { data } = await apiClient.get<{
+    success: boolean;
+    data: AppointmentCustomerLookup[];
+  }>("/appointments/booking-lookups/customers", {
+    params,
+    branchScope: { type: "branch", branchId: params.branchId },
+  });
+  return data.data || [];
+};
 
 export const searchCustomersGlobal = async (
   params: SearchCustomersGlobalParams

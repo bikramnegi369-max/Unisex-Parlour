@@ -41,10 +41,14 @@ export const membershipKeys = {
   reports: (branchId?: string) => [...membershipKeys.all, "reports", branchId] as const,
 };
 
-export const useMembershipPlans = (params: QueryMembershipPlansParams = {}) => {
+export const useMembershipPlans = (
+  params: QueryMembershipPlansParams = {},
+  options?: { enabled?: boolean },
+) => {
   return useQuery({
     queryKey: membershipKeys.plans(params),
     queryFn: () => getMembershipPlans(params),
+    enabled: options?.enabled !== false,
   });
 };
 
@@ -171,11 +175,15 @@ export const useReactivateBeneficiaryMembership = () => {
   });
 };
 
-export const useCustomerActiveBenefits = (customerId: string, branchId?: string) => {
+export const useCustomerActiveBenefits = (
+  customerId: string,
+  branchId?: string,
+  options?: { enabled?: boolean },
+) => {
   return useQuery({
     queryKey: membershipKeys.customerBenefits(customerId, branchId),
     queryFn: () => getCustomerActiveBenefits(customerId, branchId),
-    enabled: Boolean(customerId),
+    enabled: Boolean(customerId) && options?.enabled !== false,
   });
 };
 

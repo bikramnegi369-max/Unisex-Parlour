@@ -51,6 +51,8 @@ interface AppointmentCalendarViewProps {
   onSelectAppointment: (appointment: Appointment) => void;
   isAllBranches: boolean;
   canEdit?: boolean;
+  canReschedule?: boolean;
+  canAssignStaff?: boolean;
   staffFilter?: string | "all";
   onStaffFilterChange?: (staffId: string | "all") => void;
   onDropAppointment?: (
@@ -433,6 +435,8 @@ export function AppointmentCalendarView({
   onSelectAppointment,
   isAllBranches,
   canEdit = true,
+  canReschedule,
+  canAssignStaff,
   staffFilter,
   onStaffFilterChange,
   onDropAppointment,
@@ -469,9 +473,8 @@ export function AppointmentCalendarView({
       string,
       { isOpen?: boolean; openTime?: string | null; closeTime?: string | null }
     >;
-    const oh = (
-      branchSettings?.branch?.operatingHours ?? currentBranch?.operatingHours
-    ) as OperatingHoursMap | null | undefined;
+    const oh = (branchSettings?.branch?.operatingHours ??
+      currentBranch?.operatingHours) as OperatingHoursMap | null | undefined;
     if (oh) {
       const dayNames = [
         "sunday",
@@ -622,7 +625,11 @@ export function AppointmentCalendarView({
 
   const { data: employeesData } = useEmployees(employeeParams);
   const employees = useMemo(
-    () => filterEmployeesByContext(employeesData?.data || [], "appointment_calendar"),
+    () =>
+      filterEmployeesByContext(
+        employeesData?.data || [],
+        "appointment_calendar",
+      ),
     [employeesData?.data],
   );
 
@@ -845,7 +852,8 @@ export function AppointmentCalendarView({
         if (
           !resolveEmployeeIsServiceProvider({
             designation: lane.designation || "",
-            isServiceProvider: (lane as { isServiceProvider?: boolean | null }).isServiceProvider,
+            isServiceProvider: (lane as { isServiceProvider?: boolean | null })
+              .isServiceProvider,
           })
         ) {
           continue;
@@ -1826,8 +1834,13 @@ export function AppointmentCalendarView({
                                   "bg-card border-primary/50 border-l-4 border-l-primary hover:border-primary shadow-xs hover:shadow-md";
                             }
 
+                            const effectiveCanReschedule =
+                              canReschedule ?? canEdit;
+                            const effectiveCanAssignStaff =
+                              canAssignStaff ?? canEdit;
                             const isDraggable =
-                              canEdit &&
+                              (effectiveCanReschedule ||
+                                effectiveCanAssignStaff) &&
                               !isPanning &&
                               !isCompleted &&
                               !isCancelled;

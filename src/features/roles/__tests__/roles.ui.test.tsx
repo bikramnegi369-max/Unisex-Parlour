@@ -45,12 +45,14 @@ const mockReadOnlyUser: UserSession = {
 
 const mockRoles = [
   { id: "role_1", name: "Manager", isSystem: true, permissions: ["customers.view"] },
-  { id: "role_2", name: "Custom Stylist", isSystem: false, permissions: ["services.view"] },
+  { id: "role_2", name: "Custom Stylist", isSystem: false, permissions: ["services.view", "customers.edit"] },
 ];
 
 const mockPermissions = [
   { id: "p1", key: "customers.view", name: "View Customers", module: "Customers" },
   { id: "p2", key: "services.view", name: "View Services", module: "Services" },
+  { id: "p3", key: "customers.edit", name: "Edit Customers", module: "Customers" },
+  { id: "p4", key: "customers.update", name: "Update Customers", module: "Customers" },
 ];
 
 const mockPaginatedPermissions = {
@@ -75,6 +77,10 @@ describe("Roles Feature UI & RBAC Authorization", () => {
     vi.spyOn(rolesApiModule, "getPermissions").mockResolvedValue(mockPaginatedPermissions);
     vi.spyOn(rolesApiModule, "getPermissionModules").mockResolvedValue(["Appointments", "Billing & POS", "Customers"]);
     vi.spyOn(rolesApiModule, "deleteRole").mockResolvedValue(undefined);
+    vi.spyOn(rolesApiModule, "updateRolePermissions").mockResolvedValue({
+      ...mockRoles[1],
+      permissions: ["services.view"],
+    });
   });
 
   it("renders roles page for user with roles.view permission", async () => {
@@ -83,15 +89,15 @@ describe("Roles Feature UI & RBAC Authorization", () => {
       isAuthenticated: true,
       isLoading: false,
       isError: false,
-      login: vi.fn() as any,
+      login: vi.fn() as ReturnType<typeof useAuth>["login"],
       isLoggingIn: false,
       logout: vi.fn(),
       isLoggingOut: false,
-      sendOtp: vi.fn() as any,
+      sendOtp: vi.fn() as ReturnType<typeof useAuth>["sendOtp"],
       isSendingOtp: false,
-      verifyOtp: vi.fn() as any,
+      verifyOtp: vi.fn() as ReturnType<typeof useAuth>["verifyOtp"],
       isVerifyingOtp: false,
-      activateChangePassword: vi.fn() as any,
+      activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
       isActivatingChangePassword: false,
     });
 
@@ -113,15 +119,15 @@ describe("Roles Feature UI & RBAC Authorization", () => {
       isAuthenticated: true,
       isLoading: false,
       isError: false,
-      login: vi.fn() as any,
+      login: vi.fn() as ReturnType<typeof useAuth>["login"],
       isLoggingIn: false,
       logout: vi.fn(),
       isLoggingOut: false,
-      sendOtp: vi.fn() as any,
+      sendOtp: vi.fn() as ReturnType<typeof useAuth>["sendOtp"],
       isSendingOtp: false,
-      verifyOtp: vi.fn() as any,
+      verifyOtp: vi.fn() as ReturnType<typeof useAuth>["verifyOtp"],
       isVerifyingOtp: false,
-      activateChangePassword: vi.fn() as any,
+      activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
       isActivatingChangePassword: false,
     });
 
@@ -149,15 +155,15 @@ describe("Roles Feature UI & RBAC Authorization", () => {
       isAuthenticated: true,
       isLoading: false,
       isError: false,
-      login: vi.fn() as any,
+      login: vi.fn() as ReturnType<typeof useAuth>["login"],
       isLoggingIn: false,
       logout: vi.fn(),
       isLoggingOut: false,
-      sendOtp: vi.fn() as any,
+      sendOtp: vi.fn() as ReturnType<typeof useAuth>["sendOtp"],
       isSendingOtp: false,
-      verifyOtp: vi.fn() as any,
+      verifyOtp: vi.fn() as ReturnType<typeof useAuth>["verifyOtp"],
       isVerifyingOtp: false,
-      activateChangePassword: vi.fn() as any,
+      activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
       isActivatingChangePassword: false,
     });
 
@@ -173,6 +179,88 @@ describe("Roles Feature UI & RBAC Authorization", () => {
     });
   });
 
+  it("keeps customer permission aliases checked together and saves their removal together", async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: mockAuthorizedUser,
+      isAuthenticated: true,
+      isLoading: false,
+      isError: false,
+      login: vi.fn() as ReturnType<typeof useAuth>["login"],
+      isLoggingIn: false,
+      logout: vi.fn(),
+      isLoggingOut: false,
+      sendOtp: vi.fn() as ReturnType<typeof useAuth>["sendOtp"],
+      isSendingOtp: false,
+      verifyOtp: vi.fn() as ReturnType<typeof useAuth>["verifyOtp"],
+      isVerifyingOtp: false,
+      activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
+      isActivatingChangePassword: false,
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RolesPage />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByText("Custom Stylist").length).toBeGreaterThan(0);
+    });
+    fireEvent.click(screen.getByText("Custom Stylist"));
+    expect(screen.getByText(/supporting lookup access is not automatically granted/i)).toBeDefined();
+
+    const editAlias = screen.getByRole("checkbox", { name: "Edit Customers" }) as HTMLInputElement;
+    const updateAlias = screen.getByRole("checkbox", { name: "Update Customers" }) as HTMLInputElement;
+    expect(editAlias.checked).toBe(true);
+    expect(updateAlias.checked).toBe(true);
+
+    fireEvent.click(updateAlias);
+    expect(editAlias.checked).toBe(false);
+    expect(updateAlias.checked).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: /Save Permissions/i }));
+    await waitFor(() => {
+      expect(rolesApiModule.updateRolePermissions).toHaveBeenCalledWith(
+        "role_2",
+        { permissions: ["services.view"] },
+      );
+    });
+  });
+
+  it("keeps system-role permissions read-only and removes the save affordance", async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: mockAuthorizedUser,
+      isAuthenticated: true,
+      isLoading: false,
+      isError: false,
+      login: vi.fn() as ReturnType<typeof useAuth>["login"],
+      isLoggingIn: false,
+      logout: vi.fn(),
+      isLoggingOut: false,
+      sendOtp: vi.fn() as ReturnType<typeof useAuth>["sendOtp"],
+      isSendingOtp: false,
+      verifyOtp: vi.fn() as ReturnType<typeof useAuth>["verifyOtp"],
+      isVerifyingOtp: false,
+      activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
+      isActivatingChangePassword: false,
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RolesPage />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("System roles are read-only.")).toBeDefined();
+    });
+    expect(screen.queryByRole("button", { name: /Save Permissions/i })).toBeNull();
+    expect(
+      (screen.getByRole("checkbox", { name: "View Customers" }) as HTMLInputElement)
+        .disabled,
+    ).toBe(true);
+  });
+
   it("handles empty dynamic modules array gracefully without crashing", async () => {
     vi.spyOn(rolesApiModule, "getPermissionModules").mockResolvedValue([]);
 
@@ -181,15 +269,15 @@ describe("Roles Feature UI & RBAC Authorization", () => {
       isAuthenticated: true,
       isLoading: false,
       isError: false,
-      login: vi.fn() as any,
+      login: vi.fn() as ReturnType<typeof useAuth>["login"],
       isLoggingIn: false,
       logout: vi.fn(),
       isLoggingOut: false,
-      sendOtp: vi.fn() as any,
+      sendOtp: vi.fn() as ReturnType<typeof useAuth>["sendOtp"],
       isSendingOtp: false,
-      verifyOtp: vi.fn() as any,
+      verifyOtp: vi.fn() as ReturnType<typeof useAuth>["verifyOtp"],
       isVerifyingOtp: false,
-      activateChangePassword: vi.fn() as any,
+      activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
       isActivatingChangePassword: false,
     });
 
@@ -210,15 +298,15 @@ describe("Roles Feature UI & RBAC Authorization", () => {
       isAuthenticated: true,
       isLoading: false,
       isError: false,
-      login: vi.fn() as any,
+      login: vi.fn() as ReturnType<typeof useAuth>["login"],
       isLoggingIn: false,
       logout: vi.fn(),
       isLoggingOut: false,
-      sendOtp: vi.fn() as any,
+      sendOtp: vi.fn() as ReturnType<typeof useAuth>["sendOtp"],
       isSendingOtp: false,
-      verifyOtp: vi.fn() as any,
+      verifyOtp: vi.fn() as ReturnType<typeof useAuth>["verifyOtp"],
       isVerifyingOtp: false,
-      activateChangePassword: vi.fn() as any,
+      activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
       isActivatingChangePassword: false,
     });
 
@@ -240,15 +328,15 @@ describe("Roles Feature UI & RBAC Authorization", () => {
       isAuthenticated: true,
       isLoading: false,
       isError: false,
-      login: vi.fn() as any,
+      login: vi.fn() as ReturnType<typeof useAuth>["login"],
       isLoggingIn: false,
       logout: vi.fn(),
       isLoggingOut: false,
-      sendOtp: vi.fn() as any,
+      sendOtp: vi.fn() as ReturnType<typeof useAuth>["sendOtp"],
       isSendingOtp: false,
-      verifyOtp: vi.fn() as any,
+      verifyOtp: vi.fn() as ReturnType<typeof useAuth>["verifyOtp"],
       isVerifyingOtp: false,
-      activateChangePassword: vi.fn() as any,
+      activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
       isActivatingChangePassword: false,
     });
 
@@ -269,15 +357,15 @@ describe("Roles Feature UI & RBAC Authorization", () => {
       isAuthenticated: true,
       isLoading: false,
       isError: false,
-      login: vi.fn() as any,
+      login: vi.fn() as ReturnType<typeof useAuth>["login"],
       isLoggingIn: false,
       logout: vi.fn(),
       isLoggingOut: false,
-      sendOtp: vi.fn() as any,
+      sendOtp: vi.fn() as ReturnType<typeof useAuth>["sendOtp"],
       isSendingOtp: false,
-      verifyOtp: vi.fn() as any,
+      verifyOtp: vi.fn() as ReturnType<typeof useAuth>["verifyOtp"],
       isVerifyingOtp: false,
-      activateChangePassword: vi.fn() as any,
+      activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
       isActivatingChangePassword: false,
     });
 

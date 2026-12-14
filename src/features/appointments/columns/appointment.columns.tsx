@@ -47,7 +47,10 @@ export interface AppointmentColumnsOptions {
   onDelete: (appointment: Appointment) => void;
   isAllBranches: boolean;
   canEdit: boolean;
+  canReschedule?: boolean;
+  canAssignStaff?: boolean;
   canStatus: boolean;
+  canCancel?: boolean;
   canDelete: boolean;
 }
 
@@ -59,6 +62,8 @@ export const getAppointmentColumns = ({
   onDelete,
   isAllBranches,
   canEdit,
+  canReschedule = canEdit,
+  canAssignStaff = canEdit,
   canStatus,
   canDelete,
 }: AppointmentColumnsOptions): ColumnDef<Appointment>[] => [
@@ -217,28 +222,32 @@ export const getAppointmentColumns = ({
             <Eye className="h-3.5 w-3.5 text-muted-foreground" />
           </Button>
 
-          {canEdit && !isTerminal && (
+          {!isTerminal && (canReschedule || canAssignStaff) && (
             <>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7"
-                onClick={() => onReschedule(appt)}
-                title="Reschedule"
-                aria-label="Reschedule Appointment"
-              >
-                <Calendar className="h-3.5 w-3.5 text-blue-600" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7"
-                onClick={() => onAssignStaff(appt)}
-                title="Assign Staff"
-                aria-label="Assign Staff"
-              >
-                <UserCheck className="h-3.5 w-3.5 text-purple-600" />
-              </Button>
+              {canReschedule && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={() => onReschedule(appt)}
+                  title="Reschedule"
+                  aria-label="Reschedule Appointment"
+                >
+                  <Calendar className="h-3.5 w-3.5 text-blue-600" />
+                </Button>
+              )}
+              {canAssignStaff && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={() => onAssignStaff(appt)}
+                  title="Assign Staff"
+                  aria-label="Assign Staff"
+                >
+                  <UserCheck className="h-3.5 w-3.5 text-purple-600" />
+                </Button>
+              )}
             </>
           )}
 

@@ -19,6 +19,17 @@ export interface Service {
   updatedAt?: string;
 }
 
+export interface AppointmentBookingServiceCategory {
+  id: string;
+  name: string;
+  displayOrder: number;
+}
+
+export interface AppointmentBookingServices {
+  services: Service[];
+  categories: AppointmentBookingServiceCategory[];
+}
+
 export type ServicePayload = {
   name?: string;
   code?: string;
