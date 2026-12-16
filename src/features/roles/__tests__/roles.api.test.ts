@@ -8,6 +8,7 @@ import {
   deleteRole,
   getPermissions,
   getPermissionModules,
+  getPermissionRelationshipCatalog,
 } from "../api/roles.api";
 import { apiClient } from "@/lib/api/axios";
 
@@ -135,5 +136,16 @@ describe("Roles API Functions", () => {
 
     expect(apiClient.get).toHaveBeenCalledWith("/rbac/modules", { branchScope: "none" });
     expect(result).toEqual(mockModules);
+  });
+
+  it("getPermissionRelationshipCatalog makes GET request to /rbac/relationship-catalog", async () => {
+    const mockCatalog = { relationshipsByPermission: {}, permissionsIndex: {} };
+    (apiClient.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      data: { success: true, data: mockCatalog },
+    });
+
+    const result = await getPermissionRelationshipCatalog();
+    expect(apiClient.get).toHaveBeenCalledWith("/rbac/relationship-catalog", { branchScope: "none" });
+    expect(result).toEqual(mockCatalog);
   });
 });

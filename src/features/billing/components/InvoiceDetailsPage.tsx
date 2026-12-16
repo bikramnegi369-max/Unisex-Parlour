@@ -32,6 +32,7 @@ import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBranchContext } from "@/hooks/useBranchContext";
+import { useOrganizationSettings } from "@/features/settings/hooks/useSettings";
 import { hasPermission } from "@/lib/permissions";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/formatters";
 import { useInvoice, useInvoicePayments } from "../hooks/useBillingQueries";
@@ -64,7 +65,11 @@ import {
 } from "../api/billing.api";
 import { useSubscriptions } from "@/features/subscriptions/hooks/useSubscriptions";
 import { useCustomerMemberships } from "@/features/memberships/hooks/useMemberships";
-import type { InvoiceLineItem, AppliedDiscount } from "../types/billing.types";
+import type {
+  InvoiceLineItem,
+  AppliedDiscount,
+  PaymentRecord,
+} from "../types/billing.types";
 import { StaffAttributionSelect } from "@/features/employees/components/StaffAttributionSelect";
 import {
   Tag,
@@ -86,6 +91,13 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
   const router = useRouter();
   const { user } = useAuth();
   const { getBranchName } = useBranchContext();
+
+  // Resolve salon name from organization settings (displayName falls back to org name)
+  const { data: orgSettings } = useOrganizationSettings();
+  const salonName =
+    orgSettings?.profile?.displayName ||
+    orgSettings?.organization?.name?.trim() ||
+    undefined;
 
   const [isEditDraftOpen, setIsEditDraftOpen] = useState(false);
   const [isApplyDiscountOpen, setIsApplyDiscountOpen] = useState(false);
@@ -471,32 +483,33 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
             </div>
           )}
 
-          {item.isDiscountedByMembership && (() => {
-            const memId = item.appliedCustomerMembershipId;
-            const memCode = memId
-              ? membershipMap.get(memId)?.code || `#${memId.slice(-6)}`
-              : null;
-            return memId ? (
-              <Link
-                href={`/memberships?membershipId=${memId}`}
-                className="inline-flex items-center gap-1.5 text-[10px] text-amber-700 dark:text-amber-300 font-semibold bg-amber-500/10 border border-amber-500/25 hover:bg-amber-500/20 px-2 py-0.5 rounded-md transition-colors"
-                title="View applied membership details"
-              >
-                <span>
-                  Member Benefit ({memCode}): -
-                  {formatCurrency(item.membershipDiscountAmount || 0)}
-                </span>
-                <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-              </Link>
-            ) : (
-              <div className="inline-flex items-center gap-1.5 text-[10px] text-amber-700 dark:text-amber-300 font-semibold bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md">
-                <span>
-                  Member Benefit: -
-                  {formatCurrency(item.membershipDiscountAmount || 0)}
-                </span>
-              </div>
-            );
-          })()}
+          {item.isDiscountedByMembership &&
+            (() => {
+              const memId = item.appliedCustomerMembershipId;
+              const memCode = memId
+                ? membershipMap.get(memId)?.code || `#${memId.slice(-6)}`
+                : null;
+              return memId ? (
+                <Link
+                  href={`/memberships?membershipId=${memId}`}
+                  className="inline-flex items-center gap-1.5 text-[10px] text-amber-700 dark:text-amber-300 font-semibold bg-amber-500/10 border border-amber-500/25 hover:bg-amber-500/20 px-2 py-0.5 rounded-md transition-colors"
+                  title="View applied membership details"
+                >
+                  <span>
+                    Member Benefit ({memCode}): -
+                    {formatCurrency(item.membershipDiscountAmount || 0)}
+                  </span>
+                  <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                </Link>
+              ) : (
+                <div className="inline-flex items-center gap-1.5 text-[10px] text-amber-700 dark:text-amber-300 font-semibold bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md">
+                  <span>
+                    Member Benefit: -
+                    {formatCurrency(item.membershipDiscountAmount || 0)}
+                  </span>
+                </div>
+              );
+            })()}
 
           {hasLineDiscounts &&
             itemDiscounts.map((disc, dIdx) => (
@@ -1082,7 +1095,10 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                   Total Refunded
                 </span>
                 <span className="text-sm sm:text-base font-black text-rose-700 dark:text-rose-300 font-mono">
-                  -{formatCurrency((refundContext?.summary?.completedRefundsPaise || 0) / 100)}
+                  -
+                  {formatCurrency(
+                    (refundContext?.summary?.completedRefundsPaise || 0) / 100,
+                  )}
                 </span>
               </div>
             )}
@@ -1218,7 +1234,8 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                       ) : (item.membershipDiscountAmount || 0) > 0 ? (
                         <div className="space-y-0.5">
                           <span className="text-amber-600 dark:text-amber-400 font-bold font-mono text-xs sm:text-sm block">
-                            -{formatCurrency(item.membershipDiscountAmount || 0)}
+                            -
+                            {formatCurrency(item.membershipDiscountAmount || 0)}
                           </span>
                           <span className="text-[10px] text-amber-600/80 font-medium block">
                             Member Benefit
@@ -1684,14 +1701,18 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
       {(invoice.notes?.includes("[Plan Cancelled]") ||
         invoice.notes?.includes("[Benefits Updated]") ||
         invoice.lines?.some(
-          (l) =>
+          (l: InvoiceLineItem) =>
             l.isDeleted &&
             (l.lineType === "subscription" || l.lineType === "membership"),
         )) && (
         <div className="p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs space-y-1 text-amber-800 dark:text-amber-200">
-          <span className="font-semibold">Plan &amp; Benefit Adjustment Notice:</span>
+          <span className="font-semibold">
+            Plan &amp; Benefit Adjustment Notice:
+          </span>
           <p>
-            A linked subscription or membership was cancelled. Affected plan items were removed and eligible fallback benefits/totals have been recalculated.
+            A linked subscription or membership was cancelled. Affected plan
+            items were removed and eligible fallback benefits/totals have been
+            recalculated.
           </p>
         </div>
       )}
@@ -2011,9 +2032,16 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
       {/* Hidden print receipt for standard browser print / POS roll thermal printer */}
       <PrintableInvoiceReceipt
         invoice={invoice}
+        salonName={salonName}
         branchName={invoice.branch?.name || getBranchName(invoice.branchId)}
         payments={payments}
-        totalRefunded={(refundContext?.summary?.completedRefundsPaise || 0) / 100}
+        totalRefunded={payments
+          .filter((p: PaymentRecord) => p.amount < 0 && p.status === "recorded")
+          .reduce(
+            (sum: number, p: PaymentRecord) =>
+              sum + Math.abs(Number(p.amount || 0)),
+            0,
+          )}
       />
 
       {/* Apply Discount Dialog */}

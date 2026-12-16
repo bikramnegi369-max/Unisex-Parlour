@@ -76,6 +76,10 @@ describe("Roles Feature UI & RBAC Authorization", () => {
     vi.spyOn(rolesApiModule, "getRoles").mockResolvedValue(mockRoles);
     vi.spyOn(rolesApiModule, "getPermissions").mockResolvedValue(mockPaginatedPermissions);
     vi.spyOn(rolesApiModule, "getPermissionModules").mockResolvedValue(["Appointments", "Billing & POS", "Customers"]);
+    vi.spyOn(rolesApiModule, "getPermissionRelationshipCatalog").mockResolvedValue({
+      relationshipsByPermission: {},
+      permissionsIndex: {},
+    });
     vi.spyOn(rolesApiModule, "deleteRole").mockResolvedValue(undefined);
     vi.spyOn(rolesApiModule, "updateRolePermissions").mockResolvedValue({
       ...mockRoles[1],
@@ -392,5 +396,109 @@ describe("Roles Feature UI & RBAC Authorization", () => {
     await waitFor(() => {
       expect(rolesApiModule.deleteRole).toHaveBeenCalledWith("role_2");
     });
+  });
+
+  it("wires backend 422 MISSING_REQUIRED_PERMISSIONS and 503 CACHE_INVALIDATION_FAILED errors from RolesPage into RoleMatrixTable", async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: mockAuthorizedUser,
+      isAuthenticated: true,
+      isLoading: false,
+      isError: false,
+      login: vi.fn() as ReturnType<typeof useAuth>["login"],
+      isLoggingIn: false,
+      logout: vi.fn(),
+      isLoggingOut: false,
+      sendOtp: vi.fn() as ReturnType<typeof useAuth>["sendOtp"],
+      isSendingOtp: false,
+      verifyOtp: vi.fn() as ReturnType<typeof useAuth>["verifyOtp"],
+      isVerifyingOtp: false,
+      activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
+      isActivatingChangePassword: false,
+    });
+
+    vi.spyOn(rolesApiModule, "updateRolePermissions").mockRejectedValueOnce({
+      response: {
+        status: 422,
+        data: {
+          code: "MISSING_REQUIRED_PERMISSIONS",
+          message: "Missing prerequisite permissions.",
+          details: {
+            missingDependencies: [
+              {
+                parentKey: "finance.create",
+                anyOf: ["finance.view", "finance.cash_register.view"],
+                type: "conditional",
+                reason: "Finance create requires view.",
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RolesPage />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByText("Custom Stylist").length).toBeGreaterThan(0);
+    });
+    fireEvent.click(screen.getByText("Custom Stylist"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "View Customers" }));
+    fireEvent.click(screen.getByRole("button", { name: /Save Permissions/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toContain("422 MISSING_REQUIRED_PERMISSIONS");
+    });
+    expect((screen.getByRole("checkbox", { name: "View Customers" }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("wires backend 503 CACHE_INVALIDATION_FAILED from RolesPage into RoleMatrixTable and disables blind retry", async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: mockAuthorizedUser,
+      isAuthenticated: true,
+      isLoading: false,
+      isError: false,
+      login: vi.fn() as ReturnType<typeof useAuth>["login"],
+      isLoggingIn: false,
+      logout: vi.fn(),
+      isLoggingOut: false,
+      sendOtp: vi.fn() as ReturnType<typeof useAuth>["sendOtp"],
+      isSendingOtp: false,
+      verifyOtp: vi.fn() as ReturnType<typeof useAuth>["verifyOtp"],
+      isVerifyingOtp: false,
+      activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
+      isActivatingChangePassword: false,
+    });
+
+    vi.spyOn(rolesApiModule, "updateRolePermissions").mockRejectedValueOnce({
+      response: {
+        status: 503,
+        data: {
+          code: "CACHE_INVALIDATION_FAILED",
+          message: "Cache invalidation failed.",
+        },
+      },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RolesPage />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByText("Custom Stylist").length).toBeGreaterThan(0);
+    });
+    fireEvent.click(screen.getByText("Custom Stylist"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "View Customers" }));
+    fireEvent.click(screen.getByRole("button", { name: /Save Permissions/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toContain("503 CACHE_INVALIDATION_FAILED");
+    });
+    expect((screen.getByRole("button", { name: /Save Permissions/i }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

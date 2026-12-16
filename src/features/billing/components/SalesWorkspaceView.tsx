@@ -130,6 +130,8 @@ export function SalesWorkspaceView() {
     "appointments.update_status",
   );
   const canDeleteAppointments = hasPermission(user, "appointments.delete");
+  const canViewSubscriptions = hasPermission(user, "subscriptions.view");
+  const canViewMemberships = hasPermission(user, "memberships.view");
 
   const [activeTab, setActiveTab] = useState<CatalogTab>("appointments");
   const [searchQuery, setSearchQuery] = useState("");
@@ -213,14 +215,18 @@ export function SalesWorkspaceView() {
   const { data: subscriptionPlansData, isLoading: isSubPlansLoading } =
     useSubscriptionPlans(
       activeTab === "subscriptions" ? { limit: 100 } : undefined,
+      { enabled: activeTab === "subscriptions" && canViewSubscriptions },
     );
 
   const { data: membershipPlansData, isLoading: isMemPlansLoading } =
     useMembershipPlans(currentBranchId || undefined);
 
-  const { data: canonicalMembershipPlansData } = useCanonicalMembershipPlans({
-    limit: 100,
-  });
+  const { data: canonicalMembershipPlansData } = useCanonicalMembershipPlans(
+    {
+      limit: 100,
+    },
+    { enabled: canViewMemberships },
+  );
 
   const canonicalPlans = useMemo(() => {
     return Array.isArray(canonicalMembershipPlansData?.data)
@@ -264,7 +270,10 @@ export function SalesWorkspaceView() {
         limit: 50,
       },
       {
-        enabled: activeTab === "subscriptions" && Boolean(currentCustomerId),
+        enabled:
+          activeTab === "subscriptions" &&
+          Boolean(currentCustomerId) &&
+          canViewSubscriptions,
       },
     );
 
@@ -279,12 +288,15 @@ export function SalesWorkspaceView() {
       limit: 50,
     },
     {
-      enabled: activeTab === "memberships" && Boolean(currentCustomerId),
+      enabled:
+        activeTab === "memberships" &&
+        Boolean(currentCustomerId) &&
+        canViewMemberships,
     },
   );
   const { data: customerSubsData } = useSubscriptions(
     { customerId: currentCustomerId || undefined, limit: 50 },
-    { enabled: Boolean(currentCustomerId) },
+    { enabled: Boolean(currentCustomerId) && canViewSubscriptions },
   );
 
   const activeSubscriptions: Subscription[] = useMemo(() => {

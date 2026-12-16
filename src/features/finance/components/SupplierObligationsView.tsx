@@ -3,6 +3,8 @@
 import React from "react";
 import { useFinancialAlerts } from "../hooks";
 import { useProcurementOverview } from "@/features/procurement/hooks/useProcurement";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { hasPermission } from "@/lib/permissions";
 import { formatCurrency } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -14,13 +16,14 @@ import {
   Info,
   Package,
   Layers,
-  ArrowRight,
 } from "lucide-react";
 
 export default function SupplierObligationsView() {
+  const { user } = useAuth();
+  const canViewProcurement = hasPermission(user, "procurement.orders.view");
   const { data: alerts, isLoading: alertsLoading } = useFinancialAlerts();
   const { data: procurementOverview, isLoading: procurementLoading } =
-    useProcurementOverview();
+    useProcurementOverview(undefined, canViewProcurement);
 
   const supplierPayables =
     alerts?.outstandingSupplierInvoices?.totalUnpaidAmount ??
@@ -45,10 +48,13 @@ export default function SupplierObligationsView() {
             </span>
           </div>
           <div className="text-3xl font-extrabold font-mono text-foreground tracking-tight">
-            {alertsLoading || procurementLoading ? "..." : formatCurrency(supplierPayables)}
+            {alertsLoading || procurementLoading
+              ? "..."
+              : formatCurrency(supplierPayables)}
           </div>
           <p className="text-xs text-muted-foreground">
-            Authoritatively aggregated from verified Procurement invoices and outstanding vendor balances.
+            Authoritatively aggregated from verified Procurement invoices and
+            outstanding vendor balances.
           </p>
         </div>
 
@@ -75,9 +81,19 @@ export default function SupplierObligationsView() {
             Procurement Double-Counting Safeguard
           </span>
           <p className="text-muted-foreground text-xs leading-relaxed">
-            In our P&amp;L and Operating Profit calculations, inventory purchases (<code className="font-mono text-primary">sourceType: &quot;procurement_invoice&quot;</code> for stock/supplies) are strictly excluded from Operating Expense overhead.
-            They are tracked here as <strong>Accounts Payable liabilities</strong> until cash settlement via <code className="font-mono text-primary">SupplierPayment</code>, preventing double counting of inventory assets as operating costs.
-            Legitimate non-stock procurement operational expenses (cleaning, plumbing, salon repairs) remain correctly recognized in Operating Expenses.
+            In our P&amp;L and Operating Profit calculations, inventory
+            purchases (
+            <code className="font-mono text-primary">
+              sourceType: &quot;procurement_invoice&quot;
+            </code>{" "}
+            for stock/supplies) are strictly excluded from Operating Expense
+            overhead. They are tracked here as{" "}
+            <strong>Accounts Payable liabilities</strong> until cash settlement
+            via <code className="font-mono text-primary">SupplierPayment</code>,
+            preventing double counting of inventory assets as operating costs.
+            Legitimate non-stock procurement operational expenses (cleaning,
+            plumbing, salon repairs) remain correctly recognized in Operating
+            Expenses.
           </p>
         </div>
       </div>
@@ -103,17 +119,24 @@ export default function SupplierObligationsView() {
 
           <div className="space-y-3">
             <div className="flex justify-between items-baseline">
-              <span className="text-xs text-muted-foreground">Unpaid Invoices Total:</span>
+              <span className="text-xs text-muted-foreground">
+                Unpaid Invoices Total:
+              </span>
               <span className="text-xl font-bold font-mono text-foreground">
                 {formatCurrency(supplierPayables)}
               </span>
             </div>
             <div className="flex justify-between items-center text-xs">
-              <span className="text-muted-foreground">Invoices Awaiting Payment:</span>
-              <span className="font-semibold text-foreground">{supplierInvoicesCount}</span>
+              <span className="text-muted-foreground">
+                Invoices Awaiting Payment:
+              </span>
+              <span className="font-semibold text-foreground">
+                {supplierInvoicesCount}
+              </span>
             </div>
             <p className="text-[11px] text-muted-foreground pt-2 border-t border-border/40">
-              Formula: Σ (totalAmount - amountPaid) across unpaid/partially-paid supplier invoices.
+              Formula: Σ (totalAmount - amountPaid) across unpaid/partially-paid
+              supplier invoices.
             </p>
           </div>
 
@@ -146,14 +169,21 @@ export default function SupplierObligationsView() {
 
           <div className="space-y-3 text-xs text-muted-foreground">
             <p>
-              When supplier invoices are settled, the payments are recorded as <code className="font-mono text-foreground">SupplierPayment</code> records.
+              When supplier invoices are settled, the payments are recorded as{" "}
+              <code className="font-mono text-foreground">SupplierPayment</code>{" "}
+              records.
             </p>
             <p>
-              These records immediately surface in the <strong>Financial Transactions Register</strong> as verified cash outflows with full voucher and invoice tracking.
+              These records immediately surface in the{" "}
+              <strong>Financial Transactions Register</strong> as verified cash
+              outflows with full voucher and invoice tracking.
             </p>
             <div className="pt-2">
               <Link href="/procurement?tab=purchase-orders">
-                <Button variant="outline" className="w-full text-xs font-semibold gap-2">
+                <Button
+                  variant="outline"
+                  className="w-full text-xs font-semibold gap-2"
+                >
                   View Purchase Orders & Goods Receipt
                   <Package className="h-3.5 w-3.5" />
                 </Button>

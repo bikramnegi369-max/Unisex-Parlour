@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { Receipt, Search, Calendar, CreditCard, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -14,9 +14,14 @@ import { PageHeaderBanner } from "@/components/ui/page-header-banner";
 import { SyncButton } from "@/components/ui/sync-button";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { useDebounce } from "@/hooks/useDebounce";
+import { useOrganizationSettings } from "@/features/settings/hooks/useSettings";
 import { formatCurrency } from "@/lib/formatters";
 import { useInvoices, useCheckoutQueue } from "../hooks/useBillingQueries";
-import { downloadInvoicePdf, getInvoice, getInvoicePayments } from "../api/billing.api";
+import {
+  downloadInvoicePdf,
+  getInvoice,
+  getInvoicePayments,
+} from "../api/billing.api";
 import type {
   Invoice,
   PaymentRecord as Payment,
@@ -49,6 +54,13 @@ export function InvoiceList() {
   const pathname = usePathname();
   const { currentBranchId, isAllBranchesSelected, getBranchName } =
     useBranchContext();
+
+  // Resolve salon name from organization settings (displayName falls back to org name)
+  const { data: orgSettings } = useOrganizationSettings();
+  const salonName =
+    orgSettings?.profile?.displayName ||
+    orgSettings?.organization?.name?.trim() ||
+    undefined;
 
   // Read URL search parameters
   const pageParam = searchParams.get("page");
@@ -289,15 +301,42 @@ export function InvoiceList() {
 
   // Support deep-linking from /billing?appointmentId=... into Unified Sales Workspace
   const appointmentIdParam = searchParams.get("appointmentId");
+  // Ensures a given appointmentId is only checked out once per page lifetime,
+  // even if the queue refetches while the param is still in the URL.
+  const deepLinkHandled = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!appointmentIdParam || readyToBillAppointments.length === 0) return;
-    const matched = readyToBillAppointments.find(
-      (apt) => apt.id === appointmentIdParam,
-    );
-    if (matched) {
-      handleCheckoutAppointment(matched);
+    // Skip if there is no deep-link param, or we already handled this exact id.
+    if (!appointmentIdParam || deepLinkHandled.current === appointmentIdParam) {
+      return;
     }
-  }, [appointmentIdParam, readyToBillAppointments, handleCheckoutAppointment]);
+
+    // The queue hydrates asynchronously; retry automatically when it populates.
+    if (readyToBillAppointments.length === 0) return;
+
+    const matched = readyToBillAppointments.find(
+      (apt: Appointment) => apt.id === appointmentIdParam,
+    );
+    if (!matched) return;
+
+    deepLinkHandled.current = appointmentIdParam;
+    handleCheckoutAppointment(matched);
+
+    // Note: no manual "consume ?appointmentId" navigation here.
+    // handleCheckoutAppointment() already pushes to /billing/sales/new, so a
+    // router.push on the current page would override that checkout navigation
+    // and land the user back on the invoice list instead of the sales workspace.
+    // The deepLinkHandled ref guarantees this effect runs at most once per page
+    // lifetime, so Sync/background queue refetches and back/forward navigation
+    // cannot re-trigger checkout for this id.
+  }, [
+    appointmentIdParam,
+    readyToBillAppointments,
+    handleCheckoutAppointment,
+    searchParams,
+    router,
+    pathname,
+  ]);
 
   const handleView = useCallback(
     (inv: Invoice) => {
@@ -328,15 +367,22 @@ export function InvoiceList() {
 
   const handlePrintReceipt = useCallback(async (inv: Invoice) => {
     const [fullInvoice, payments] = await Promise.all([
-      getInvoice(inv.id).catch(() => inv),
-      getInvoicePayments(inv.id).catch(() => []),
+      getInvoice(inv.id),
+      getInvoicePayments(inv.id),
     ]);
     setReceiptInvoiceToPrint(fullInvoice);
     setReceiptPaymentsToPrint(payments);
-    setTimeout(() => {
-      window.print();
-    }, 150);
   }, []);
+
+  // Print only after React has committed the receipt to the DOM so the
+  // print dialog never captures stale or empty receipt data.
+  useEffect(() => {
+    if (!receiptInvoiceToPrint) return;
+    const timer = setTimeout(() => {
+      window.print();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [receiptInvoiceToPrint]);
 
   const handleQuickPay = useCallback((inv: Invoice) => {
     setSelectedInvoiceForPay(inv);
@@ -696,6 +742,7 @@ export function InvoiceList() {
       {receiptInvoiceToPrint && (
         <PrintableInvoiceReceipt
           invoice={receiptInvoiceToPrint}
+          salonName={salonName}
           branchName={getBranchName(receiptInvoiceToPrint.branchId)}
           payments={receiptPaymentsToPrint}
           totalRefunded={receiptPaymentsToPrint

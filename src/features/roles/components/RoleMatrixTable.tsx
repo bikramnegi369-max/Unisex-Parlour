@@ -33,7 +33,9 @@ import {
 import type {
   Role,
   PermissionItem,
+  PermissionDependencies,
   PermissionDependencyEdge,
+  PermissionRelationship,
   MissingDependencyDetail,
   PaginationMeta,
 } from "../types/roles.types";
@@ -47,6 +49,32 @@ const isEdgeSatisfied = (
   edge: PermissionDependencyEdge,
   list: string[],
 ): boolean => edge.anyOf.some((ref) => isKeyInList(ref.key, list));
+
+const formatWorkflowLabel = (
+  conditionId?: string,
+  fallbackModule?: string,
+): string => {
+  if (conditionId) {
+    return conditionId
+      .split("_")
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(" ");
+  }
+  return fallbackModule ? `${fallbackModule} Workflow` : "Cross-Module Workflow";
+};
+
+const resolveTargetModule = (
+  alt: { key: string; name: string },
+  allPermissions: PermissionItem[],
+): string | undefined => {
+  const matched = allPermissions.find((p) => p.key === alt.key);
+  if (matched?.module) return matched.module;
+  if (alt.name.includes(": ")) {
+    return alt.name.split(": ")[0].trim();
+  }
+  return undefined;
+};
 
 const extractCacheInvalidationWarning = (error: unknown): boolean => {
   if (!error || typeof error !== "object") return false;
@@ -73,11 +101,19 @@ const extractMissingDependenciesFromError = (
     };
   };
   const data = err.response?.data ?? err;
+  const rawMissing = (
+    data as {
+      details?: { missingDependencies?: MissingDependencyDetail[] };
+      missingDependencies?: MissingDependencyDetail[];
+    }
+  );
+  const missingList =
+    rawMissing.details?.missingDependencies ?? rawMissing.missingDependencies;
   if (
     data.code === "MISSING_REQUIRED_PERMISSIONS" &&
-    Array.isArray(data.details?.missingDependencies)
+    Array.isArray(missingList)
   ) {
-    return data?.details?.missingDependencies || [];
+    return missingList;
   }
   return [];
 };
@@ -85,6 +121,8 @@ const extractMissingDependenciesFromError = (
 interface RoleMatrixTableProps {
   selectedRole: Role | null;
   allPermissions: PermissionItem[];
+  dependencyCatalog?: PermissionItem[];
+  relationshipsByPermission?: Record<string, PermissionRelationship[]>;
   dynamicModules?: string[];
   meta?: PaginationMeta;
   currentPage: number;
@@ -107,6 +145,8 @@ interface RoleMatrixTableProps {
 export default function RoleMatrixTable({
   selectedRole,
   allPermissions,
+  dependencyCatalog,
+  relationshipsByPermission,
   dynamicModules = [],
   meta,
   currentPage,
@@ -134,17 +174,57 @@ export default function RoleMatrixTable({
     selectedRole?.permissions || [],
   );
 
-  if (selectedRole !== prevRole) {
-    setPrevRole(selectedRole);
-    setActivePermissions(selectedRole?.permissions || []);
-  }
-
   const [expandedDeps, setExpandedDeps] = useState<Record<string, boolean>>({});
   const [resolutionTarget, setResolutionTarget] = useState<{
     item: PermissionItem;
     missingEdges: PermissionDependencyEdge[];
     selectedAlternatives: Record<number, string>;
   } | null>(null);
+
+  const [removalConfirmImpacts, setRemovalConfirmImpacts] = useState<
+    Array<{
+      removedKey: string;
+      removedName: string;
+      dependents: Array<{
+        key: string;
+        name: string;
+        kind: string;
+        reason: string;
+      }>;
+    }> | null
+  >(null);
+
+  if (selectedRole !== prevRole) {
+    const roleChanged = selectedRole?.id !== prevRole?.id;
+    setPrevRole(selectedRole);
+    if (roleChanged || !saveError) {
+      setActivePermissions(selectedRole?.permissions || []);
+    }
+    if (roleChanged) {
+      setExpandedDeps({});
+      setResolutionTarget(null);
+      setRemovalConfirmImpacts(null);
+    }
+  }
+
+  const catalogPermissions =
+    dependencyCatalog && dependencyCatalog.length > 0
+      ? dependencyCatalog
+      : allPermissions;
+
+  const getBroaderRelationships = React.useCallback(
+    (perm: PermissionItem): PermissionRelationship[] => {
+      const raw =
+        relationshipsByPermission?.[perm.key] ?? perm.relationships ?? [];
+      return raw.filter(
+        (rel) =>
+          rel.category !== "formal_mandatory" &&
+          rel.category !== "formal_conditional" &&
+          rel.category !== "advisory",
+      );
+    },
+    [relationshipsByPermission],
+  );
 
   const dependencyAnalysis = React.useMemo(() => {
     const perPermission = new Map<
@@ -163,23 +243,51 @@ export default function RoleMatrixTable({
     let unresolvedConditionalCount = 0;
     let advisoryCount = 0;
     const blockingKeys: string[] = [];
+    const primaryControlOwnerByTarget = new Map<
+      string,
+      { sourceKey: string; sourceName: string }
+    >();
 
-    for (const perm of allPermissions) {
-      if (!isKeyInList(perm.key, activePermissions) || !perm.dependencies) {
+    for (const perm of catalogPermissions) {
+      if (!isKeyInList(perm.key, activePermissions)) {
         continue;
       }
-      const missingMandatory = perm.dependencies.mandatory.filter(
+      const deps: PermissionDependencies = perm.dependencies || {
+        mandatory: [],
+        conditional: [],
+        advisory: [],
+      };
+      const allFormalEdges = [
+        ...deps.mandatory,
+        ...deps.conditional,
+        ...deps.advisory,
+      ];
+      const broader = getBroaderRelationships(perm);
+      for (const edge of [...allFormalEdges, ...broader]) {
+        for (const alt of edge.anyOf) {
+          if (expandedDeps[perm.key] && !primaryControlOwnerByTarget.has(alt.key)) {
+            primaryControlOwnerByTarget.set(alt.key, {
+              sourceKey: perm.key,
+              sourceName: perm.name,
+            });
+          }
+        }
+      }
+      if (!perm.dependencies && broader.length === 0) {
+        continue;
+      }
+      const missingMandatory = deps.mandatory.filter(
         (edge) => !isEdgeSatisfied(edge, activePermissions),
       );
-      const missingConditionalActive = perm.dependencies.conditional.filter(
+      const missingConditionalActive = deps.conditional.filter(
         (edge) =>
           edge.conditionActive === true &&
           !isEdgeSatisfied(edge, activePermissions),
       );
-      const unresolvedConditional = perm.dependencies.conditional.filter(
+      const unresolvedConditional = deps.conditional.filter(
         (edge) => edge.conditionActive === null,
       );
-      const advisory = perm.dependencies.advisory.filter(
+      const advisory = deps.advisory.filter(
         (edge) => !isEdgeSatisfied(edge, activePermissions),
       );
 
@@ -203,6 +311,7 @@ export default function RoleMatrixTable({
 
     return {
       perPermission,
+      primaryControlOwnerByTarget,
       missingMandatoryCount,
       missingConditionalActiveCount,
       unresolvedConditionalCount,
@@ -211,10 +320,12 @@ export default function RoleMatrixTable({
       hasBlocking:
         missingMandatoryCount > 0 || missingConditionalActiveCount > 0,
     };
-  }, [allPermissions, activePermissions]);
+  }, [catalogPermissions, activePermissions, expandedDeps, getBroaderRelationships]);
 
   const dialogRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLElement | null>(null);
+  const removalDialogRef = React.useRef<HTMLDivElement>(null);
+  const saveTriggerRef = React.useRef<HTMLElement | null>(null);
 
   const closeResolutionDialog = React.useCallback(() => {
     setResolutionTarget(null);
@@ -223,6 +334,16 @@ export default function RoleMatrixTable({
         triggerRef.current.focus();
       }
       triggerRef.current = null;
+    });
+  }, []);
+
+  const closeRemovalDialog = React.useCallback(() => {
+    setRemovalConfirmImpacts(null);
+    requestAnimationFrame(() => {
+      if (saveTriggerRef.current && document.contains(saveTriggerRef.current)) {
+        saveTriggerRef.current.focus();
+      }
+      saveTriggerRef.current = null;
     });
   }, []);
 
@@ -235,6 +356,16 @@ export default function RoleMatrixTable({
       focusables[0].focus();
     }
   }, [resolutionTarget]);
+
+  React.useEffect(() => {
+    if (!removalConfirmImpacts || !removalDialogRef.current) return;
+    const focusables = removalDialogRef.current.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    if (focusables.length > 0) {
+      focusables[0].focus();
+    }
+  }, [removalConfirmImpacts]);
 
   if (!selectedRole) {
     return (
@@ -294,13 +425,15 @@ export default function RoleMatrixTable({
         key,
       ];
     });
-    const perm = allPermissions.find((p) => p.key === key);
-    const hasDeps =
+    const perm = catalogPermissions.find((p) => p.key === key) ||
+      allPermissions.find((p) => p.key === key);
+    const hasFormalDeps =
       !!perm?.dependencies &&
       (perm.dependencies.mandatory.length > 0 ||
         perm.dependencies.conditional.length > 0 ||
         perm.dependencies.advisory.length > 0);
-    if (hasDeps) {
+    const hasBroaderRels = perm ? getBroaderRelationships(perm).length > 0 : false;
+    if (hasFormalDeps || hasBroaderRels) {
       setExpandedDeps((prev) => ({
         ...prev,
         [key]: !currentlySelected,
@@ -371,9 +504,130 @@ export default function RoleMatrixTable({
     closeResolutionDialog();
   };
 
-  const handleSave = () => {
+  const computeRemovalImpacts = () => {
+    const previousPerms = selectedRole.permissions || [];
+    const removedKeys = previousPerms.filter(
+      (prevKey) => !isKeyInList(prevKey, activePermissions),
+    );
+    if (removedKeys.length === 0) return [];
+
+    const impacts: Array<{
+      removedKey: string;
+      removedName: string;
+      dependents: Array<{
+        key: string;
+        name: string;
+        kind: string;
+        reason: string;
+      }>;
+    }> = [];
+
+    for (const removedKey of removedKeys) {
+      const removedItem = catalogPermissions.find((p) => p.key === removedKey);
+      const removedName = removedItem?.name || removedKey;
+      const dependents: Array<{
+        key: string;
+        name: string;
+        kind: string;
+        reason: string;
+      }> = [];
+
+      for (const perm of catalogPermissions) {
+        if (!isKeyInList(perm.key, activePermissions) || !perm.dependencies) {
+          continue;
+        }
+        const edges = [
+          ...perm.dependencies.mandatory.map((e) => ({
+            ...e,
+            kind: "Mandatory",
+          })),
+          ...perm.dependencies.conditional.map((e) => ({
+            ...e,
+            kind:
+              e.conditionActive === true
+                ? "Conditional (Active)"
+                : "Conditional",
+          })),
+          ...perm.dependencies.advisory.map((e) => ({
+            ...e,
+            kind: "Advisory",
+          })),
+        ];
+        for (const edge of edges) {
+          const referencesRemoved = edge.anyOf.some(
+            (ref) =>
+              ref.key === removedKey ||
+              resolvePermissionAliases(ref.key as PermissionType).includes(
+                removedKey as PermissionType,
+              ),
+          );
+          if (
+            referencesRemoved &&
+            !isEdgeSatisfied(edge, activePermissions)
+          ) {
+            dependents.push({
+              key: perm.key,
+              name: perm.name,
+              kind: edge.kind,
+              reason: edge.reason,
+            });
+          }
+        }
+      }
+
+      if (dependents.length > 0) {
+        impacts.push({ removedKey, removedName, dependents });
+      }
+    }
+
+    return impacts;
+  };
+
+  const handleSave = (event?: React.MouseEvent<HTMLButtonElement>) => {
     if (!canUpdateRole || !hasChanges) return;
+    const impacts = computeRemovalImpacts();
+    if (impacts.length > 0) {
+      saveTriggerRef.current =
+        (event?.currentTarget as HTMLElement | null) ||
+        (document.activeElement as HTMLElement | null);
+      setRemovalConfirmImpacts(impacts);
+      return;
+    }
     onSavePermissions(activePermissions);
+  };
+
+  const confirmPrerequisiteRemovalSave = () => {
+    setRemovalConfirmImpacts(null);
+    saveTriggerRef.current = null;
+    onSavePermissions(activePermissions);
+  };
+
+  const handleRemovalDialogKeyDown = (
+    e: React.KeyboardEvent<HTMLDivElement>,
+  ) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      closeRemovalDialog();
+      return;
+    }
+    if (e.key === "Tab" && removalDialogRef.current) {
+      const focusables = Array.from(
+        removalDialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
   };
 
   const hasChanges =
@@ -389,6 +643,11 @@ export default function RoleMatrixTable({
     totalPages: Math.ceil(allPermissions.length / pageSize) || 1,
   };
 
+  const totalPermissionsCount =
+    dependencyCatalog && dependencyCatalog.length > 0
+      ? dependencyCatalog.length
+      : effectiveMeta.total;
+
   return (
     <Card className="border border-border/80 shadow-sm overflow-hidden w-full max-w-full">
       <CardHeader className="p-4 sm:p-6 border-b border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card">
@@ -402,7 +661,7 @@ export default function RoleMatrixTable({
               aria-label="Active permissions count"
               className="text-xs font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 shrink-0"
             >
-              {activePermissions.length} / {effectiveMeta.total} active
+              {activePermissions.length} / {totalPermissionsCount} active
             </span>
           </CardTitle>
           <CardDescription className="text-xs leading-relaxed">
@@ -422,7 +681,8 @@ export default function RoleMatrixTable({
                 isSaving ||
                 !canUpdateRole ||
                 !hasChanges ||
-                dependencyAnalysis.hasBlocking
+                dependencyAnalysis.hasBlocking ||
+                hasCacheInvalidationWarning
               }
               onClick={handleSave}
               className="flex items-center justify-center gap-2 bg-primary hover:bg-primary/95 text-primary-foreground shadow-md shadow-primary/10 rounded-xl cursor-pointer font-semibold text-sm shrink-0 w-full sm:w-auto"
@@ -537,9 +797,9 @@ export default function RoleMatrixTable({
               size="sm"
               onClick={() => {
                 const firstKey = dependencyAnalysis.blockingKeys[0];
-                const firstItem = allPermissions.find(
-                  (p) => p.key === firstKey,
-                );
+                const firstItem =
+                  catalogPermissions.find((p) => p.key === firstKey) ||
+                  allPermissions.find((p) => p.key === firstKey);
                 if (firstItem) {
                   setExpandedDeps((prev) => ({ ...prev, [firstKey]: true }));
                   openResolutionDialog(firstItem);
@@ -721,7 +981,21 @@ export default function RoleMatrixTable({
                               </div>
                             )}
 
-                            {item.dependencies && (
+                            {(() => {
+                              const broaderRels = getBroaderRelationships(item);
+                              const itemDeps = item.dependencies || {
+                                mandatory: [],
+                                conditional: [],
+                                advisory: [],
+                              };
+                              const hasFormalDeps =
+                                itemDeps.mandatory.length > 0 ||
+                                itemDeps.conditional.length > 0 ||
+                                itemDeps.advisory.length > 0;
+                              if (!hasFormalDeps && broaderRels.length === 0) {
+                                return null;
+                              }
+                              return (
                               <div className="pt-1 space-y-1">
                                 <div className="flex flex-wrap items-center gap-1">
                                   {dependencyAnalysis.perPermission.get(
@@ -731,7 +1005,7 @@ export default function RoleMatrixTable({
                                       Missing prerequisites
                                     </span>
                                   )}
-                                  {item.dependencies.mandatory.length > 0 &&
+                                  {itemDeps.mandatory.length > 0 &&
                                     !dependencyAnalysis.perPermission.get(
                                       item.key,
                                     )?.hasBlocking && (
@@ -739,56 +1013,68 @@ export default function RoleMatrixTable({
                                         Mandatory
                                       </span>
                                     )}
-                                  {item.dependencies.conditional.some(
+                                  {itemDeps.conditional.some(
                                     (c) => c.conditionActive === true,
                                   ) && (
                                     <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
                                       Conditional (Active)
                                     </span>
                                   )}
-                                  {item.dependencies.conditional.some(
+                                  {itemDeps.conditional.some(
                                     (c) => c.conditionActive === null,
                                   ) && (
                                     <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-500/10 text-slate-600 dark:text-slate-300 border border-slate-500/20">
                                       Conditional (Unresolved)
                                     </span>
                                   )}
-                                  {item.dependencies.advisory.length > 0 && (
+                                  {itemDeps.conditional.some(
+                                    (c) => c.conditionActive === false,
+                                  ) && (
+                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-500/10 text-slate-600 dark:text-slate-300 border border-slate-500/20">
+                                      Conditional (Inactive)
+                                    </span>
+                                  )}
+                                  {itemDeps.advisory.length > 0 && (
                                     <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20">
                                       Advisory
                                     </span>
                                   )}
-                                  {(item.dependencies.mandatory.length > 0 ||
-                                    item.dependencies.conditional.length > 0 ||
-                                    item.dependencies.advisory.length > 0) && (
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setExpandedDeps((prev) => ({
-                                          ...prev,
-                                          [item.key]: !prev[item.key],
-                                        }));
-                                      }}
-                                      aria-expanded={!!expandedDeps[item.key]}
-                                      className="text-[10px] underline text-primary ml-auto cursor-pointer"
-                                    >
-                                      {expandedDeps[item.key]
-                                        ? "Hide requirements"
-                                        : "Review requirements"}
-                                    </button>
+                                  {broaderRels.length > 0 && (
+                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20">
+                                      Related ({broaderRels.length})
+                                    </span>
                                   )}
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setExpandedDeps((prev) => ({
+                                        ...prev,
+                                        [item.key]: !prev[item.key],
+                                      }));
+                                    }}
+                                    aria-expanded={!!expandedDeps[item.key]}
+                                    className="text-[10px] underline text-primary ml-auto cursor-pointer"
+                                  >
+                                    {hasFormalDeps
+                                      ? expandedDeps[item.key]
+                                        ? "Hide requirements"
+                                        : "Review requirements"
+                                      : expandedDeps[item.key]
+                                        ? "Hide relationships"
+                                        : "Explore relationships"}
+                                  </button>
                                 </div>
                                 {expandedDeps[item.key] && (
                                   <div
-                                    className="mt-1.5 space-y-2 rounded border border-border/60 bg-muted/20 p-2.5"
+                                    className="mt-1.5 space-y-2.5 rounded border border-border/60 bg-muted/20 p-2.5 max-h-96 overflow-y-auto"
                                     onClick={(e) => e.stopPropagation()}
                                   >
                                     {[
-                                      ...item.dependencies.mandatory.map(
+                                      ...itemDeps.mandatory.map(
                                         (e) => ({ ...e, kind: "Mandatory" }),
                                       ),
-                                      ...item.dependencies.conditional.map(
+                                      ...itemDeps.conditional.map(
                                         (e) => ({
                                           ...e,
                                           kind:
@@ -799,7 +1085,7 @@ export default function RoleMatrixTable({
                                                 : "Conditional (Inactive)",
                                         }),
                                       ),
-                                      ...item.dependencies.advisory.map(
+                                      ...itemDeps.advisory.map(
                                         (e) => ({ ...e, kind: "Advisory" }),
                                       ),
                                     ].map((edge, idx) => {
@@ -807,6 +1093,14 @@ export default function RoleMatrixTable({
                                       const edgeSatisfied = edge.anyOf.some(
                                         (a) => permissionIsSelected(a.key),
                                       );
+                                      const workflowLabel =
+                                        formatWorkflowLabel(
+                                          edge.conditionId,
+                                          item.module,
+                                        );
+                                      const isEndpointScoped =
+                                        Boolean(edge.conditionId) ||
+                                        edge.kind === "Advisory";
                                       return (
                                         <div
                                           key={idx}
@@ -816,6 +1110,14 @@ export default function RoleMatrixTable({
                                             <span className="font-semibold text-foreground">
                                               {edge.kind}
                                             </span>
+                                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20">
+                                              Workflow: {workflowLabel}
+                                            </span>
+                                            {isEndpointScoped && (
+                                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border/50">
+                                                Endpoint/workflow-scoped (informational)
+                                              </span>
+                                            )}
                                             {isAnyOf && (
                                               <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                                                 Choose one
@@ -829,18 +1131,64 @@ export default function RoleMatrixTable({
                                           </div>
                                           <p className="text-[10px] text-muted-foreground">
                                             {edge.reason}
+                                            {edge.unavailableImpact
+                                              ? ` (${edge.unavailableImpact})`
+                                              : ""}
+                                            {edge.kind ===
+                                            "Conditional (Unresolved)"
+                                              ? " Condition status could not be evaluated; non-blocking."
+                                              : ""}
                                           </p>
                                           <div className="space-y-1 pt-0.5">
                                             {edge.anyOf.map((alt) => {
-                                              const altPerm =
-                                                allPermissions.find(
-                                                  (p) => p.key === alt.key,
+                                              const altModule =
+                                                resolveTargetModule(
+                                                  alt,
+                                                  catalogPermissions,
                                                 );
                                               const altSelected =
                                                 permissionIsSelected(alt.key);
                                               const isCrossModule =
-                                                !!altPerm?.module &&
-                                                altPerm.module !== item.module;
+                                                !!altModule &&
+                                                altModule !== item.module;
+                                              const isSelfTarget = alt.key === item.key;
+                                              const controlOwner =
+                                                dependencyAnalysis.primaryControlOwnerByTarget.get(
+                                                  alt.key,
+                                                );
+                                              const isPrimaryOwner =
+                                                !isSelfTarget &&
+                                                (!controlOwner ||
+                                                  controlOwner.sourceKey ===
+                                                    item.key);
+                                              if (!isPrimaryOwner) {
+                                                return (
+                                                  <div
+                                                    key={alt.key}
+                                                    className="flex flex-wrap items-center gap-2 rounded px-1.5 py-1 bg-muted/30 text-[11px]"
+                                                  >
+                                                    <span className="font-medium text-foreground">
+                                                      {alt.name}
+                                                    </span>
+                                                    {altModule && (
+                                                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-500/10 text-slate-600 dark:text-slate-300">
+                                                        {isCrossModule
+                                                          ? `Module: ${altModule}`
+                                                          : altModule}
+                                                      </span>
+                                                    )}
+                                                    <span className="text-[10px] text-muted-foreground">
+                                                      {altSelected
+                                                        ? "Selected"
+                                                        : "Not selected"}{" "}
+                                                      ·{" "}
+                                                      {isSelfTarget
+                                                        ? "Current permission"
+                                                        : `Shared control in ${controlOwner?.sourceName}`}
+                                                    </span>
+                                                  </div>
+                                                );
+                                              }
                                               return (
                                                 <label
                                                   key={alt.key}
@@ -859,9 +1207,11 @@ export default function RoleMatrixTable({
                                                   <span className="text-[11px] font-medium text-foreground">
                                                     {alt.name}
                                                   </span>
-                                                  {isCrossModule && (
+                                                  {altModule && (
                                                     <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-500/10 text-slate-600 dark:text-slate-300">
-                                                      {altPerm.module}
+                                                      {isCrossModule
+                                                        ? `Module: ${altModule}`
+                                                        : altModule}
                                                     </span>
                                                   )}
                                                 </label>
@@ -871,6 +1221,155 @@ export default function RoleMatrixTable({
                                         </div>
                                       );
                                     })}
+                                    {broaderRels.length > 0 && (
+                                      <div className="space-y-2 pt-1.5 border-t border-border/50">
+                                        <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                          Cross-Module & Workflow Relationships (Non-blocking)
+                                        </p>
+                                        {broaderRels.map((rel, rIdx) => {
+                                          const isOr =
+                                            rel.semantics === "OR" ||
+                                            rel.anyOf.length > 1;
+                                          const isAnd = rel.semantics === "AND";
+                                          return (
+                                            <div
+                                              key={`rel-${rIdx}`}
+                                              className="space-y-1 rounded border border-border/40 bg-background/60 p-2 text-[11px] leading-snug"
+                                            >
+                                              <div className="flex flex-wrap items-center gap-1.5">
+                                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20">
+                                                  {rel.relationshipLabel}
+                                                </span>
+                                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border/50">
+                                                  Informational (Non-blocking)
+                                                </span>
+                                                {isOr && (
+                                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-500/10 text-slate-700 dark:text-slate-300">
+                                                    OR alternative (anyOf)
+                                                  </span>
+                                                )}
+                                                {isAnd && (
+                                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                                                    Endpoint AND requirement
+                                                  </span>
+                                                )}
+                                                {rel.status ===
+                                                  "pending_product_decision" && (
+                                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                                                    Pending Product Decision
+                                                  </span>
+                                                )}
+                                              </div>
+                                              <p className="text-[10px] text-muted-foreground">
+                                                {rel.reason}
+                                                {rel.condition
+                                                  ? ` Condition: ${rel.condition}.`
+                                                  : ""}
+                                              </p>
+                                              <p className="text-[9px] font-mono text-muted-foreground/80">
+                                                Source: {rel.evidence}
+                                              </p>
+                                              <div className="space-y-1 pt-0.5">
+                                                {rel.anyOf.map((alt) => {
+                                                  const altModule =
+                                                    alt.module ||
+                                                    resolveTargetModule(
+                                                      alt,
+                                                      catalogPermissions,
+                                                    );
+                                                  const altSelected =
+                                                    permissionIsSelected(
+                                                      alt.key,
+                                                    );
+                                                  const isCrossModule =
+                                                    !!altModule &&
+                                                    altModule !== item.module;
+                                                  const isSelfTarget =
+                                                    alt.key === item.key;
+                                                  const controlOwner =
+                                                    dependencyAnalysis.primaryControlOwnerByTarget.get(
+                                                      alt.key,
+                                                    );
+                                                  const isPrimaryOwner =
+                                                    !isSelfTarget &&
+                                                    (!controlOwner ||
+                                                      controlOwner.sourceKey ===
+                                                        item.key);
+                                                  if (!isPrimaryOwner) {
+                                                    return (
+                                                      <div
+                                                        key={alt.key}
+                                                        className="flex flex-wrap items-center gap-2 rounded px-1.5 py-1 bg-muted/30 text-[11px]"
+                                                      >
+                                                        <span className="font-medium text-foreground">
+                                                          {alt.name}
+                                                        </span>
+                                                        <span className="text-[10px] font-mono text-muted-foreground">
+                                                          {alt.key}
+                                                        </span>
+                                                        {altModule && (
+                                                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-500/10 text-slate-600 dark:text-slate-300">
+                                                            {isCrossModule
+                                                              ? `Module: ${altModule}`
+                                                              : altModule}
+                                                          </span>
+                                                        )}
+                                                        <span className="text-[10px] text-muted-foreground">
+                                                          {altSelected
+                                                            ? "Selected"
+                                                            : "Not selected"}{" "}
+                                                          ·{" "}
+                                                          {isSelfTarget
+                                                            ? "Current permission"
+                                                            : `Shared control in ${controlOwner?.sourceName}`}
+                                                        </span>
+                                                      </div>
+                                                    );
+                                                  }
+                                                  return (
+                                                    <label
+                                                      key={alt.key}
+                                                      className="flex flex-wrap items-center gap-2 rounded px-1.5 py-1 hover:bg-muted/40 cursor-pointer"
+                                                    >
+                                                      <input
+                                                        type="checkbox"
+                                                        checked={altSelected}
+                                                        disabled={
+                                                          !canUpdateRole
+                                                        }
+                                                        onChange={() =>
+                                                          handleToggle(alt.key)
+                                                        }
+                                                        aria-label={`Select ${alt.name} for ${item.name}`}
+                                                        className="h-3.5 w-3.5 rounded border-input accent-primary"
+                                                      />
+                                                      <span className="text-[11px] font-medium text-foreground">
+                                                        {alt.name}
+                                                      </span>
+                                                      <span className="text-[10px] font-mono text-muted-foreground">
+                                                        {alt.key}
+                                                      </span>
+                                                      {altModule && (
+                                                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-500/10 text-slate-600 dark:text-slate-300">
+                                                          {isCrossModule
+                                                            ? `Module: ${altModule}`
+                                                            : altModule}
+                                                        </span>
+                                                      )}
+                                                      <span className="text-[10px] text-muted-foreground ml-auto">
+                                                        {altSelected
+                                                          ? "Selected"
+                                                          : "Not selected"}
+                                                      </span>
+                                                    </label>
+                                                  );
+                                                })}
+                                              </div>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
                                     {dependencyAnalysis.perPermission.get(
                                       item.key,
                                     )?.hasBlocking && (
@@ -890,7 +1389,8 @@ export default function RoleMatrixTable({
                                   </div>
                                 )}
                               </div>
-                            )}
+                              );
+                            })()}
                           </div>
                         </div>
                       );
@@ -989,6 +1489,68 @@ export default function RoleMatrixTable({
               </Button>
               <Button size="sm" onClick={confirmResolution}>
                 Add required permissions
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {removalConfirmImpacts && (
+        <div
+          ref={removalDialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-removal-title"
+          aria-describedby="confirm-removal-desc"
+          onKeyDown={handleRemovalDialogKeyDown}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <div className="w-full max-w-md rounded-xl border bg-card p-5 shadow-lg space-y-4">
+            <h4
+              id="confirm-removal-title"
+              className="text-sm font-bold text-foreground"
+            >
+              Confirm Prerequisite Removal
+            </h4>
+            <p
+              id="confirm-removal-desc"
+              className="text-xs text-muted-foreground"
+            >
+              You removed previously saved prerequisite permission(s) while
+              dependent permissions remain selected. Review the workflow impact
+              before saving:
+            </p>
+            <div className="space-y-2.5 max-h-60 overflow-y-auto">
+              {removalConfirmImpacts.map((impact) => (
+                <div
+                  key={impact.removedKey}
+                  className="rounded-lg border p-2.5 text-xs space-y-1.5"
+                >
+                  <p className="font-semibold text-foreground">
+                    Removing {impact.removedName}{" "}
+                    <span className="font-mono text-muted-foreground">
+                      ({impact.removedKey})
+                    </span>
+                  </p>
+                  <ul className="list-disc pl-4 space-y-1 text-muted-foreground">
+                    {impact.dependents.map((dep, idx) => (
+                      <li key={`${dep.key}-${idx}`}>
+                        <span className="font-medium text-foreground">
+                          {dep.name}
+                        </span>{" "}
+                        ({dep.kind}): {dep.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={closeRemovalDialog}>
+                Cancel
+              </Button>
+              <Button size="sm" onClick={confirmPrerequisiteRemovalSave}>
+                Confirm and save
               </Button>
             </div>
           </div>

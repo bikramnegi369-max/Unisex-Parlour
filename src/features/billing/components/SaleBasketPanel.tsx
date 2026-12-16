@@ -52,6 +52,8 @@ import {
   useLoyaltyProgram,
   useRedemptionPreview,
 } from "@/features/loyalty/hooks/useLoyaltyQueries";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { hasPermission } from "@/lib/permissions";
 import { useDebounce } from "@/hooks/useDebounce";
 
 interface SubscriptionCandidateOption {
@@ -75,6 +77,8 @@ export function SaleBasketPanel({
   const dispatch = useDispatch();
   const basket = useSelector((state: RootState) => state.saleBasket);
   const { currentBranchId } = useBranchContext();
+  const { user } = useAuth();
+  const canViewMemberships = hasPermission(user, "memberships.view");
 
   // Load customer profile to get authoritative loyaltyPoints and debt status
   const customerId = basket.customer?.id || null;
@@ -88,6 +92,7 @@ export function SaleBasketPanel({
   const { data: customerBenefitsData } = useCustomerActiveBenefits(
     basket.customer?.id || "",
     currentBranchId || undefined,
+    { enabled: canViewMemberships },
   );
 
   // User's temporary typing buffer. If null, displays authoritative Redux state.

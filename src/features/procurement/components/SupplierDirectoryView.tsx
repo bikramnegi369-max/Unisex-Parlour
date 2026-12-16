@@ -59,7 +59,7 @@ export default function SupplierDirectoryView() {
   });
 
   const createMutation = useCreateSupplier();
-  const updateMutation = useUpdateSupplier(editingSupplier?.id || "");
+  const updateMutation = useUpdateSupplier();
   const deleteMutation = useDeleteSupplier();
 
   const {
@@ -121,12 +121,18 @@ export default function SupplierDirectoryView() {
   };
 
   const onSubmit = async (values: SupplierFormValues) => {
-    if (editingSupplier) {
-      await updateMutation.mutateAsync(values);
-    } else {
-      await createMutation.mutateAsync(values);
+    try {
+      if (editingSupplier) {
+        await updateMutation.mutateAsync({ id: editingSupplier.id, data: values });
+      } else {
+        await createMutation.mutateAsync(values);
+      }
+      reset();
+      setIsModalOpen(false);
+    } catch {
+      // Mutation errors are surfaced via toasts in the hooks.
+      // The modal stays open so the user can correct and retry.
     }
-    setIsModalOpen(false);
   };
 
   const suppliers: Supplier[] = data?.data || [];

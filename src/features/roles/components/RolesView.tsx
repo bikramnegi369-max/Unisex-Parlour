@@ -18,6 +18,7 @@ import {
   useRoles,
   usePermissions,
   usePermissionModules,
+  usePermissionRelationshipCatalog,
   useUpdateRolePermissions,
 } from "@/features/roles/hooks/useRoles";
 import type { Role } from "@/features/roles/types/roles.types";
@@ -31,6 +32,7 @@ export default function RolesPage() {
   } = useRoles();
   const { data: serverModules = [], isLoading: isLoadingModules } =
     usePermissionModules();
+  const { data: relationshipCatalog } = usePermissionRelationshipCatalog();
 
   // Pagination & Filtering State for Permissions
   const [currentPage, setCurrentPage] = useState(1);
@@ -52,8 +54,12 @@ export default function RolesPage() {
     module: selectedModule !== "all" ? selectedModule : undefined,
   });
 
-  const { mutate: updatePermissions, isPending: isSavingPermissions } =
-    useUpdateRolePermissions();
+  const {
+    mutate: updatePermissions,
+    isPending: isSavingPermissions,
+    error: savePermissionsError,
+    reset: resetSavePermissionsError,
+  } = useUpdateRolePermissions();
 
   const [selectedRoleId, setSelectedRoleId] = useState<string | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -231,7 +237,10 @@ export default function RolesPage() {
             return (
               <div
                 key={role.id}
-                onClick={() => setSelectedRoleId(role.id)}
+                onClick={() => {
+                  resetSavePermissionsError();
+                  setSelectedRoleId(role.id);
+                }}
                 className={cn(
                   "w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-all cursor-pointer flex items-center justify-between border group",
                   isSelected
@@ -278,6 +287,14 @@ export default function RolesPage() {
           <RoleMatrixTable
             selectedRole={selectedRole}
             allPermissions={permissionsList}
+            dependencyCatalog={
+              relationshipCatalog?.permissionsIndex
+                ? Object.values(relationshipCatalog.permissionsIndex)
+                : undefined
+            }
+            relationshipsByPermission={
+              relationshipCatalog?.relationshipsByPermission
+            }
             dynamicModules={serverModules}
             meta={permissionsMeta}
             currentPage={currentPage}
@@ -299,6 +316,7 @@ export default function RolesPage() {
             }}
             onSavePermissions={handleSavePermissions}
             isSaving={isSavingPermissions}
+            saveError={savePermissionsError}
             isLoadingPermissions={
               isLoadingPermissions || isRefetchingPermissions || isSyncing
             }

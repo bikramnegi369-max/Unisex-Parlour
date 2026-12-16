@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { broadcastCrossTabInvalidation } from "@/lib/api/crossTabSync";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { hasPermission } from "@/lib/permissions";
 import {
   getMembershipPlans,
   getMembershipPlan,
@@ -106,10 +108,13 @@ export const useCustomerMemberships = (
   params: QueryCustomerMembershipsParams = {},
   options?: { enabled?: boolean },
 ) => {
+  const { user, isAuthenticated } = useAuth();
+  const canView = hasPermission(user, "memberships.view");
   return useQuery({
     queryKey: membershipKeys.customerMemberships(params),
     queryFn: () => getCustomerMemberships(params),
     ...options,
+    enabled: isAuthenticated && canView && options?.enabled !== false,
   });
 };
 

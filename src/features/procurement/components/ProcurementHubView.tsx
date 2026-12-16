@@ -33,10 +33,13 @@ export default function ProcurementHubView() {
   const [selectedPOForReceiving, setSelectedPOForReceiving] =
     useState<PurchaseOrder | null>(null);
 
-  const { data: overview, isLoading } = useProcurementOverview(currentBranchId);
-
   const canViewSuppliers = hasPermission(user, "procurement.suppliers.view");
   const canViewOrders = hasPermission(user, "procurement.orders.view");
+
+  const { data: overview, isLoading } = useProcurementOverview(
+    currentBranchId,
+    canViewOrders,
+  );
 
   const handleStartReceiving = (po: PurchaseOrder) => {
     setSelectedPOForReceiving(po);

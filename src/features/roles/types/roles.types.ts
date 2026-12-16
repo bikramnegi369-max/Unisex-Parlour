@@ -28,6 +28,50 @@ export interface PermissionDependencies {
   advisory: PermissionDependencyEdge[];
 }
 
+export type PermissionRelationshipCategory =
+  | "page_access"
+  | "initial_api"
+  | "supporting_lookup"
+  | "action_permission"
+  | "cross_module_workflow"
+  | "configuration_prerequisite"
+  | "conditional_workflow"
+  | "formal_mandatory"
+  | "formal_conditional"
+  | "advisory"
+  | "endpoint_and"
+  | "or_alternative"
+  | "informational";
+
+export interface PermissionRelationshipTarget {
+  key: string;
+  name: string;
+  module?: string;
+}
+
+export interface PermissionRelationship {
+  sourceKey?: string;
+  anyOf: PermissionRelationshipTarget[];
+  category: PermissionRelationshipCategory;
+  relationshipLabel: string;
+  formalClassification: "mandatory" | "conditional" | "advisory" | "informational";
+  reason: string;
+  evidence: string;
+  condition?: string;
+  conditionId?: string;
+  conditionActive?: boolean | null;
+  conditionSource?: string;
+  unavailableImpact?: string;
+  semantics?: "AND" | "OR" | "SINGLE";
+  status: "verified" | "unresolved" | "pending_product_decision";
+  selectable?: boolean;
+}
+
+export interface PermissionRelationshipCatalog {
+  relationshipsByPermission: Record<string, PermissionRelationship[]>;
+  permissionsIndex: Record<string, PermissionItem>;
+}
+
 export interface MissingDependencyDetail {
   parentKey: string;
   anyOf: string[];
@@ -44,6 +88,7 @@ export interface PermissionItem {
   description?: string;
   isCanonical?: boolean;
   dependencies?: PermissionDependencies;
+  relationships?: PermissionRelationship[];
 }
 
 export interface CreateRolePayload {

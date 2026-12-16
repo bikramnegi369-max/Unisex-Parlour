@@ -10,8 +10,7 @@ export function useFinanceAuditHistory(params: AuditHistoryQueryParams = {}) {
   const { isAuthenticated, user } = useAuth();
 
   const isEnabled =
-    isAuthenticated &&
-    (hasPermission(user, "finance.audit.view") || hasPermission(user, "finance.view"));
+    isAuthenticated && hasPermission(user, "finance.audit.view");
 
   const queryKey = getBranchQueryKey("finance-audit-history", [params]);
 

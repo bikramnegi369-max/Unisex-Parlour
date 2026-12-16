@@ -120,7 +120,9 @@ export type PermissionType =
   | "incentives.fulfillment.correct"
   | "notifications.templates.view"
   | "notifications.templates.update"
-  | "notifications.automations.manage";
+  | "notifications.automations.manage"
+  | "campaigns.view"
+  | "campaigns.send";
 
 export interface UserSession {
   id: string;

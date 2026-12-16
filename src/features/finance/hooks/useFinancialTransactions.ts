@@ -11,7 +11,7 @@ export function useFinancialTransactions(params: TransactionsQueryParams = {}) {
 
   const isEnabled =
     isAuthenticated &&
-    (hasPermission(user, "finance.transactions.view") || hasPermission(user, "finance.view"));
+    hasPermission(user, "finance.transactions.view");
 
   const queryKey = getBranchQueryKey("financial-transactions", [params]);
 

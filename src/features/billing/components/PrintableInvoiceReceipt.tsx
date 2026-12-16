@@ -6,6 +6,7 @@ import type { Invoice, PaymentRecord as Payment } from "../types/billing.types";
 
 interface PrintableInvoiceReceiptProps {
   invoice: Invoice;
+  salonName?: string;
   branchName?: string;
   payments?: Payment[];
   totalRefunded?: number;
@@ -14,7 +15,7 @@ interface PrintableInvoiceReceiptProps {
 export const PrintableInvoiceReceipt = React.forwardRef<
   HTMLDivElement,
   PrintableInvoiceReceiptProps
->(({ invoice, branchName, payments = [], totalRefunded = 0 }, ref) => {
+>(({ invoice, salonName, branchName, payments = [], totalRefunded = 0 }, ref) => {
   const isSettled = invoice.amountDue <= 0;
 
   return (
@@ -26,7 +27,7 @@ export const PrintableInvoiceReceipt = React.forwardRef<
       {/* Receipt Header */}
       <div className="text-center pb-4 border-b border-black/40 space-y-1">
         <h1 className="text-base font-extrabold uppercase tracking-widest font-sans">
-          UNISEX PARLOUR
+          {salonName || "UNISEX PARLOUR"}
         </h1>
         {branchName && (
           <p className="text-[11px] font-semibold text-gray-700 uppercase">

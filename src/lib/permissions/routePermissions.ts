@@ -11,6 +11,7 @@ export const routePermissions = {
   "/roles": "roles.view",
   "/branches": "branches.view",
   "/billing": "billing.view",
+  "/billing/sales": ["billing.view", "billing.checkout"],
   "/expenses": "expenses.view",
   "/finance": [
     "finance.view",
@@ -42,7 +43,13 @@ export const routePermissions = {
   "/procurement": ["procurement.suppliers.view", "procurement.orders.view"],
   "/activity-logs": "logs.view",
   "/audit-logs": "logs.view",
-  "/notifications": "logs.view",
+  "/notifications": [
+    "logs.view",
+    "notifications.templates.view",
+    "notifications.automations.manage",
+  ],
+  "/campaigns": ["campaigns.view", "finance.view"],
+  "/marketing": ["campaigns.view", "finance.view"],
   "/subscriptions": "subscriptions.view",
   "/payroll": "payroll.view",
   "/incentives": ["incentives.view", "incentives.view.all"],
