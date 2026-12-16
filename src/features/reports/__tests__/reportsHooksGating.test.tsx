@@ -60,12 +60,15 @@ describe("Reports hooks permission gating & branch isolation", () => {
     });
     const wrapper = createWrapper();
 
+    const paginatedParams = { ...params, page: 1, limit: 20 };
+    const inventoryParams = { ...params, lowStockPage: 1, lowStockLimit: 20, movementPage: 1, movementLimit: 20 };
+
     renderHook(() => useReportsOverview(params), { wrapper });
-    renderHook(() => useRevenueReport(params), { wrapper });
-    renderHook(() => useStaffPerformanceReport(params), { wrapper });
-    renderHook(() => useCustomerRetentionReport(params), { wrapper });
-    renderHook(() => useServiceAnalyticsReport(params), { wrapper });
-    renderHook(() => useInventoryReport(params), { wrapper });
+    renderHook(() => useRevenueReport(paginatedParams), { wrapper });
+    renderHook(() => useStaffPerformanceReport(paginatedParams), { wrapper });
+    renderHook(() => useCustomerRetentionReport(paginatedParams), { wrapper });
+    renderHook(() => useServiceAnalyticsReport({ ...paginatedParams, categoryPage: 1, categoryLimit: 20 }), { wrapper });
+    renderHook(() => useInventoryReport(inventoryParams), { wrapper });
 
     expect(reportsApi.getOverview).not.toHaveBeenCalled();
     expect(reportsApi.getRevenueReport).not.toHaveBeenCalled();
@@ -82,9 +85,12 @@ describe("Reports hooks permission gating & branch isolation", () => {
     });
     const wrapper = createWrapper();
 
+    const paginatedParams = { ...params, page: 1, limit: 20 };
+    const inventoryParams = { ...params, lowStockPage: 1, lowStockLimit: 20, movementPage: 1, movementLimit: 20 };
+
     renderHook(() => useReportsOverview(params), { wrapper });
-    renderHook(() => useInventoryReport(params), { wrapper });
-    renderHook(() => useRevenueReport(params), { wrapper });
+    renderHook(() => useInventoryReport(inventoryParams), { wrapper });
+    renderHook(() => useRevenueReport(paginatedParams), { wrapper });
 
     await waitFor(() => {
       expect(reportsApi.getOverview).toHaveBeenCalledTimes(1);
@@ -100,7 +106,7 @@ describe("Reports hooks permission gating & branch isolation", () => {
     });
     const wrapper = createWrapper();
 
-    const { rerender } = renderHook(() => useRevenueReport(params), { wrapper });
+    const { rerender } = renderHook(() => useRevenueReport({ ...params, page: 1, limit: 20 }), { wrapper });
     await waitFor(() => expect(reportsApi.getRevenueReport).toHaveBeenCalledTimes(1));
 
     mocks.branchKey = "branch-b";

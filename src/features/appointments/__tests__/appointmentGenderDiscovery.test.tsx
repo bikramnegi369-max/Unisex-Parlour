@@ -90,6 +90,19 @@ vi.mock("@/features/services/hooks/services/useServices", () => ({
   },
 }));
 
+vi.mock("@/features/services/hooks/services/useAppointmentBookingServices", () => ({
+  useAppointmentBookingServices: (filters: Record<string, unknown>) => {
+    lastFilterPassedToUseServices = filters;
+    return {
+      data: { data: servicesToReturn, categories: [] },
+      isLoading: isServicesLoading,
+      isFetching: isServicesFetching,
+      isSuccess: isServicesSuccess,
+      isError: isServicesError,
+    };
+  },
+}));
+
 vi.mock("@/features/employees/hooks/useEmployees", () => ({
   useEmployees: () => ({
     data: { data: [] },
@@ -148,7 +161,14 @@ vi.mock("@/features/services/hooks/categories/useServiceCategories", () => ({
 let currentTestCustomer: Customer | undefined;
 
 vi.mock("@/features/customers/components/CustomerSelector", () => ({
-  CustomerSelector: ({ onChange }: { value: string; onChange: (id: string, cust?: Customer) => void }) => {
+  CustomerSelector: ({
+    onChange,
+    onBookingChange,
+  }: {
+    value: string;
+    onChange?: (id: string, cust?: Customer) => void;
+    onBookingChange?: (id: string, cust?: Customer) => void;
+  }) => {
     return (
       <div data-testid="customer-selector-mock">
         <button
@@ -156,7 +176,7 @@ vi.mock("@/features/customers/components/CustomerSelector", () => ({
           data-testid="select-customer-btn"
           onClick={() => {
             if (currentTestCustomer) {
-              onChange(currentTestCustomer.id, currentTestCustomer);
+              (onBookingChange ?? onChange)?.(currentTestCustomer.id, currentTestCustomer);
             }
           }}
         >

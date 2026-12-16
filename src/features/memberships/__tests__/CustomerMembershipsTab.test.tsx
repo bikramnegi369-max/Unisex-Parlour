@@ -11,6 +11,7 @@ const { createInvoice, push } = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock("@/features/auth/hooks/useAuth", () => ({
@@ -32,6 +33,10 @@ vi.mock("@/lib/permissions", () => ({
 }));
 
 vi.mock("../hooks/useMemberships", () => ({
+  useCustomerMembership: () => ({
+    data: null,
+    isLoading: false,
+  }),
   useCustomerMemberships: () => ({
     data: {
       data: [

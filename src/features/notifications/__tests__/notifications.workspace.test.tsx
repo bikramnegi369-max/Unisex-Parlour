@@ -5,6 +5,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NotificationsWorkspace } from "../components/NotificationsWorkspace";
 import { notificationsApi } from "../api/notifications.api";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/notifications",
+}));
+
 vi.mock("@/components/layout/PermissionGate", () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
