@@ -18,6 +18,7 @@ import {
   useRoles,
   usePermissions,
   usePermissionModules,
+  usePermissionRelationshipCatalog,
   useUpdateRolePermissions,
 } from "@/features/roles/hooks/useRoles";
 import type { Role } from "@/features/roles/types/roles.types";
@@ -31,6 +32,7 @@ export default function RolesPage() {
   } = useRoles();
   const { data: serverModules = [], isLoading: isLoadingModules } =
     usePermissionModules();
+  const { data: relationshipCatalog } = usePermissionRelationshipCatalog();
 
   // Pagination & Filtering State for Permissions
   const [currentPage, setCurrentPage] = useState(1);
@@ -52,8 +54,12 @@ export default function RolesPage() {
     module: selectedModule !== "all" ? selectedModule : undefined,
   });
 
-  const { mutate: updatePermissions, isPending: isSavingPermissions } =
-    useUpdateRolePermissions();
+  const {
+    mutate: updatePermissions,
+    isPending: isSavingPermissions,
+    error: savePermissionsError,
+    reset: resetSavePermissionsError,
+  } = useUpdateRolePermissions();
 
   const [selectedRoleId, setSelectedRoleId] = useState<string | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -231,7 +237,10 @@ export default function RolesPage() {
             return (
               <div
                 key={role.id}
-                onClick={() => setSelectedRoleId(role.id)}
+                onClick={() => {
+                  resetSavePermissionsError();
+                  setSelectedRoleId(role.id);
+                }}
                 className={cn(
                   "w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-all cursor-pointer flex items-center justify-between border group",
                   isSelected
@@ -242,11 +251,17 @@ export default function RolesPage() {
                 <div className="flex items-center gap-2 min-w-0">
                   <ShieldCheck
                     size={16}
-                    className={
-                      isSelected ? "text-primary" : "text-muted-foreground"
-                    }
+                    className={cn(
+                      "shrink-0",
+                      isSelected ? "text-primary" : "text-muted-foreground",
+                    )}
                   />
-                  <span className="truncate">{role.name}</span>
+                  <span className="wrap-break-word leading-snug">
+                    {role.name}
+                  </span>
+                  <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground shrink-0">
+                    {role.permissions?.length ?? 0}
+                  </span>
                 </div>
 
                 {!role.isSystem && (
@@ -256,7 +271,7 @@ export default function RolesPage() {
                       onClick={(e) => handleDeleteClick(role, e)}
                       title="Delete Role"
                       aria-label={`Delete ${role.name} role`}
-                      className="p-1.5 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-destructive/40 transition-colors opacity-80 sm:opacity-0 group-hover:opacity-100 cursor-pointer"
+                      className="p-1.5 rounded-lg shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-destructive/40 transition-colors opacity-80 sm:opacity-0 group-hover:opacity-100 cursor-pointer"
                     >
                       <Trash2 size={15} />
                     </button>
@@ -272,6 +287,14 @@ export default function RolesPage() {
           <RoleMatrixTable
             selectedRole={selectedRole}
             allPermissions={permissionsList}
+            dependencyCatalog={
+              relationshipCatalog?.permissionsIndex
+                ? Object.values(relationshipCatalog.permissionsIndex)
+                : undefined
+            }
+            relationshipsByPermission={
+              relationshipCatalog?.relationshipsByPermission
+            }
             dynamicModules={serverModules}
             meta={permissionsMeta}
             currentPage={currentPage}
@@ -293,6 +316,7 @@ export default function RolesPage() {
             }}
             onSavePermissions={handleSavePermissions}
             isSaving={isSavingPermissions}
+            saveError={savePermissionsError}
             isLoadingPermissions={
               isLoadingPermissions || isRefetchingPermissions || isSyncing
             }

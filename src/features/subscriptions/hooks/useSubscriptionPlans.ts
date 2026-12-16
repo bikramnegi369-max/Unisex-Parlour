@@ -8,10 +8,14 @@ import type {
 
 export const SUBSCRIPTION_PLANS_QUERY_KEY = ["subscription-plans"] as const;
 
-export function useSubscriptionPlans(params?: GetSubscriptionPlansParams) {
+export function useSubscriptionPlans(
+  params?: GetSubscriptionPlansParams,
+  options?: { enabled?: boolean },
+) {
   return useQuery({
     queryKey: [...SUBSCRIPTION_PLANS_QUERY_KEY, params],
     queryFn: () => subscriptionPlansApi.getPlans(params),
+    enabled: options?.enabled !== false,
     staleTime: 1000 * 60 * 5, // 5 minutes cache
   });
 }

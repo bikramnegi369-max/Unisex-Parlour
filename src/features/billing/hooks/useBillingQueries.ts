@@ -112,12 +112,16 @@ export function useInvoiceDiscountHistory(invoiceId: string | undefined, branchI
 }
 
 export function useMembershipPlans(branchId?: string) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const canViewMembershipPlans =
+    hasPermission(user, "billing.view") ||
+    hasPermission(user, "billing.checkout") ||
+    hasPermission(user, "memberships.view");
 
   return useQuery({
     queryKey: ["membership-plans", branchId || "all"],
     queryFn: () => import("../api/billing.api").then((mod) => mod.getMembershipPlans(branchId)),
-    enabled: isAuthenticated,
+    enabled: isAuthenticated && canViewMembershipPlans,
   });
 }
 

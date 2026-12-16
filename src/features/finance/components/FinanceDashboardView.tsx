@@ -41,12 +41,8 @@ export default function FinanceDashboardView() {
   const canViewCashRegister =
     canViewFinance || hasPermission(user, "finance.cash_register.view");
   const canViewExpenses = hasPermission(user, "expenses.view");
-  const canViewTransactions =
-    canViewFinance || hasPermission(user, "finance.transactions.view");
-  const canViewAudit =
-    canViewFinance ||
-    hasPermission(user, "finance.audit.view") ||
-    hasPermission(user, "logs.view");
+  const canViewTransactions = hasPermission(user, "finance.transactions.view");
+  const canViewAudit = hasPermission(user, "finance.audit.view");
   const canExportReports =
     canViewFinance || hasPermission(user, "finance.reports.export");
 

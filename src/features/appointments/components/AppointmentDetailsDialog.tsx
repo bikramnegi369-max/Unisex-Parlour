@@ -82,7 +82,10 @@ interface AppointmentDetailsDialogProps {
   onCompleteAppointment?: (appointment: Appointment) => void;
   onStartAppointment?: (appointment: Appointment) => Promise<void> | void;
   canEdit: boolean;
+  canReschedule?: boolean;
+  canAssignStaff?: boolean;
   canStatus: boolean;
+  canCancel?: boolean;
   canDelete: boolean;
 }
 
@@ -98,12 +101,18 @@ export function AppointmentDetailsDialog({
   onCompleteAppointment,
   onStartAppointment,
   canEdit,
+  canReschedule,
+  canAssignStaff,
   canStatus,
+  canCancel,
   canDelete,
 }: AppointmentDetailsDialogProps) {
   const router = useRouter();
   const dispatch = useDispatch();
   const { user } = useAuth();
+  const effectiveCanReschedule = canReschedule ?? canEdit;
+  const effectiveCanAssignStaff = canAssignStaff ?? canEdit;
+  const effectiveCanCancel = canCancel ?? hasPermission(user, "appointments.cancel");
   const [showSendConfirmation, setShowSendConfirmation] = useState(false);
   const [isSellSubscriptionOpen, setIsSellSubscriptionOpen] = useState(false);
   const [isSellMembershipOpen, setIsSellMembershipOpen] = useState(false);
@@ -419,9 +428,9 @@ export function AppointmentDetailsDialog({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {canEdit && !isTerminal && (
+            {(effectiveCanReschedule || effectiveCanAssignStaff || (canEdit && onEditServices)) && !isTerminal && (
               <>
-                <Button
+                {effectiveCanReschedule && <Button
                   type="button"
                   variant="outline"
                   size="sm"
@@ -430,8 +439,8 @@ export function AppointmentDetailsDialog({
                 >
                   <CalendarClock className="h-3.5 w-3.5" />
                   <span>Reschedule</span>
-                </Button>
-                <Button
+                </Button>}
+                {effectiveCanAssignStaff && <Button
                   type="button"
                   variant="outline"
                   size="sm"
@@ -440,7 +449,7 @@ export function AppointmentDetailsDialog({
                 >
                   <UserCheck className="h-3.5 w-3.5" />
                   <span>Assign Staff</span>
-                </Button>
+                </Button>}
                 {onEditServices && (
                   <Button
                     type="button"
@@ -1523,7 +1532,7 @@ export function AppointmentDetailsDialog({
           {/* Right / Top on Mobile: Secondary actions grouped into More Actions + Primary Lifecycle CTA */}
           <div className="flex flex-wrap items-center justify-end gap-2">
             {/* Operational Management Actions grouped in a compact Popover */}
-            {((canEdit && !isTerminal) ||
+            {(((effectiveCanReschedule || effectiveCanAssignStaff || (canEdit && onEditServices)) && !isTerminal) ||
               (canSellSubscriptions && customerId)) && (
               <div className="relative" ref={actionsMenuRef}>
                 <Button
@@ -1548,9 +1557,9 @@ export function AppointmentDetailsDialog({
                     role="menu"
                     className="absolute right-0 bottom-full mb-1.5 w-52 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-lg z-50 animate-in fade-in-0 zoom-in-95"
                   >
-                    {canEdit && !isTerminal && (
+                    {(effectiveCanReschedule || effectiveCanAssignStaff || (canEdit && onEditServices)) && !isTerminal && (
                       <>
-                        <button
+                        {effectiveCanReschedule && <button
                           type="button"
                           role="menuitem"
                           onClick={() => {
@@ -1561,8 +1570,8 @@ export function AppointmentDetailsDialog({
                         >
                           <CalendarClock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                           <span>Reschedule Appointment</span>
-                        </button>
-                        <button
+                        </button>}
+                        {effectiveCanAssignStaff && <button
                           type="button"
                           role="menuitem"
                           onClick={() => {
@@ -1573,7 +1582,7 @@ export function AppointmentDetailsDialog({
                         >
                           <UserCheck className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                           <span>Assign / Change Staff</span>
-                        </button>
+                        </button>}
                         {onEditServices && (
                           <button
                             type="button"

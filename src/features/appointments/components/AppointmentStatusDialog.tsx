@@ -36,6 +36,7 @@ export function AppointmentStatusDialog({
   isLoading,
 }: AppointmentStatusDialogProps) {
   const { user } = useAuth();
+  const canCancel = hasPermission(user, "appointments.cancel");
   const canForceEarlyStart = hasPermission(user, "appointments.force_early_start");
   const canOverrideOverdueStaff = hasPermission(user, "appointments.reschedule");
 
@@ -114,6 +115,10 @@ export function AppointmentStatusDialog({
 
   const handleFormSubmit = async (data: UpdateStatusSchemaType) => {
     if (!appointment) return;
+    if (data.status === "cancelled" && !canCancel) {
+      toast.error("You do not have permission to cancel appointments.");
+      return;
+    }
 
     // Check if transitioning to completed requires subscription OTP verification
     if (
@@ -258,7 +263,7 @@ export function AppointmentStatusDialog({
                 {!appointment.staffId ? "(Requires assigned staff)" : ""}
               </option>
               <option value="completed">Completed</option>
-              <option value="cancelled">Cancelled</option>
+              {canCancel && <option value="cancelled">Cancelled</option>}
               <option value="no_show">No Show</option>
             </Select>
             {!appointment.staffId && (

@@ -29,6 +29,15 @@ export interface Employee {
   updatedAt: string;
 }
 
+export interface AppointmentBookingStaff {
+  id: string;
+  name: string;
+  designation: string;
+  status: EmployeeStatus;
+  isServiceProvider: boolean;
+  serviceIds: string[];
+}
+
 export type EmployeePayload = Omit<Partial<Employee>, "id" | "organizationId" | "createdAt" | "updatedAt">;
 
 export interface PopulatedBranch {

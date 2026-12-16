@@ -291,7 +291,9 @@ describe("Finance Platform UI Components & Mentorship Coverage", () => {
         user: { id: "user-2", name: "Cashier Alice", role: "cashier", hasOrgWideAccess: false },
       });
       // Cashier lacks finance.view
-      mocks.hasPermission.mockImplementation((user, perm) => perm === "finance.create");
+      mocks.hasPermission.mockImplementation(
+        (user, perm) => perm === "finance.create" || perm === "finance.cash_register.view"
+      );
 
       const onSelectTab = vi.fn();
       render(

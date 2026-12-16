@@ -29,7 +29,10 @@ interface AppointmentListViewProps {
   onDelete: (appointment: Appointment) => void;
   isAllBranches: boolean;
   canEdit: boolean;
+  canReschedule?: boolean;
+  canAssignStaff?: boolean;
   canStatus: boolean;
+  canCancel?: boolean;
   canDelete: boolean;
 }
 
@@ -43,7 +46,10 @@ export function AppointmentListView({
   onDelete,
   isAllBranches,
   canEdit,
+  canReschedule = canEdit,
+  canAssignStaff = canEdit,
   canStatus,
+  canCancel,
   canDelete,
 }: AppointmentListViewProps) {
   const columns = useMemo(
@@ -56,7 +62,10 @@ export function AppointmentListView({
         onDelete,
         isAllBranches,
         canEdit,
+        canReschedule,
+        canAssignStaff,
         canStatus,
+        canCancel,
         canDelete,
       }),
     [
@@ -67,7 +76,10 @@ export function AppointmentListView({
       onDelete,
       isAllBranches,
       canEdit,
+      canReschedule,
+      canAssignStaff,
       canStatus,
+      canCancel,
       canDelete,
     ],
   );
@@ -169,24 +181,24 @@ export function AppointmentListView({
             <Eye className="h-3 w-3" /> View
           </Button>
 
-          {canEdit && !isTerminal && (
+          {!isTerminal && (canReschedule || canAssignStaff) && (
             <>
-              <Button
+              {canReschedule && <Button
                 variant="outline"
                 size="sm"
                 className="h-7 text-xs gap-1"
                 onClick={() => onReschedule(appt)}
               >
                 <Calendar className="h-3 w-3 text-blue-600" /> Reschedule
-              </Button>
-              <Button
+              </Button>}
+              {canAssignStaff && <Button
                 variant="outline"
                 size="sm"
                 className="h-7 text-xs gap-1"
                 onClick={() => onAssignStaff(appt)}
               >
                 <UserCheck className="h-3 w-3 text-purple-600" /> Staff
-              </Button>
+              </Button>}
             </>
           )}
 

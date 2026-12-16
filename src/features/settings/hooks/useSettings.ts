@@ -2,6 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getScopeQueryKey } from "@/lib/api/queryKeys";
+import { useBranchContext } from "@/hooks/useBranchContext";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { hasPermission } from "@/lib/permissions";
 import {
   createHoliday,
   createLeavePolicy,
@@ -131,9 +134,12 @@ export function useDeactivateLeavePolicy() {
 }
 
 export function useExports() {
+  const { getBranchQueryKey } = useBranchContext();
+  const { isAuthenticated, user } = useAuth();
   return useQuery({
-    queryKey: ["settings-exports"],
+    queryKey: getBranchQueryKey("settings-exports"),
     queryFn: listExports,
+    enabled: isAuthenticated && hasPermission(user, "settings.backups"),
   });
 }
 

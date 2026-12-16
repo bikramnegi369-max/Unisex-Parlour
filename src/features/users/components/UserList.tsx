@@ -243,6 +243,40 @@ export default function UserList() {
     );
   };
 
+  if (!canView && canCreate) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between rounded-lg border border-border bg-card p-5">
+          <div>
+            <h2 className="text-lg font-bold text-foreground">Create User</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Create a tenant user without accessing the user directory.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsCreateOpen(true)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground"
+          >
+            <Plus size={16} />
+            Add User
+          </button>
+        </div>
+        <Dialog
+          isOpen={isCreateOpen}
+          onClose={() => setIsCreateOpen(false)}
+          title="Register New User"
+        >
+          <UserForm
+            onSubmit={handleCreateSubmit}
+            isSubmitting={createMutation.isPending}
+            onCancel={() => setIsCreateOpen(false)}
+          />
+        </Dialog>
+      </div>
+    );
+  }
+
   if (!canView) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] space-y-3">

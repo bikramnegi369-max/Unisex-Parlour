@@ -1,5 +1,7 @@
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { notificationsApi } from "../api/notifications.api";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { hasPermission } from "@/lib/permissions";
 
 export const notificationKeys = {
   all: ["notifications"] as const,
@@ -14,35 +16,39 @@ export function useNotificationsList(
   params: { page?: number; limit?: number; channel?: string; status?: string; purpose?: string },
   enabled = true,
 ) {
+  const { isAuthenticated, user } = useAuth();
   return useQuery({
     queryKey: notificationKeys.list(params),
     queryFn: () => notificationsApi.listNotifications(params),
-    enabled,
+    enabled: enabled && isAuthenticated && hasPermission(user, "logs.view"),
   });
 }
 
 export function useNotificationDetail(id: string | null) {
+  const { isAuthenticated, user } = useAuth();
   return useQuery({
     queryKey: [...notificationKeys.all, "detail", id],
     queryFn: () => notificationsApi.getNotificationById(id!),
-    enabled: Boolean(id),
+    enabled: Boolean(id) && isAuthenticated && hasPermission(user, "logs.view"),
   });
 }
 
 export function useNotificationCatalog(enabled = true) {
+  const { isAuthenticated, user } = useAuth();
   return useQuery({
     queryKey: notificationKeys.catalog(),
     queryFn: () => notificationsApi.getCatalog(),
-    enabled,
+    enabled: enabled && isAuthenticated && hasPermission(user, "notifications.templates.view"),
     staleTime: 60_000,
   });
 }
 
 export function useNotificationTemplates(enabled = true) {
+  const { isAuthenticated, user } = useAuth();
   return useQuery({
     queryKey: notificationKeys.templates(),
     queryFn: () => notificationsApi.listTemplates(),
-    enabled,
+    enabled: enabled && isAuthenticated && hasPermission(user, "notifications.templates.view"),
   });
 }
 
@@ -64,10 +70,11 @@ export function usePreviewTemplate() {
 }
 
 export function useNotificationAutomations(enabled = true) {
+  const { isAuthenticated, user } = useAuth();
   return useQuery({
     queryKey: notificationKeys.automations(),
     queryFn: () => notificationsApi.listAutomations(),
-    enabled,
+    enabled: enabled && isAuthenticated && hasPermission(user, "notifications.automations.manage"),
   });
 }
 

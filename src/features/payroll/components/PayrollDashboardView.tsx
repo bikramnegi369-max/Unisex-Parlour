@@ -1528,12 +1528,15 @@ export function PayrollDashboardView() {
             record={inspectingRecord}
             isOpen={!!inspectingRecord}
             onClose={() => setInspectingRecord(null)}
-            onDownloadPdf={() =>
-              inspectingRecord
-                ? handleDownloadPayslip(
-                    inspectingRecord._id || inspectingRecord.id || "",
-                    `payslip-${inspectingRecord.monthYear}.pdf`,
-                  )
+            onDownloadPdf={
+              canExport
+                ? () =>
+                    inspectingRecord
+                      ? handleDownloadPayslip(
+                          inspectingRecord._id || inspectingRecord.id || "",
+                          `payslip-${inspectingRecord.monthYear}.pdf`,
+                        )
+                      : undefined
                 : undefined
             }
           />

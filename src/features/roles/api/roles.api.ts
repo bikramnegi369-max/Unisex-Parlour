@@ -9,6 +9,9 @@ import type {
   PermissionsListResponse,
   PaginatedPermissionsResult,
   PermissionModulesResponse,
+  PermissionDependencies,
+  PermissionRelationship,
+  PermissionRelationshipCatalog,
 } from "../types/roles.types";
 
 interface RawPermissionObject {
@@ -34,6 +37,9 @@ interface RawPermissionDTO {
   name?: string;
   module?: string;
   description?: string;
+  isCanonical?: boolean;
+  dependencies?: PermissionDependencies;
+  relationships?: PermissionRelationship[];
 }
 
 const mapRoleKeys = (role: RawRoleDTO | null | undefined): Role => ({
@@ -42,7 +48,7 @@ const mapRoleKeys = (role: RawRoleDTO | null | undefined): Role => ({
   description: role?.description ? String(role.description) : undefined,
   isSystem: Boolean(role?.isSystem),
   permissions: Array.isArray(role?.permissions)
-    ? role.permissions.map((p) => (typeof p === "string" ? p : p.key || p.name || ""))
+    ? (role?.permissions ?? []).map((p) => (typeof p === "string" ? p : p.key || p.name || ""))
     : [],
   createdAt: role?.createdAt ? String(role.createdAt) : undefined,
   updatedAt: role?.updatedAt ? String(role.updatedAt) : undefined,
@@ -111,6 +117,9 @@ export const getPermissions = async (
           name: item.name || item.key || "",
           module: item.module || (typeof item.key === "string" ? item.key.split(".")[0] : "General"),
           description: item.description,
+          ...(typeof item.isCanonical === "boolean" ? { isCanonical: item.isCanonical } : {}),
+          ...(item.dependencies ? { dependencies: item.dependencies } : {}),
+          ...(Array.isArray(item.relationships) ? { relationships: item.relationships } : {}),
         };
       })
     : [];
@@ -133,4 +142,26 @@ export const getPermissionModules = async (): Promise<string[]> => {
     branchScope: "none",
   });
   return Array.isArray(data?.data) ? data.data : [];
+};
+
+export const getPermissionRelationshipCatalog = async (): Promise<PermissionRelationshipCatalog> => {
+  try {
+    const { data } = await apiClient.get<{
+      success: boolean;
+      data?: PermissionRelationshipCatalog;
+    }>("/rbac/relationship-catalog", {
+      branchScope: "none",
+    });
+    return (
+      data?.data || {
+        relationshipsByPermission: {},
+        permissionsIndex: {},
+      }
+    );
+  } catch {
+    return {
+      relationshipsByPermission: {},
+      permissionsIndex: {},
+    };
+  }
 };

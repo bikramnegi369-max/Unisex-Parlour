@@ -5,21 +5,30 @@ import { Button } from "@/components/ui/button";
 import { useCustomers } from "../hooks/useCustomers";
 import { useCustomer } from "../hooks/useCustomer";
 import { useCustomerGlobalSearch } from "../hooks/useCustomerGlobalSearch";
+import { useAppointmentCustomerLookup } from "../hooks/useAppointmentCustomerLookup";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { hasPermission } from "@/lib/permissions";
 import { useDebounce } from "@/hooks/useDebounce";
 import { QuickCustomerDialog } from "./QuickCustomerDialog";
-import type { Customer } from "../types/customer.types";
+import type {
+  AppointmentCustomerLookup,
+  Customer,
+} from "../types/customer.types";
 
 export interface CustomerSelectorProps {
   value: string; // customerId
-  onChange: (customerId: string, customer?: Customer) => void;
+  onChange?: (customerId: string, customer?: Customer) => void;
   branchId?: string;
   error?: string;
   disabled?: boolean;
   status?: string;
   isActive?: boolean;
+  appointmentLookup?: boolean;
+  onBookingChange?: (
+    customerId: string,
+    customer?: AppointmentCustomerLookup,
+  ) => void;
 }
 
 export function CustomerSelector({
@@ -30,7 +39,16 @@ export function CustomerSelector({
   disabled = false,
   status = "active",
   isActive = true,
+  appointmentLookup = false,
+  onBookingChange,
 }: CustomerSelectorProps) {
+  if (appointmentLookup && !onBookingChange) {
+    throw new Error("Appointment customer lookup requires an onBookingChange handler.");
+  }
+  if (!appointmentLookup && !onChange) {
+    throw new Error("CustomerSelector requires an onChange handler.");
+  }
+
   const auth = useAuth();
   const user = auth?.user ?? null;
   const { isAllBranchesSelected, currentBranchId } = useBranchContext();
@@ -38,8 +56,9 @@ export function CustomerSelector({
   const [searchTerm, setSearchTerm] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [isQuickCreateOpen, setIsQuickCreateOpen] = useState(false);
-  const [manuallySelectedCustomer, setManuallySelectedCustomer] =
-    useState<Customer | null>(null);
+  const [manuallySelectedCustomer, setManuallySelectedCustomer] = useState<
+    Customer | AppointmentCustomerLookup | null
+  >(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const debouncedSearch = useDebounce(searchTerm, 300);
@@ -57,13 +76,28 @@ export function CustomerSelector({
   const isBranchExplicit =
     effectiveBranchId !== null && effectiveBranchId !== "all";
 
+  const appointmentLookupBranchId = isBranchExplicit
+    ? effectiveBranchId
+    : "";
+  const appointmentCustomerQuery = useAppointmentCustomerLookup(
+    {
+      branchId: appointmentLookupBranchId,
+      ...(isSearching ? { search: debouncedSearch.trim() } : {}),
+    },
+    appointmentLookup && isOpen && !value,
+  );
+  const appointmentSelectedCustomerQuery = useAppointmentCustomerLookup(
+    { branchId: appointmentLookupBranchId, customerId: value },
+    appointmentLookup && Boolean(value) && !manuallySelectedCustomer,
+  );
+
   // When actively searching, search organization-wide (branchScope: none) so roaming customers can be found
   const { data: globalSearchResults, isLoading: isLoadingGlobal } =
     useCustomerGlobalSearch({
       search: debouncedSearch,
       status,
       isActive,
-      enabled: isSearching,
+      enabled: !appointmentLookup && isSearching,
     });
 
   // When not searching (or query < 2 chars), only show customers from effective branch (branchScope: current or target branch)
@@ -75,28 +109,38 @@ export function CustomerSelector({
         ...(status ? { status } : {}),
         ...(isActive !== undefined ? { isActive } : {}),
       },
-      { enabled: !isSearching },
+      { enabled: !appointmentLookup && !isSearching },
     );
 
-  const isLoading = isSearching ? isLoadingGlobal : isLoadingBranch;
+  const isLoading = appointmentLookup
+    ? appointmentLookupBranchId
+      ? appointmentCustomerQuery.isLoading
+      : false
+    : isSearching
+      ? isLoadingGlobal
+      : isLoadingBranch;
 
-  const customers: Customer[] = useMemo(() => {
-    const rawList: Customer[] = isSearching
-      ? globalSearchResults || []
-      : branchCustomersData?.data || [];
+  const customers: Array<Customer | AppointmentCustomerLookup> = useMemo(() => {
+    const rawList: Array<Customer | AppointmentCustomerLookup> = appointmentLookup
+      ? appointmentCustomerQuery.data || []
+      : isSearching
+        ? globalSearchResults || []
+        : branchCustomersData?.data || [];
 
     // Client-side guard ensuring only desired customer status is displayed even during query transitions
     if (status) {
-      return rawList.filter((c: Customer) => c.status === status);
+      return rawList.filter((c) => c.status === status);
     }
     if (isActive !== undefined) {
-      return rawList.filter((c: Customer) =>
+      return rawList.filter((c) =>
         isActive ? c.status === "active" : c.status !== "active",
       );
     }
     return rawList;
   }, [
     isSearching,
+    appointmentLookup,
+    appointmentCustomerQuery.data,
     globalSearchResults,
     branchCustomersData?.data,
     status,
@@ -108,22 +152,25 @@ export function CustomerSelector({
     if (!value) return null;
     if (
       manuallySelectedCustomer &&
-      (manuallySelectedCustomer.id === value ||
-        manuallySelectedCustomer._id === value)
+      manuallySelectedCustomer.id === value
     ) {
       return manuallySelectedCustomer;
     }
     return (
-      customers.find((c: Customer) => c.id === value || c._id === value) || null
+      customers.find((c) => c.id === value) || null
     );
   }, [value, customers, manuallySelectedCustomer]);
 
   // Fallback fetch when value is prefilled (e.g. from parent dialog) but not in the initial 20-item list
   const { data: fetchedCustomer } = useCustomer(
-    value && !localMatchedCustomer ? value : null,
+    !appointmentLookup && value && !localMatchedCustomer ? value : null,
   );
 
-  const selectedCustomer = localMatchedCustomer || fetchedCustomer || null;
+  const selectedCustomer =
+    localMatchedCustomer ||
+    fetchedCustomer ||
+    appointmentSelectedCustomerQuery.data?.[0] ||
+    null;
 
   // Handle clicking outside to close dropdown
   useEffect(() => {
@@ -139,10 +186,25 @@ export function CustomerSelector({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const handleSelect = (customer: Customer) => {
-    const canonicalId = customer.id || customer._id || "";
+  const handleSelect = (
+    customer: Customer | AppointmentCustomerLookup,
+  ) => {
+    const canonicalId =
+      customer.id || ("_id" in customer ? customer._id : "") || "";
     setManuallySelectedCustomer(customer);
-    onChange(canonicalId, customer);
+    if (appointmentLookup) {
+      onBookingChange?.(canonicalId, {
+        id: canonicalId,
+        name: customer.name,
+        phone: customer.phone,
+        email: customer.email || undefined,
+        gender: customer.gender,
+        homeBranchId: customer.homeBranchId,
+        status: customer.status,
+      });
+    } else if ("organizationId" in customer) {
+      onChange?.(canonicalId, customer);
+    }
     setIsOpen(false);
     setSearchTerm("");
   };
@@ -150,16 +212,16 @@ export function CustomerSelector({
   const handleClear = (e: React.MouseEvent) => {
     e.stopPropagation();
     setManuallySelectedCustomer(null);
-    onChange("", undefined);
+    if (appointmentLookup) {
+      onBookingChange?.("", undefined);
+    } else {
+      onChange?.("", undefined);
+    }
     setSearchTerm("");
   };
 
   const handleQuickCreateSuccess = (newCustomer: Customer) => {
-    const canonicalId = newCustomer.id || newCustomer._id || "";
-    setManuallySelectedCustomer(newCustomer);
-    onChange(canonicalId, newCustomer);
-    setIsOpen(false);
-    setSearchTerm("");
+    handleSelect(newCustomer);
   };
 
   return (
@@ -228,9 +290,9 @@ export function CustomerSelector({
             </div>
           ) : customers.length > 0 ? (
             <div className="space-y-0.5">
-              {customers.map((c: Customer) => (
+              {customers.map((c) => (
                 <button
-                  key={c.id || c._id}
+                  key={c.id}
                   type="button"
                   onClick={() => handleSelect(c)}
                   className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-accent hover:text-accent-foreground text-xs flex items-center justify-between transition-colors cursor-pointer"
@@ -243,7 +305,7 @@ export function CustomerSelector({
                       {c.phone} {c.email ? `• ${c.email}` : ""}
                     </div>
                   </div>
-                  {(c.id === value || c._id === value) && (
+                  {c.id === value && (
                     <Check className="h-3.5 w-3.5 text-primary shrink-0" />
                   )}
                 </button>

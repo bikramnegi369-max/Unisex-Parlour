@@ -1,10 +1,18 @@
 import { describe, it, expect } from "vitest";
 import { routePermissions } from "@/lib/permissions/routePermissions";
-import { hasPermission, type PermissionType, type UserSession } from "@/lib/permissions";
+import {
+  hasAnyPermission,
+  hasPermission,
+  type PermissionType,
+  type UserSession,
+} from "@/lib/permissions";
 
 describe("Incentives Frontend Route, Permissions & Navigation Contract Verification", () => {
   it("verifies /incentives is mapped to canonical incentives.view permission", () => {
-    expect(routePermissions["/incentives"]).toBe("incentives.view");
+    expect(routePermissions["/incentives"]).toEqual([
+      "incentives.view",
+      "incentives.view.all",
+    ]);
   });
 
   it("authorizes a user with incentives.view to view the route", () => {
@@ -19,6 +27,9 @@ describe("Incentives Frontend Route, Permissions & Navigation Contract Verificat
     };
 
     expect(hasPermission(userWithView, "incentives.view")).toBe(true);
+    expect(
+      hasAnyPermission(userWithView, [...routePermissions["/incentives"]]),
+    ).toBe(true);
   });
 
   it("denies access when user lacks incentives.view", () => {
@@ -33,7 +44,14 @@ describe("Incentives Frontend Route, Permissions & Navigation Contract Verificat
     };
 
     expect(hasPermission(userWithoutView, "incentives.view")).toBe(false);
+    expect(
+      hasAnyPermission(userWithoutView, [...routePermissions["/incentives"]]),
+    ).toBe(false);
     expect(hasPermission(userWithoutView, "incentives.rules.manage")).toBe(false);
+  });
+
+  it("uses memberships.view for the memberships route", () => {
+    expect(routePermissions["/memberships"]).toBe("memberships.view");
   });
 
   it("verifies permissions registry includes all 7 canonical incentives permissions", () => {

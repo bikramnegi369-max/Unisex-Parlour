@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getStaff: vi.fn(),
   getBranches: vi.fn(),
   currentBranchId: "branch-1" as string | null,
+  userPermissions: ["incentives.view"] as string[],
 }));
 
 vi.mock("../api/incentives.api", () => ({
@@ -26,7 +27,7 @@ vi.mock("@/features/branches/api/branches.api", () => ({
   getBranches: mocks.getBranches,
 }));
 vi.mock("@/features/auth/hooks/useAuth", () => ({
-  useAuth: () => ({ user: { permissions: ["incentives.view"] } }),
+  useAuth: () => ({ user: { permissions: mocks.userPermissions } }),
 }));
 vi.mock("@/hooks/useBranchContext", () => ({
   useBranchContext: () => ({ currentBranchId: mocks.currentBranchId }),
@@ -69,6 +70,7 @@ const renderDashboard = () => {
 describe("IncentivesDashboardView", () => {
   beforeEach(() => {
     mocks.currentBranchId = "branch-1";
+    mocks.userPermissions = ["incentives.view"];
     mocks.getSummary.mockResolvedValue(summary);
     mocks.listSchemes.mockResolvedValue(emptyPage);
     mocks.listAssignments.mockResolvedValue(emptyPage);
@@ -81,6 +83,7 @@ describe("IncentivesDashboardView", () => {
     vi.useRealTimers();
     vi.clearAllMocks();
     mocks.currentBranchId = "branch-1";
+    mocks.userPermissions = ["incentives.view"];
   });
 
   it("requests and caches summary by branch, and exposes a retry on service failure", async () => {
@@ -100,6 +103,7 @@ describe("IncentivesDashboardView", () => {
 
   it("omits the all-branches sentinel from staff query parameters", async () => {
     mocks.currentBranchId = "all";
+    mocks.userPermissions = ["incentives.view", "employees.view"];
 
     renderDashboard();
 
@@ -112,6 +116,7 @@ describe("IncentivesDashboardView", () => {
   });
 
   it("refetches summary and staff when the selected branch changes", async () => {
+    mocks.userPermissions = ["incentives.view", "employees.view"];
     const dashboard = renderDashboard();
 
     await waitFor(() => expect(mocks.getSummary).toHaveBeenCalledWith("branch-1"));
@@ -183,5 +188,15 @@ describe("IncentivesDashboardView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry assignments" }));
     await waitFor(() => expect(mocks.listAssignments).toHaveBeenCalledTimes(2));
     expect(screen.getByText("No active scheme assignments configured.")).toBeInTheDocument();
+  });
+
+  it("does not request /staff or /branches when employees.view and branches.view are absent", async () => {
+    mocks.userPermissions = ["incentives.view"];
+
+    renderDashboard();
+
+    await waitFor(() => expect(mocks.getSummary).toHaveBeenCalledWith("branch-1"));
+    expect(mocks.getStaff).not.toHaveBeenCalled();
+    expect(mocks.getBranches).not.toHaveBeenCalled();
   });
 });

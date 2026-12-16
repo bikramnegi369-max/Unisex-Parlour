@@ -2,12 +2,17 @@ import { useQuery, useQueries } from "@tanstack/react-query";
 import {
   getEmployees,
   getEmployee,
+  getAppointmentBookingStaff,
   GetEmployeesParams,
   getStaffBranches,
   getStaffServices,
   getStaffRoster,
 } from "../api/employees.api";
-import type { StaffBranch, StaffService } from "../types/employee.types";
+import type {
+  AppointmentBookingStaff,
+  StaffBranch,
+  StaffService,
+} from "../types/employee.types";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { hasPermission } from "@/lib/permissions";
@@ -48,6 +53,23 @@ export function useEmployees(
     queryKey,
     queryFn: () => getEmployees(params),
     enabled: isEnabled,
+  });
+}
+
+export function useAppointmentBookingStaff(
+  params: { branchId: string; serviceIds: string[] },
+  options: { enabled?: boolean } = {},
+) {
+  const { isAuthenticated, user } = useAuth();
+
+  return useQuery<AppointmentBookingStaff[]>({
+    queryKey: ["appointment-booking", "staff", params],
+    queryFn: () => getAppointmentBookingStaff(params),
+    enabled:
+      options.enabled !== false &&
+      isAuthenticated &&
+      hasPermission(user, "appointments.create") &&
+      Boolean(params.branchId),
   });
 }
 

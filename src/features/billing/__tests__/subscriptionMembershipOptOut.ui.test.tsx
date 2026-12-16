@@ -54,6 +54,9 @@ vi.mock("@/features/auth/hooks/useAuth", () => ({
         "billing.view",
         "employees.view",
         "appointments.create",
+        "subscriptions.view",
+        "subscriptions.redeem",
+        "memberships.view",
       ],
       hasOrgWideAccess: true,
     },
@@ -79,14 +82,16 @@ vi.mock("@/features/customers/hooks/useCustomer", () => ({
 vi.mock("@/features/customers/components/CustomerSelector", () => ({
   CustomerSelector: ({
     onChange,
+    onBookingChange,
   }: {
     value: string;
-    onChange: (id: string, obj?: any) => void;
+    onChange?: (id: string, obj?: any) => void;
+    onBookingChange?: (id: string, obj?: any) => void;
   }) => (
     <button
       type="button"
       onClick={() =>
-        onChange("cust-1", {
+        (onBookingChange ?? onChange)?.("cust-1", {
           id: "cust-1",
           name: "Priya",
           phone: "+919876543210",
@@ -96,6 +101,41 @@ vi.mock("@/features/customers/components/CustomerSelector", () => ({
       Select Priya
     </button>
   ),
+}));
+
+vi.mock("@/features/services/hooks/services/useAppointmentBookingServices", () => ({
+  useAppointmentBookingServices: () => ({
+    data: {
+      categories: [
+        { id: "cat-hair", name: "Hair", displayOrder: 1 },
+        { id: "cat-skin", name: "Skin", displayOrder: 2 },
+      ],
+      services: [
+        {
+          id: "svc-haircut",
+          _id: "svc-haircut",
+          name: "Classic Haircut",
+          categoryId: { _id: "cat-hair", name: "Hair" },
+          price: 500,
+          duration: 30,
+          isActive: true,
+        },
+        {
+          id: "svc-facial",
+          _id: "svc-facial",
+          name: "Gold Facial",
+          categoryId: { _id: "cat-skin", name: "Skin" },
+          price: 1500,
+          duration: 60,
+          isActive: true,
+        },
+      ],
+    },
+    isLoading: false,
+    isFetching: false,
+    isSuccess: true,
+    isError: false,
+  }),
 }));
 
 vi.mock("@/features/services/hooks/services/useServices", () => ({
@@ -351,6 +391,13 @@ vi.mock("@/features/employees/hooks/useEmployeeQueries", () => ({
         { id: "emp-1", name: "Aarti Stylist", designation: "Stylist", staffCode: "STF-01" },
       ],
     },
+    isLoading: false,
+    isError: false,
+  }),
+  useAppointmentBookingStaff: () => ({
+    data: [
+      { id: "emp-1", name: "Aarti Stylist", designation: "Stylist", staffCode: "STF-01", serviceIds: ["svc-haircut", "svc-facial"] },
+    ],
     isLoading: false,
     isError: false,
   }),

@@ -63,7 +63,10 @@ export function AppointmentsClient() {
   const canView = hasPermission(user, "appointments.view");
   const canCreate = hasPermission(user, "appointments.create");
   const canEdit = hasPermission(user, "appointments.edit");
+  const canReschedule = hasPermission(user, "appointments.reschedule");
+  const canAssignStaff = hasPermission(user, "appointments.assign_staff");
   const canStatus = hasPermission(user, "appointments.update_status");
+  const canCancel = hasPermission(user, "appointments.cancel");
   const canDelete = hasPermission(user, "appointments.delete");
 
   // Page State Orchestration
@@ -111,7 +114,7 @@ export function AppointmentsClient() {
   const { currentBranchId } = useBranchContext();
   const { data: effectiveSettings } = useEffectiveSettings(
     currentBranchId ?? null,
-    Boolean(currentBranchId)
+    Boolean(currentBranchId) && hasPermission(user, "settings.view"),
   );
   const allowWalkIns = effectiveSettings?.appointments?.allowWalkIns?.value ?? true;
   const allowAdvanceBookings =
@@ -301,7 +304,7 @@ export function AppointmentsClient() {
     setPage(1);
   };
 
-  if (!canView) {
+  if (!canView && !canCreate) {
     return (
       <ErrorState
         title="Access Denied"
@@ -375,12 +378,14 @@ export function AppointmentsClient() {
         icon={Calendar}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
-            <SyncButton
-              isSyncing={isRefetching}
-              onSync={handleSync}
-              label="Refresh Schedule"
-              className="w-full sm:w-auto"
-            />
+            {canView && (
+              <SyncButton
+                isSyncing={isRefetching}
+                onSync={handleSync}
+                label="Refresh Schedule"
+                className="w-full sm:w-auto"
+              />
+            )}
             {canCreate && (
               <>
                 <Button
@@ -419,7 +424,7 @@ export function AppointmentsClient() {
       />
 
       {/* All Branches Read-Only / Mutation Warning Banner */}
-      {isAllBranchesSelected && (
+      {canView && isAllBranchesSelected && (
         <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 p-3 rounded-lg text-xs text-amber-700 dark:text-amber-400">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <div>
@@ -431,6 +436,7 @@ export function AppointmentsClient() {
       )}
 
       {/* Multi-Field Filter Controls Bar */}
+      {canView && (
       <div className="space-y-3 bg-card p-3 rounded-lg border border-border">
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
           {/* Search Input with Clear Button */}
@@ -663,8 +669,11 @@ export function AppointmentsClient() {
           </Button>
         </div>
       </div>
+      )}
 
       {/* Main View Area */}
+      {canView && (
+      <>
       {isError ? (
         <ErrorState
           title="Failed to load appointments"
@@ -688,6 +697,8 @@ export function AppointmentsClient() {
           onSelectAppointment={handleOpenDetails}
           isAllBranches={isAllBranchesSelected}
           canEdit={canEdit}
+          canReschedule={canReschedule}
+          canAssignStaff={canAssignStaff}
           staffFilter={staffFilter}
           onStaffFilterChange={setStaffFilter}
           onQuickStartEarly={async (appt: Appointment) => {
@@ -738,6 +749,10 @@ export function AppointmentsClient() {
 
             try {
               if (timeChanged) {
+                if (!canReschedule) {
+                  toast.error("You do not have permission to reschedule appointments.");
+                  return;
+                }
                 await rescheduleMutation.mutateAsync({
                   id: apptId,
                   payload: {
@@ -750,6 +765,10 @@ export function AppointmentsClient() {
               }
               if (staffChanged) {
                 if (newStaffId) {
+                  if (!canAssignStaff) {
+                    toast.error("You do not have permission to assign appointment staff.");
+                    return;
+                  }
                   await assignStaffMutation.mutateAsync({
                     id: apptId,
                     payload: {
@@ -780,7 +799,10 @@ export function AppointmentsClient() {
             onDelete={handleOpenDelete}
             isAllBranches={isAllBranchesSelected}
             canEdit={canEdit}
+            canReschedule={canReschedule}
+            canAssignStaff={canAssignStaff}
             canStatus={canStatus}
+            canCancel={canCancel}
             canDelete={canDelete}
           />
 
@@ -798,6 +820,15 @@ export function AppointmentsClient() {
               itemLabel="appointments"
             />
           )}
+        </div>
+      )}
+      </>
+      )}
+
+      {!canView && (
+        <div className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+          You can create appointments, but do not have permission to view the
+          existing schedule. Select a branch in the booking form to continue.
         </div>
       )}
 
@@ -876,7 +907,10 @@ export function AppointmentsClient() {
           }
         }}
         canEdit={canEdit}
+        canReschedule={canReschedule}
+        canAssignStaff={canAssignStaff}
         canStatus={canStatus}
+        canCancel={canCancel}
         canDelete={canDelete}
       />
 

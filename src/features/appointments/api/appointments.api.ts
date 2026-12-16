@@ -282,7 +282,7 @@ export const updateAppointmentMetadata = async (
   id: string,
   payload: UpdateAppointmentPayload
 ): Promise<Appointment> => {
-  const { data } = await apiClient.patch<{ success: boolean; data: Record<string, unknown> }>(
+  const { data } = await apiClient.put<{ success: boolean; data: Record<string, unknown> }>(
     `/appointments/${id}`,
     payload,
     {

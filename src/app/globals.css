@@ -308,7 +308,10 @@
   }
 
   #printable-receipt {
-    position: absolute !important;
+    /* position: fixed (not absolute) so the receipt is positioned relative to the
+       page/viewport and is NOT clipped by ancestor overflow containers such as
+       <main position=relative overflow-y=auto> in the dashboard layout. */
+    position: fixed !important;
     left: 0 !important;
     top: 0 !important;
     width: 100% !important;
@@ -323,6 +326,17 @@
   @page {
     margin: 10mm;
     size: auto;
+
+    /* Production-grade: suppress browser default print headers/footers
+       (e.g. "12/15/26, 6:28 PM Invoice Details | Unisex Parlour ERP").
+       Chrome/Edge respect these margin boxes; Firefox has limited support,
+       but setting them to empty is the standard CSS approach. */
+    @top-center { content: ""; }
+    @top-left { content: ""; }
+    @top-right { content: ""; }
+    @bottom-center { content: ""; }
+    @bottom-left { content: ""; }
+    @bottom-right { content: ""; }
   }
 }
 

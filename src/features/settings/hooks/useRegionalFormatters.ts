@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo } from "react";
 import { useBranchContext } from "@/hooks/useBranchContext";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { hasPermission } from "@/lib/permissions";
 import { useEffectiveSettings } from "./useSettings";
 import {
   formatCurrency as baseFormatCurrency,
@@ -14,9 +16,11 @@ import {
  */
 export function useRegionalFormatters() {
   const { currentBranchId } = useBranchContext();
+  const { user } = useAuth();
+  const canViewSettings = hasPermission(user, "settings.view");
   const { data: effective } = useEffectiveSettings(
     currentBranchId ?? null,
-    Boolean(currentBranchId),
+    Boolean(currentBranchId) && canViewSettings,
   );
 
   const timezone = effective?.regional?.timezone?.value ?? "Asia/Kolkata";

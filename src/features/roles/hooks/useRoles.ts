@@ -3,6 +3,7 @@ export {
   useRole,
   usePermissions,
   usePermissionModules,
+  usePermissionRelationshipCatalog,
 } from "./useRoleQueries";
 
 export {

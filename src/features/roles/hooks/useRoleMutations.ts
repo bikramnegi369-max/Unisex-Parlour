@@ -16,6 +16,7 @@ export function useCreateRole() {
     mutationFn: (payload: CreateRolePayload) => createRole(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["roles"] });
+      queryClient.invalidateQueries({ queryKey: ["users", "assignable-roles"] });
     },
   });
 }
@@ -34,6 +35,17 @@ export function useUpdateRolePermissions() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["roles"] });
       queryClient.invalidateQueries({ queryKey: ["roles", variables.id] });
+      queryClient.invalidateQueries({ queryKey: ["users", "assignable-roles"] });
+      queryClient.invalidateQueries({ queryKey: ["auth-user"] });
+    },
+    onError: (error: unknown, variables) => {
+      const err = error as { response?: { data?: { code?: string } } };
+      if (err?.response?.data?.code === "CACHE_INVALIDATION_FAILED") {
+        queryClient.invalidateQueries({ queryKey: ["roles"] });
+        queryClient.invalidateQueries({ queryKey: ["roles", variables.id] });
+        queryClient.invalidateQueries({ queryKey: ["users", "assignable-roles"] });
+        queryClient.invalidateQueries({ queryKey: ["auth-user"] });
+      }
     },
   });
 }
@@ -46,6 +58,7 @@ export function useDeleteRole() {
     onSuccess: (_, id) => {
       queryClient.invalidateQueries({ queryKey: ["roles"] });
       queryClient.invalidateQueries({ queryKey: ["roles", id] });
+      queryClient.invalidateQueries({ queryKey: ["users", "assignable-roles"] });
     },
   });
 }

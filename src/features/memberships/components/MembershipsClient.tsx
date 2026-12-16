@@ -2,7 +2,7 @@
 
 import { SectionTabs } from "@/components/ui/section-tabs";
 
-import React, { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { MembershipsOverviewTab } from "@/features/memberships/components/MembershipsOverviewTab";
 import { CustomerMembershipsTab } from "@/features/memberships/components/CustomerMembershipsTab";
@@ -47,9 +47,7 @@ export function MembershipsClient() {
   );
 
   const canConfigure = hasPermission(user, "memberships.configure");
-  const canSell =
-    hasPermission(user, "memberships.sell") ||
-    hasPermission(user, "billing.checkout");
+  const canSell = hasPermission(user, "memberships.sell");
 
   const { data: plansData, refetch: refetchPlans } = useMembershipPlans();
   const plans = plansData?.data || [];

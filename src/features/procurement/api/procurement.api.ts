@@ -120,7 +120,9 @@ export const procurementApi = {
   async createPurchaseOrder(data: PurchaseOrderFormValues): Promise<PurchaseOrder> {
     const payload = { ...data };
     if (payload.branchId === "all") delete payload.branchId;
-    const res = await apiClient.post<ApiResponse<RawEntityDTO>>("/procurement/orders", payload);
+    const res = await apiClient.post<ApiResponse<RawEntityDTO>>("/procurement/orders", payload, {
+      branchScope: "current",
+    });
     return normalizeId<PurchaseOrder>(res.data.data);
   },
 
@@ -130,7 +132,8 @@ export const procurementApi = {
   ): Promise<PurchaseOrder> {
     const res = await apiClient.patch<ApiResponse<RawEntityDTO>>(
       `/procurement/orders/${id}/status`,
-      data
+      data,
+      { branchScope: "current" }
     );
     return normalizeId<PurchaseOrder>(res.data.data);
   },
@@ -144,6 +147,7 @@ export const procurementApi = {
     const res = await apiClient.post<
       ApiResponse<{ receipt: RawEntityDTO; purchaseOrder: RawEntityDTO }>
     >(`/procurement/orders/${poId}/receive`, data, {
+      branchScope: "current",
       headers: {
         "Idempotency-Key": idempotencyKey,
       },
@@ -217,7 +221,9 @@ export const procurementApi = {
   async createInvoice(data: SupplierInvoiceFormValues): Promise<SupplierInvoice> {
     const payload = { ...data };
     if (payload.branchId === "all") delete payload.branchId;
-    const res = await apiClient.post<ApiResponse<RawEntityDTO>>("/procurement/invoices", payload);
+    const res = await apiClient.post<ApiResponse<RawEntityDTO>>("/procurement/invoices", payload, {
+      branchScope: "current",
+    });
     return normalizeId<SupplierInvoice>(res.data.data);
   },
 
@@ -259,6 +265,7 @@ export const procurementApi = {
     const res = await apiClient.post<
       ApiResponse<{ payment: RawEntityDTO; invoice: RawEntityDTO }>
     >("/procurement/payments", payload, {
+      branchScope: "current",
       headers: {
         "Idempotency-Key": idempotencyKey,
       },

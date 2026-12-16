@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import { useFinancialReports, useExportFinancialReport } from "../hooks";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { hasPermission } from "@/lib/permissions";
 import { ReportQueryParams } from "../types/finance.types";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
@@ -43,6 +45,8 @@ export default function FinancialReportsView() {
     format: "json",
   };
 
+  const { user } = useAuth();
+  const canExportReports = hasPermission(user, "finance.reports.export");
   const { data: reportData, isLoading, isError, refetch } = useFinancialReports(queryParams);
   const { mutate: exportCsv, isPending: isExporting } = useExportFinancialReport();
 
@@ -126,18 +130,20 @@ export default function FinancialReportsView() {
           </div>
 
           <div className="flex items-center gap-2">
-            <Button
-              onClick={handleExport}
-              disabled={isExporting || isLoading}
-              className="gap-2 text-xs font-semibold"
-            >
-              {isExporting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Download className="h-4 w-4" />
-              )}
-              <span>Export CSV</span>
-            </Button>
+            {canExportReports && (
+              <Button
+                onClick={handleExport}
+                disabled={isExporting || isLoading}
+                className="gap-2 text-xs font-semibold"
+              >
+                {isExporting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4" />
+                )}
+                <span>Export CSV</span>
+              </Button>
+            )}
           </div>
         </div>
 

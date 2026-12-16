@@ -15,6 +15,7 @@ vi.mock("@/lib/api/axios", () => ({
   apiClient: {
     get: vi.fn(),
     post: vi.fn(),
+    put: vi.fn(),
     patch: vi.fn(),
     delete: vi.fn(),
   },
@@ -68,6 +69,34 @@ describe("Appointment Schema & API Contract Validation", () => {
         branchScope: "current",
       });
     });
+  });
+
+  it("uses PUT for appointment detail updates", async () => {
+    const { updateAppointmentMetadata } = await import("../api/appointments.api");
+    vi.mocked(apiClient.put).mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          _id: "apt_1",
+          branchId: "br_1",
+          date: "2026-10-12",
+          startTime: "10:00",
+          services: [],
+        },
+      },
+    });
+
+    await updateAppointmentMetadata("apt_1", {
+      branchId: "br_1",
+      notes: "Updated appointment notes",
+    });
+
+    expect(apiClient.put).toHaveBeenCalledWith(
+      "/appointments/apt_1",
+      { branchId: "br_1", notes: "Updated appointment notes" },
+      { branchScope: { type: "branch", branchId: "br_1" } },
+    );
+    expect(apiClient.patch).not.toHaveBeenCalled();
   });
 
   it("validates advance and walk-in appointment creation schemas with services and custom pricing", () => {

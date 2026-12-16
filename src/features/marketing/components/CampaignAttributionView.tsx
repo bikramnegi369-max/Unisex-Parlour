@@ -24,10 +24,10 @@ export function CampaignAttributionView() {
   const { currentBranchId } = useBranchContext();
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const canView = hasPermission(user, "finance.view");
-  const canManage =
-    hasPermission(user, "finance.create") ||
-    hasPermission(user, "finance.edit");
+  const canView =
+    hasPermission(user, "campaigns.view") ||
+    hasPermission(user, "finance.view");
+  const canManage = hasPermission(user, "campaigns.send");
 
   const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(
     null,

@@ -259,7 +259,7 @@ export const IncentivesDashboardView: React.FC = () => {
       }
     },
     retry: false,
-    enabled: canView,
+    enabled: canView && hasPermission(user, "employees.view"),
   });
 
   // 5. Fetch Branches for Dropdowns
@@ -277,7 +277,7 @@ export const IncentivesDashboardView: React.FC = () => {
       }
     },
     retry: false,
-    enabled: canView,
+    enabled: canView && hasPermission(user, "branches.view"),
   });
 
   // Mutations

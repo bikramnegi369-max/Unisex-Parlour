@@ -7,6 +7,7 @@ import type {
   EmployeeDetailsResponse,
   EmployeeMutateResponse,
   EmployeeStatus,
+  AppointmentBookingStaff,
   StaffListContext,
   StaffBranch,
   StaffService,
@@ -49,6 +50,20 @@ export const getEmployees = async (params: GetEmployeesParams = {}): Promise<Pag
     ...data,
     data: (data.data || []).map(mapEmployeeKeys),
   };
+};
+
+export const getAppointmentBookingStaff = async (params: {
+  branchId: string;
+  serviceIds: string[];
+}): Promise<AppointmentBookingStaff[]> => {
+  const { data } = await apiClient.get<{
+    success: boolean;
+    data: AppointmentBookingStaff[];
+  }>("/appointments/booking-lookups/staff", {
+    params,
+    branchScope: { type: "branch", branchId: params.branchId },
+  });
+  return data.data || [];
 };
 
 export const getEmployee = async (id: string): Promise<Employee> => {

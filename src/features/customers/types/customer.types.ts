@@ -33,6 +33,16 @@ export type NoteObject = CustomerNote;
 
 export type CustomerStatus = "active" | "inactive" | "blocked";
 
+export interface AppointmentCustomerLookup {
+  id: string;
+  name: string;
+  phone: string;
+  email?: string;
+  gender?: Customer["gender"];
+  homeBranchId?: string;
+  status: CustomerStatus;
+}
+
 export type AcquisitionSource =
   | "walk_in"
   | "instagram"

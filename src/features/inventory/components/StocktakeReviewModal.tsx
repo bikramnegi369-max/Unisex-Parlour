@@ -3,6 +3,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useBranchContext } from "@/hooks/useBranchContext";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { hasPermission } from "@/lib/permissions";
 import {
   useStocktakeDiscrepancies,
   usePostStocktake,
@@ -39,6 +41,8 @@ export const StocktakeReviewModal: React.FC<StocktakeReviewModalProps> = ({
   onPostSuccess,
 }) => {
   const { currentBranchId } = useBranchContext();
+  const { user } = useAuth();
+  const canManageStocktake = hasPermission(user, "inventory.stocktake");
   const {
     data: summary,
     isLoading,
@@ -369,29 +373,35 @@ export const StocktakeReviewModal: React.FC<StocktakeReviewModalProps> = ({
 
         {/* Footer */}
         <div className="flex items-center justify-between pt-3 mt-3 border-t border-gray-200 dark:border-zinc-800">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-            onClick={handleCancel}
-            disabled={cancelMutation.isPending}
-          >
-            Cancel Stocktake Session
-          </Button>
+          {canManageStocktake ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+              onClick={handleCancel}
+              disabled={cancelMutation.isPending}
+            >
+              Cancel Stocktake Session
+            </Button>
+          ) : (
+            <div />
+          )}
 
           <div className="flex space-x-2">
             <Button variant="outline" size="sm" onClick={onClose}>
               Close
             </Button>
-            <Button
-              size="sm"
-              className="bg-emerald-600 hover:bg-emerald-700 text-white"
-              onClick={handlePost}
-              disabled={!summary?.canPost || postMutation.isPending}
-            >
-              <Lock className="w-4 h-4 mr-1" />
-              {postMutation.isPending ? "Reconciling..." : "Approve & Post Reconciliation"}
-            </Button>
+            {canManageStocktake && (
+              <Button
+                size="sm"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                onClick={handlePost}
+                disabled={!summary?.canPost || postMutation.isPending}
+              >
+                <Lock className="w-4 h-4 mr-1" />
+                {postMutation.isPending ? "Reconciling..." : "Approve & Post Reconciliation"}
+              </Button>
+            )}
           </div>
         </div>
       </div>

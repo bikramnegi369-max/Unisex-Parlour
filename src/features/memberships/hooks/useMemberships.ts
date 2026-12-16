@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { broadcastCrossTabInvalidation } from "@/lib/api/crossTabSync";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { hasPermission } from "@/lib/permissions";
 import {
   getMembershipPlans,
   getMembershipPlan,
@@ -41,10 +43,14 @@ export const membershipKeys = {
   reports: (branchId?: string) => [...membershipKeys.all, "reports", branchId] as const,
 };
 
-export const useMembershipPlans = (params: QueryMembershipPlansParams = {}) => {
+export const useMembershipPlans = (
+  params: QueryMembershipPlansParams = {},
+  options?: { enabled?: boolean },
+) => {
   return useQuery({
     queryKey: membershipKeys.plans(params),
     queryFn: () => getMembershipPlans(params),
+    enabled: options?.enabled !== false,
   });
 };
 
@@ -102,10 +108,13 @@ export const useCustomerMemberships = (
   params: QueryCustomerMembershipsParams = {},
   options?: { enabled?: boolean },
 ) => {
+  const { user, isAuthenticated } = useAuth();
+  const canView = hasPermission(user, "memberships.view");
   return useQuery({
     queryKey: membershipKeys.customerMemberships(params),
     queryFn: () => getCustomerMemberships(params),
     ...options,
+    enabled: isAuthenticated && canView && options?.enabled !== false,
   });
 };
 
@@ -171,11 +180,15 @@ export const useReactivateBeneficiaryMembership = () => {
   });
 };
 
-export const useCustomerActiveBenefits = (customerId: string, branchId?: string) => {
+export const useCustomerActiveBenefits = (
+  customerId: string,
+  branchId?: string,
+  options?: { enabled?: boolean },
+) => {
   return useQuery({
     queryKey: membershipKeys.customerBenefits(customerId, branchId),
     queryFn: () => getCustomerActiveBenefits(customerId, branchId),
-    enabled: Boolean(customerId),
+    enabled: Boolean(customerId) && options?.enabled !== false,
   });
 };
 

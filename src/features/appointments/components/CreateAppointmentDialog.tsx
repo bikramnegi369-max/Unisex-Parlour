@@ -16,21 +16,21 @@ import {
   type CreateAppointmentSchemaType,
 } from "../schemas/appointment.schema";
 import { CustomerSelector } from "@/features/customers/components/CustomerSelector";
-import type { Customer } from "@/features/customers/types/customer.types";
-import { useServices } from "@/features/services/hooks/services/useServices";
-import { useServiceCategories } from "@/features/services/hooks/categories/useServiceCategories";
+import type {
+  AppointmentCustomerLookup,
+  Customer,
+} from "@/features/customers/types/customer.types";
+import { useAppointmentBookingServices } from "@/features/services/hooks/services/useAppointmentBookingServices";
 import type { Service } from "@/features/services/types/service.types";
-import type { ServiceCategory } from "@/features/services/types/category.types";
-import {
-  useEmployees,
-  useMultipleStaffServices,
-} from "@/features/employees/hooks/useEmployees";
-import { filterEmployeesByContext } from "@/features/employees/utils/staffContext";
-import type { Employee } from "@/features/employees/types/employee.types";
+import type { AppointmentBookingServiceCategory } from "@/features/services/types/service.types";
+import { useAppointmentBookingStaff } from "@/features/employees/hooks/useEmployeeQueries";
+import type { AppointmentBookingStaff } from "@/features/employees/types/employee.types";
 import { useAppointments } from "../hooks/useAppointments";
 import type { Appointment } from "../types/appointment.types";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { useEffectiveSettings } from "@/features/settings/hooks/useSettings";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { hasPermission } from "@/lib/permissions";
 import { formatCurrency } from "@/lib/formatters";
 import { toast } from "sonner";
 import {
@@ -84,7 +84,7 @@ import { isServiceEligibleForMembershipBenefits } from "@/features/memberships/u
 import { SellMembershipDialog } from "@/features/memberships/components/SellMembershipDialog";
 
 const EMPTY_SERVICES: Service[] = [];
-const EMPTY_EMPLOYEES: Employee[] = [];
+const EMPTY_EMPLOYEES: AppointmentBookingStaff[] = [];
 const EMPTY_APPOINTMENTS: Appointment[] = [];
 const EMPTY_LEAVES: Leave[] = [];
 
@@ -808,6 +808,7 @@ export function CreateAppointmentDialog({
   defaultStaffId = null,
   defaultStartTime,
 }: CreateAppointmentDialogProps) {
+  const { user } = useAuth();
   const {
     currentBranchId,
     currentBranch,
@@ -816,8 +817,14 @@ export function CreateAppointmentDialog({
   } = useBranchContext();
   const { data: effectiveSettings } = useEffectiveSettings(
     currentBranchId ?? null,
-    Boolean(currentBranchId)
+    Boolean(currentBranchId) && hasPermission(user, "settings.view"),
   );
+  const canViewSubscriptions = hasPermission(user, "subscriptions.view");
+  const canViewMemberships = hasPermission(user, "memberships.view");
+  const canSellSubscription =
+    canViewSubscriptions && hasPermission(user, "subscriptions.sell");
+  const canSellMembership =
+    canViewMemberships && hasPermission(user, "memberships.sell");
   const allowWalkIns = effectiveSettings?.appointments?.allowWalkIns?.value ?? true;
   const allowAdvanceBookings =
     effectiveSettings?.appointments?.allowAdvanceBookings?.value ?? true;
@@ -907,26 +914,42 @@ export function CreateAppointmentDialog({
   );
 
   // Store selected customer summary directly from CustomerSelector
-  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
-    null,
-  );
+  const [selectedCustomer, setSelectedCustomer] = useState<
+    Customer | AppointmentCustomerLookup | null
+  >(null);
 
   // Fetch customer subscriptions if customer is selected
-  const { data: customerSubsData, refetch: refetchCustomerSubs } =
+  const { data: customerSubsDataRaw, refetch: refetchCustomerSubs } =
     useSubscriptions(
       { customerId: watchedCustomerId, limit: 50 },
-      { enabled: Boolean(watchedCustomerId) },
+      {
+        enabled:
+          isOpen && Boolean(watchedCustomerId) && canViewSubscriptions,
+      },
     );
+  const customerSubsData = canViewSubscriptions
+    ? customerSubsDataRaw
+    : undefined;
   const createSubMutation = useCreateSubscription();
   const [isSellSubscriptionOpen, setIsSellSubscriptionOpen] = useState(false);
 
   // Fetch active membership benefits for customer if selected
-  const { data: customerMembershipBenefits, refetch: refetchCustomerBenefits } =
+  const {
+    data: customerMembershipBenefitsRaw,
+    refetch: refetchCustomerBenefits,
+  } =
     useCustomerActiveBenefits(
       watchedCustomerId || "",
       effectiveBranchId || undefined,
+      { enabled: isOpen && canViewMemberships },
     );
-  const { data: membershipPlansData } = useMembershipPlans({ limit: 100 });
+  const customerMembershipBenefits = canViewMemberships
+    ? customerMembershipBenefitsRaw
+    : undefined;
+  const { data: membershipPlansData } = useMembershipPlans(
+    { limit: 100 },
+    { enabled: isOpen && canViewMemberships },
+  );
   const membershipPlans = membershipPlansData?.data || [];
   const createMembershipPlanMutation = useCreateMembershipPlan();
   const sellMembershipMutation = useSellMembership();
@@ -1283,56 +1306,44 @@ export function CreateAppointmentDialog({
     return undefined;
   }, [selectedCustomer?.gender]);
 
-  // Fetch services catalog & categories (scoped by customerGender when customer is selected)
-  const servicesFilters = useMemo(() => {
-    const filters: {
-      limit: "all";
-      customerGender?: "male" | "female" | "other" | "prefer_not_to_say";
-    } = {
-      limit: "all",
-    };
-    if (effectiveCustomerGender) {
-      filters.customerGender = effectiveCustomerGender;
-    }
-    return filters;
-  }, [effectiveCustomerGender]);
-
+  // Booking-only lookups return the fields needed by this workflow.
   const {
-    data: servicesData,
+    data: bookingServicesData,
     isLoading: isLoadingServices,
     isFetching: isFetchingServices,
     isSuccess: isSuccessServices,
     isError: isErrorServices,
-  } = useServices(servicesFilters);
-  const { data: categoriesData } = useServiceCategories({ limit: "all" });
-  const categories: ServiceCategory[] = useMemo(
-    () => categoriesData?.data || [],
-    [categoriesData?.data],
+  } = useAppointmentBookingServices(
+    {
+      branchId: selectedBranchId || "",
+      customerGender: effectiveCustomerGender,
+    },
+    Boolean(isOpen && selectedBranchId),
   );
-
-  // Filter staff by selected branch and appointment_booking context (stylists / service providers only)
-  const employeeParams = useMemo(() => {
-    return {
-      limit: 100,
-      context: "appointment_booking" as const,
-      branchId: effectiveBranchId,
-    };
-  }, [effectiveBranchId]);
-
-  const { data: employeesData, isLoading: isLoadingEmployees } =
-    useEmployees(employeeParams);
+  const categories: AppointmentBookingServiceCategory[] = useMemo(
+    () => bookingServicesData?.categories || [],
+    [bookingServicesData?.categories],
+  );
 
   const services: Service[] = useMemo(
-    () => servicesData?.data || EMPTY_SERVICES,
-    [servicesData?.data],
+    () => bookingServicesData?.services || EMPTY_SERVICES,
+    [bookingServicesData?.services],
   );
-  const employees: Employee[] = useMemo(
-    () =>
-      filterEmployeesByContext(
-        employeesData?.data || EMPTY_EMPLOYEES,
-        "appointment_booking",
-      ),
-    [employeesData?.data],
+
+  const {
+    data: bookingStaffData,
+    isLoading: isLoadingEmployees,
+  } = useAppointmentBookingStaff(
+    {
+      branchId: selectedBranchId || "",
+      serviceIds: services.map((service) => service.id),
+    },
+    { enabled: Boolean(isOpen && selectedBranchId) },
+  );
+
+  const employees: AppointmentBookingStaff[] = useMemo(
+    () => bookingStaffData || EMPTY_EMPLOYEES,
+    [bookingStaffData],
   );
 
   // Compute service count per category for current eligible services catalog
@@ -1390,28 +1401,8 @@ export function CreateAppointmentDialog({
     toast.info("Incompatible services removed from appointment.");
   };
 
-  const employeeIds = useMemo(
-    () => employees.map((e: Employee) => e.id),
-    [employees],
-  );
-
-  const { staffServicesMap, isLoading: isLoadingStaffServices } =
-    useMultipleStaffServices(employeeIds);
-
-  // Fetch that day's scheduled/in-progress appointments to calculate real-time staff availability
-  const { data: dayAppointmentsData } = useAppointments({
-    branchId: effectiveBranchId,
-    date: selectedDate || format(new Date(), "yyyy-MM-dd"),
-    limit: 200,
-  });
-
-  const dayAppointments: Appointment[] = useMemo(() => {
-    const list = dayAppointmentsData?.data || EMPTY_APPOINTMENTS;
-    return list.filter(
-      (app: Appointment) =>
-        app.status === "scheduled" || app.status === "in_progress",
-    );
-  }, [dayAppointmentsData?.data]);
+  // Scoped availability API (GET /appointments/availability/staff) handles conflicts and leaves
+  const dayAppointments: Appointment[] = EMPTY_APPOINTMENTS;
 
   // Calculate requested total duration
   const requestedDuration = useMemo(() => {
@@ -1424,20 +1415,8 @@ export function CreateAppointmentDialog({
     }, 0);
   }, [selectedServices, services]);
 
-  // Fetch approved leaves on the selected date to evaluate staff availability (only when dialog is open)
   const appointmentDate = selectedDate || format(new Date(), "yyyy-MM-dd");
-  const { data: leavesData } = useLeaves(
-    {
-      startDate: appointmentDate,
-      endDate: appointmentDate,
-      status: "approved",
-    },
-    { enabled: isOpen },
-  );
-
-  const dayLeaves: Leave[] = useMemo(() => {
-    return leavesData?.data || EMPTY_LEAVES;
-  }, [leavesData?.data]);
+  const dayLeaves: Leave[] = EMPTY_LEAVES;
 
   // Quick lookup map: staffId -> active leave on selected date
   const staffLeaveMap = useMemo(() => {
@@ -1594,14 +1573,13 @@ export function CreateAppointmentDialog({
   const qualifiedEmployees = useMemo(() => {
     let list = employees;
     if (selectedServiceIds.length > 0) {
-      list = employees.filter((emp: Employee) => {
+      list = employees.filter((emp) => {
         const avail = staffAvailabilityMap.get(emp.id);
         if (avail?.reasons?.includes("SERVICE_NOT_SUPPORTED")) {
           return false;
         }
-        const assignedServices = staffServicesMap[emp.id] || [];
         return selectedServiceIds.every((reqServiceId) =>
-          assignedServices.includes(reqServiceId),
+          emp.serviceIds.includes(reqServiceId),
         );
       });
     }
@@ -1612,7 +1590,7 @@ export function CreateAppointmentDialog({
       if (aAvail !== bAvail) return aAvail - bAvail;
       return a.name.localeCompare(b.name);
     });
-  }, [employees, selectedServiceIds, staffServicesMap, staffAvailabilityMap]);
+  }, [employees, selectedServiceIds, staffAvailabilityMap]);
 
   // Derived restricted membership eligible service IDs (only when membership has allowlist restrictions)
   const restrictedMembershipServiceIds = useMemo<Set<string>>(() => {
@@ -2158,22 +2136,22 @@ export function CreateAppointmentDialog({
       // Verify assigned staff capability
       const currStaffId = getValues("staffId");
       if (currStaffId && updatedSelectedServiceIds.length > 0) {
-        const staffServices = staffServicesMap[currStaffId] || [];
+        const assignedServices =
+          employees.find((employee) => employee.id === currStaffId)?.serviceIds ||
+          [];
         const isStillQualified = updatedSelectedServiceIds.every(
-          (srvId: string) => staffServices.includes(srvId),
+          (srvId: string) => assignedServices.includes(srvId),
         );
         if (!isStillQualified) {
           setValue("staffId", null);
-          const assignedStaffObj = employees.find(
-            (e: Employee) => e.id === currStaffId,
-          );
+          const assignedStaffObj = employees.find((e) => e.id === currStaffId);
           toast.info(
             `${assignedStaffObj?.name || "Selected staff"} was unassigned because they do not offer all selected services.`,
           );
         }
       }
     },
-    [getValues, setValue, staffServicesMap, employees],
+    [getValues, setValue, employees],
   );
 
   const handleRemoveService = React.useCallback(
@@ -2228,14 +2206,16 @@ export function CreateAppointmentDialog({
 
       // Verify assigned staff capability
       if (selectedStaffId && updatedSelectedServiceIds.length > 0) {
-        const staffServices = staffServicesMap[selectedStaffId] || [];
+        const assignedServices =
+          employees.find((employee) => employee.id === selectedStaffId)
+            ?.serviceIds || [];
         const isStillQualified = updatedSelectedServiceIds.every((srvId) =>
-          staffServices.includes(srvId),
+          assignedServices.includes(srvId),
         );
         if (!isStillQualified) {
           setValue("staffId", null);
           const assignedStaffObj = employees.find(
-            (e: Employee) => e.id === selectedStaffId,
+            (e) => e.id === selectedStaffId,
           );
           toast.info(
             `${assignedStaffObj?.name || "Selected staff"} was unassigned because they do not offer all selected services.`,
@@ -2593,10 +2573,13 @@ export function CreateAppointmentDialog({
                   render={({ field }) => (
                     <CustomerSelector
                       value={field.value}
-                      onChange={(id, customer) => {
+                      appointmentLookup
+                      onBookingChange={(id, customer) => {
                         field.onChange(id);
                         if (customer) {
                           setSelectedCustomer(customer);
+                        } else {
+                          setSelectedCustomer(null);
                         }
                       }}
                       branchId={selectedBranchId || undefined}
@@ -2701,7 +2684,7 @@ export function CreateAppointmentDialog({
               )}
 
               {/* Customer Membership Privileges / Upsell Banner */}
-              {watchedCustomerId && (
+              {watchedCustomerId && canViewMemberships && (
                 <div className="p-2.5 rounded-xl border border-amber-500/30 bg-linear-to-r from-amber-500/10 via-amber-500/5 to-transparent text-xs flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <div className="p-1.5 rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-300">
@@ -2721,31 +2704,33 @@ export function CreateAppointmentDialog({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!watchedCustomerId) {
-                        toast.error(
-                          "Please select a customer first to sell a membership.",
-                        );
-                        return;
-                      }
-                      setIsSellMembershipOpen(true);
-                    }}
-                    className="h-7 px-2.5 rounded-lg text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 flex items-center gap-1 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
-                  >
-                    <Sparkles className="h-3 w-3 text-amber-600 dark:text-amber-400" />
-                    <span>
-                      {customerMembershipBenefits?.hasActiveMembership
-                        ? "Upgrade / Add Plan"
-                        : "Sell Membership"}
-                    </span>
-                  </button>
+                  {canSellMembership && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!watchedCustomerId) {
+                          toast.error(
+                            "Please select a customer first to sell a membership.",
+                          );
+                          return;
+                        }
+                        setIsSellMembershipOpen(true);
+                      }}
+                      className="h-7 px-2.5 rounded-lg text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 flex items-center gap-1 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
+                    >
+                      <Sparkles className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+                      <span>
+                        {customerMembershipBenefits?.hasActiveMembership
+                          ? "Upgrade / Add Plan"
+                          : "Sell Membership"}
+                      </span>
+                    </button>
+                  )}
                 </div>
               )}
 
               {/* Branch restriction notice for customer subscriptions */}
-              {subscriptionIneligibilityNotice && (
+              {canViewSubscriptions && subscriptionIneligibilityNotice && (
                 <div className="p-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs flex items-center gap-2">
                   <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
                   <span>{subscriptionIneligibilityNotice}</span>
@@ -2789,6 +2774,7 @@ export function CreateAppointmentDialog({
 
               {/* Action Buttons Row: Wrapping flex layout allowing text to wrap naturally instead of truncating */}
               <div className="flex flex-wrap items-stretch gap-2 min-w-0 w-full">
+                {canSellMembership && (
                 <button
                   type="button"
                   onClick={() => {
@@ -2808,8 +2794,9 @@ export function CreateAppointmentDialog({
                     Sell Membership
                   </span>
                 </button>
+                )}
 
-                <button
+                {canSellSubscription && <button
                   type="button"
                   onClick={() => {
                     if (!watchedCustomerId) {
@@ -2833,7 +2820,7 @@ export function CreateAppointmentDialog({
                   <span className="whitespace-normal leading-tight">
                     Sell Subscription
                   </span>
-                </button>
+                </button>}
 
                 <button
                   type="button"
@@ -2989,7 +2976,7 @@ export function CreateAppointmentDialog({
                     All Services ({services.length})
                   </button>
 
-                  {categories.map((cat: ServiceCategory) => {
+                  {categories.map((cat: AppointmentBookingServiceCategory) => {
                     const count = serviceCategoryCountMap.get(cat.id) || 0;
                     return (
                       <button
@@ -3454,7 +3441,7 @@ export function CreateAppointmentDialog({
                     setValue("staffId", e.target.value ? e.target.value : null)
                   }
                   className="w-full h-9 text-xs bg-card"
-                  disabled={isLoadingEmployees || isLoadingStaffServices}
+                  disabled={isLoadingEmployees}
                 >
                   <option value="">
                     {selectedServiceIds.length > 0 &&
@@ -3462,7 +3449,7 @@ export function CreateAppointmentDialog({
                       ? "-- No staff assigned to chosen services (Floor Queue) --"
                       : "-- Unassigned (Floor Queue) --"}
                   </option>
-                  {qualifiedEmployees.map((e: Employee) => {
+                  {qualifiedEmployees.map((e) => {
                     const avail = staffAvailabilityMap.get(e.id);
                     const isAvail = avail ? avail.isAvailable : true;
                     const statusLabel = avail?.statusLabel;
@@ -3981,7 +3968,7 @@ export function CreateAppointmentDialog({
       </Dialog>
 
       {/* Subscription Upsell Dialog */}
-      <Dialog
+      {canSellSubscription && <Dialog
         isOpen={isSellSubscriptionOpen}
         onClose={() => setIsSellSubscriptionOpen(false)}
         maxWidth="5xl"
@@ -4052,8 +4039,9 @@ export function CreateAppointmentDialog({
           }}
         />
       </Dialog>
+      }
       {/* Membership Upsell / Sale Dialog */}
-      {isSellMembershipOpen && (
+      {canSellMembership && isSellMembershipOpen && (
         <SellMembershipDialog
           isOpen={isSellMembershipOpen}
           onClose={() => setIsSellMembershipOpen(false)}

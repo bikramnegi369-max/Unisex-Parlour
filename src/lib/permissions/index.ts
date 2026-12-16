@@ -10,6 +10,7 @@ export type PermissionType =
   | "appointments.view"
   | "appointments.create"
   | "appointments.edit"
+  | "appointments.assign_staff"
   | "appointments.update_status"
   | "appointments.cancel"
   | "appointments.force_early_start"
@@ -119,7 +120,9 @@ export type PermissionType =
   | "incentives.fulfillment.correct"
   | "notifications.templates.view"
   | "notifications.templates.update"
-  | "notifications.automations.manage";
+  | "notifications.automations.manage"
+  | "campaigns.view"
+  | "campaigns.send";
 
 export interface UserSession {
   id: string;
@@ -173,6 +176,7 @@ export function hasAnyPermission(user: UserSession | null, permissions: Permissi
 
 export function hasAllPermissions(user: UserSession | null, permissions: PermissionType[]): boolean {
   if (!user) return false;
+  if (permissions.length === 0) return false;
   return permissions.every((perm) => {
     const candidatePermissions = resolvePermissionAliases(perm);
     return candidatePermissions.some((p) => user.permissions.includes(p));
