@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth, AuthApiError } from "@/features/auth/hooks/useAuth";
+import { resolveDefaultRoute } from "@/lib/permissions/routePermissions";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import {
@@ -35,7 +36,7 @@ import {
 export { passwordSchema, type PasswordFormValues };
 
 export default function PasswordPage() {
-  const { activateChangePassword, isActivatingChangePassword } = useAuth();
+  const { activateChangePassword, isActivatingChangePassword, user } = useAuth();
   const [passwordChangeToken] = useState<string | null>(() =>
     getPasswordChangeToken(),
   );
@@ -51,6 +52,14 @@ export default function PasswordPage() {
       router.replace("/login");
     }
   }, [passwordChangeToken, router]);
+
+  useEffect(() => {
+    if (!isSuccess) return;
+    const timer = setTimeout(() => {
+      router.push(resolveDefaultRoute(user) ?? "/dashboard");
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [isSuccess, user, router]);
 
   const {
     register,
@@ -100,9 +109,6 @@ export default function PasswordPage() {
       });
 
       setIsSuccess(true);
-      setTimeout(() => {
-        router.push("/dashboard");
-      }, 1500);
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : "Failed to update password.";
@@ -133,7 +139,7 @@ export default function PasswordPage() {
             Account activated successfully
           </h2>
           <p className="text-sm text-muted-foreground">
-            Your Salon ERP account is ready. Taking you to your dashboard...
+            Your Salon ERP account is ready. Taking you to your workspace...
           </p>
         </div>
       </div>

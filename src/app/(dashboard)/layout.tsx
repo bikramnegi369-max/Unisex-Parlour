@@ -4,7 +4,8 @@ import React from "react";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
-import ProtectedRoute from "@/components/layout/ProtectedRoute";
+import AuthGuard from "@/components/layout/AuthGuard";
+import RoutePermissionGuard from "@/components/layout/RoutePermissionGuard";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
 import { setSidebarOpen, setTheme } from "@/store/slices/uiSlice";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -12,7 +13,7 @@ import { useBranches } from "@/features/branches/hooks/useBranches";
 import { useRegionalFormatters } from "@/features/settings/hooks/useRegionalFormatters";
 import { usePathname } from "next/navigation";
 
-export default function DashboardLayout({
+function DashboardShell({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -51,45 +52,45 @@ export default function DashboardLayout({
   }, [theme]);
 
   return (
-    <ProtectedRoute>
-      <div className="flex h-screen overflow-hidden bg-background text-foreground font-sans">
-        {/* Desktop Sidebar (visible on md+) */}
-        <div className="hidden md:block h-full shrink-0">
-          <Sidebar />
-        </div>
+    <div className="flex h-screen overflow-hidden bg-background text-foreground font-sans">
+      {/* Desktop Sidebar (visible on md+) */}
+      <div className="hidden md:block h-full shrink-0">
+        <Sidebar />
+      </div>
 
-        {/* Mobile Drawer Overlay Sidebar */}
-        {isMobile && isMobileOpen && (
-          <div className="fixed inset-0 z-40 flex md:hidden">
-            {/* Backdrop */}
-            <div
-              className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"
-              onClick={() => dispatch(setSidebarOpen(false))}
-            />
+      {/* Mobile Drawer Overlay Sidebar */}
+      {isMobile && isMobileOpen && (
+        <div className="fixed inset-0 z-40 flex md:hidden">
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"
+            onClick={() => dispatch(setSidebarOpen(false))}
+          />
 
-            {/* Drawer Menu */}
-            <div className="relative flex flex-col w-64 max-w-xs bg-sidebar border-r border-sidebar-border shadow-xl z-50">
-              {/* Sidebar content */}
-              <div className="h-full overflow-y-auto">
-                <Sidebar onClose={() => dispatch(setSidebarOpen(false))} />
-              </div>
+          {/* Drawer Menu */}
+          <div className="relative flex flex-col w-64 max-w-xs bg-sidebar border-r border-sidebar-border shadow-xl z-50">
+            {/* Sidebar content */}
+            <div className="h-full overflow-y-auto">
+              <Sidebar onClose={() => dispatch(setSidebarOpen(false))} />
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Main Panel Content Area */}
-        <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-          {/* Header */}
-          <Header />
+      {/* Main Panel Content Area */}
+      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+        {/* Header */}
+        <Header />
 
-          {/* Dynamic Route Content */}
-          <main
-            className={`flex-1 relative z-0 ${
-              isFullBleedWorkspace
-                ? "overflow-hidden p-0 bg-background"
-                : "overflow-y-auto p-4 bg-slate-50/20 dark:bg-slate-900/10"
-            }`}
-          >
+        {/* Dynamic Route Content (RBAC enforced inside shell so Sidebar & Header stay accessible) */}
+        <main
+          className={`flex-1 relative z-0 ${
+            isFullBleedWorkspace
+              ? "overflow-hidden p-0 bg-background"
+              : "overflow-y-auto p-4 bg-slate-50/20 dark:bg-slate-900/10"
+          }`}
+        >
+          <RoutePermissionGuard>
             {isFullBleedWorkspace ? (
               <div className="h-full w-full overflow-hidden flex flex-col">
                 {children}
@@ -100,9 +101,21 @@ export default function DashboardLayout({
                 <div className="flex-1 pb-8">{children}</div>
               </div>
             )}
-          </main>
-        </div>
+          </RoutePermissionGuard>
+        </main>
       </div>
-    </ProtectedRoute>
+    </div>
+  );
+}
+
+export default function DashboardLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <AuthGuard>
+      <DashboardShell>{children}</DashboardShell>
+    </AuthGuard>
   );
 }

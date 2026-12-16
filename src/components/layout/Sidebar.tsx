@@ -7,14 +7,10 @@ import { toggleSidebarCollapse } from "@/store/slices/uiSlice";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { hasPermission } from "@/lib/permissions";
 import {
-  hasPermission,
-  hasAnyPermission,
-  PermissionType,
-} from "@/lib/permissions";
-import {
-  routePermissions,
-  RoutePath,
+  isRouteAuthorized,
+  resolveDefaultRoute,
 } from "@/lib/permissions/routePermissions";
 import {
   LayoutDashboard,
@@ -133,9 +129,17 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const isCollapsedSelector = useAppSelector(
     (state) => state.ui.sidebarCollapsed,
   );
+  const homeHref = resolveDefaultRoute(user);
 
   // Mobile drawer sidebar should never render in collapsed mode
   const isCollapsed = isMobile ? false : isCollapsedSelector;
+
+  const visibleGroups = navGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => isRouteAuthorized(user, item.href)),
+    }))
+    .filter((group) => group.items.length > 0);
 
   return (
     <aside
@@ -152,23 +156,40 @@ export default function Sidebar({ onClose }: SidebarProps) {
           </div>
         ) : (
           <div className="flex items-center justify-between w-full">
-            <Link
-              href="/dashboard"
-              className="flex items-center gap-3 group min-w-0"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md transition-transform group-hover:scale-105">
-                <Scissors className="h-5 w-5" />
+            {homeHref ? (
+              <Link
+                href={homeHref}
+                className="flex items-center gap-3 group min-w-0"
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md transition-transform group-hover:scale-105">
+                  <Scissors className="h-5 w-5" />
+                </div>
+                <div className="flex flex-col min-w-0">
+                  <span className="text-sm font-bold tracking-tight text-foreground leading-none flex items-center gap-1.5 min-w-0">
+                    <span className="truncate">{brandName}</span>
+                    <Sparkles className="h-3 w-3 shrink-0 text-amber-500 fill-amber-500" />
+                  </span>
+                  <span className="text-[10px] text-muted-foreground font-medium tracking-wide uppercase mt-1">
+                    ERP Platform
+                  </span>
+                </div>
+              </Link>
+            ) : (
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md">
+                  <Scissors className="h-5 w-5" />
+                </div>
+                <div className="flex flex-col min-w-0">
+                  <span className="text-sm font-bold tracking-tight text-foreground leading-none flex items-center gap-1.5 min-w-0">
+                    <span className="truncate">{brandName}</span>
+                    <Sparkles className="h-3 w-3 shrink-0 text-amber-500 fill-amber-500" />
+                  </span>
+                  <span className="text-[10px] text-muted-foreground font-medium tracking-wide uppercase mt-1">
+                    ERP Platform
+                  </span>
+                </div>
               </div>
-              <div className="flex flex-col min-w-0">
-                <span className="text-sm font-bold tracking-tight text-foreground leading-none flex items-center gap-1.5 min-w-0">
-                  <span className="truncate">{brandName}</span>
-                  <Sparkles className="h-3 w-3 shrink-0 text-amber-500 fill-amber-500" />
-                </span>
-                <span className="text-[10px] text-muted-foreground font-medium tracking-wide uppercase mt-1">
-                  ERP Platform
-                </span>
-              </div>
-            </Link>
+            )}
 
             {onClose && (
               <button
@@ -202,31 +223,14 @@ export default function Sidebar({ onClose }: SidebarProps) {
           isCollapsed ? "px-2" : "px-3",
         )}
       >
-        {navGroups.map((group) => {
-          // Filter authorized items in group
-          const visibleItems = group.items.filter((item) => {
-            const hasMapping = item.href in routePermissions;
-            if (!hasMapping) {
-              // Fail closed: if a route is not declared in routePermissions, deny access
-              return false;
-            }
-            const requiredPermission = routePermissions[item.href as RoutePath];
-            // If requiredPermission is null, it is common authenticated navigation (e.g. /dashboard)
-            if (requiredPermission === null) {
-              return true;
-            }
-            if (Array.isArray(requiredPermission)) {
-              return hasAnyPermission(
-                user,
-                requiredPermission as PermissionType[],
-              );
-            }
-            return hasPermission(user, requiredPermission as PermissionType);
-          });
-
-          if (visibleItems.length === 0) return null;
-
-          return (
+        {visibleGroups.length === 0 ? (
+          !isCollapsed && (
+            <div className="px-3 py-6 text-center text-xs text-muted-foreground">
+              No modules available for your role.
+            </div>
+          )
+        ) : (
+          visibleGroups.map((group) => (
             <div key={group.title} className="space-y-1">
               {!isCollapsed && (
                 <p className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground/70 mb-1">
@@ -234,7 +238,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
                 </p>
               )}
 
-              {visibleItems.map((item) => {
+              {group.items.map((item) => {
                 const isActive =
                   pathname === item.href ||
                   pathname.startsWith(item.href + "/");
@@ -280,8 +284,8 @@ export default function Sidebar({ onClose }: SidebarProps) {
                 );
               })}
             </div>
-          );
-        })}
+          ))
+        )}
       </nav>
 
       {/* Sidebar Footer - Collapse Toggle */}

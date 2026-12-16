@@ -161,13 +161,13 @@ export function resolvePermissionAliases(permission: PermissionType): Permission
 }
 
 export function hasPermission(user: UserSession | null, permission: PermissionType): boolean {
-  if (!user) return false;
+  if (!user || !Array.isArray(user.permissions)) return false;
   const candidatePermissions = resolvePermissionAliases(permission);
   return candidatePermissions.some((p) => user.permissions.includes(p));
 }
 
 export function hasAnyPermission(user: UserSession | null, permissions: PermissionType[]): boolean {
-  if (!user) return false;
+  if (!user || !Array.isArray(user.permissions)) return false;
   return permissions.some((perm) => {
     const candidatePermissions = resolvePermissionAliases(perm);
     return candidatePermissions.some((p) => user.permissions.includes(p));
@@ -175,7 +175,7 @@ export function hasAnyPermission(user: UserSession | null, permissions: Permissi
 }
 
 export function hasAllPermissions(user: UserSession | null, permissions: PermissionType[]): boolean {
-  if (!user) return false;
+  if (!user || !Array.isArray(user.permissions)) return false;
   if (permissions.length === 0) return false;
   return permissions.every((perm) => {
     const candidatePermissions = resolvePermissionAliases(perm);

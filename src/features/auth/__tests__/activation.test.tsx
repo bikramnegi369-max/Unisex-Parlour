@@ -12,6 +12,10 @@ import {
   clearAllActivationTokens,
 } from "../utils/activation-storage";
 import { passwordSchema } from "@/app/(auth)/activate/password/page";
+import type {
+  ActivationOtpSendData,
+  ActivationOtpVerifyData,
+} from "../types/auth.types";
 
 // Mock token storage
 vi.mock("@/lib/auth/token", () => {
@@ -132,6 +136,88 @@ describe("Authentication First-Login Activation Flow", () => {
       expect(getActivationToken()).toBeNull();
     });
 
+    it("Normal Login (Non-Dashboard Role): redirects to highest-priority authorized route instead of /dashboard", async () => {
+      const mockUserResponse = {
+        success: true,
+        data: {
+          id: "usr_stylist",
+          permissions: ["appointments.view"],
+        },
+      };
+      vi.mocked(apiClient.get).mockResolvedValueOnce({ data: mockUserResponse });
+      vi.mocked(apiClient.post).mockResolvedValueOnce({
+        data: {
+          data: {
+            requireActivation: false,
+            accessToken: "access_token_stylist",
+          },
+        },
+      });
+
+      const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
+
+      await act(async () => {
+        await result.current.login({ email: "stylist@example.com", password: "password" });
+      });
+
+      expect(mockPush).toHaveBeenCalledWith("/appointments");
+    });
+
+    it("Normal Login with redirect param: honors authorized redirect and rejects unauthorized redirect", async () => {
+      const mockUserResponse = {
+        success: true,
+        data: {
+          id: "usr_reception",
+          permissions: ["appointments.view", "customers.view"],
+        },
+      };
+      vi.mocked(apiClient.get).mockResolvedValueOnce({ data: mockUserResponse });
+      vi.mocked(apiClient.post).mockResolvedValueOnce({
+        data: {
+          data: {
+            requireActivation: false,
+            accessToken: "access_token_rec",
+          },
+        },
+      });
+
+      const { result } = renderHook(
+        () => useAuth({ redirectTo: "/customers" }),
+        { wrapper: createWrapper() }
+      );
+
+      await act(async () => {
+        await result.current.login({ email: "rec@example.com", password: "password" });
+      });
+
+      expect(mockPush).toHaveBeenCalledWith("/customers");
+
+      vi.clearAllMocks();
+      vi.mocked(apiClient.get).mockResolvedValueOnce({ data: mockUserResponse });
+      vi.mocked(apiClient.post).mockResolvedValueOnce({
+        data: {
+          data: {
+            requireActivation: false,
+            accessToken: "access_token_rec_2",
+          },
+        },
+      });
+
+      const { result: unauthorizedRedirectResult } = renderHook(
+        () => useAuth({ redirectTo: "/settings" }),
+        { wrapper: createWrapper() }
+      );
+
+      await act(async () => {
+        await unauthorizedRedirectResult.current.login({
+          email: "rec@example.com",
+          password: "password",
+        });
+      });
+
+      expect(mockPush).toHaveBeenCalledWith("/appointments");
+    });
+
     it("First Login: requireActivation === true stores activationToken in sessionStorage and redirects to /activate/otp", async () => {
       vi.mocked(apiClient.post).mockResolvedValueOnce({
         data: {
@@ -167,7 +253,7 @@ describe("Authentication First-Login Activation Flow", () => {
 
       const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
 
-      let response: any;
+      let response!: ActivationOtpSendData;
       await act(async () => {
         response = await result.current.sendOtp("activation_token_123");
       });
@@ -198,7 +284,7 @@ describe("Authentication First-Login Activation Flow", () => {
 
       const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
 
-      let response: any;
+      let response!: ActivationOtpVerifyData;
       await act(async () => {
         response = await result.current.verifyOtp({
           activationToken: "activation_token_123",
@@ -282,13 +368,20 @@ describe("Authentication First-Login Activation Flow", () => {
   });
 
   describe("Activation Error Handling & Status Preservation", () => {
+    const createMockAxiosError = (status: number, message: string) =>
+      Object.assign(new Error(`Request failed with status code ${status}`), {
+        isAxiosError: true,
+        response: {
+          status,
+          data: { message },
+        },
+      });
+
     it("Wrong OTP (HTTP 400): Throws AuthApiError with status 400", async () => {
-      const axiosError: any = new Error("Request failed with status code 400");
-      axiosError.isAxiosError = true;
-      axiosError.response = {
-        status: 400,
-        data: { message: "That verification code is incorrect or has expired." },
-      };
+      const axiosError = createMockAxiosError(
+        400,
+        "That verification code is incorrect or has expired."
+      );
       vi.mocked(apiClient.post).mockRejectedValueOnce(axiosError);
 
       const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
@@ -303,12 +396,7 @@ describe("Authentication First-Login Activation Flow", () => {
     });
 
     it("Expired Activation Session (HTTP 401): Throws AuthApiError with status 401", async () => {
-      const axiosError: any = new Error("Request failed with status code 401");
-      axiosError.isAxiosError = true;
-      axiosError.response = {
-        status: 401,
-        data: { message: "Unauthorized" },
-      };
+      const axiosError = createMockAxiosError(401, "Unauthorized");
       vi.mocked(apiClient.post).mockRejectedValueOnce(axiosError);
 
       const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
@@ -323,12 +411,10 @@ describe("Authentication First-Login Activation Flow", () => {
     });
 
     it("OTP Rate Limit (HTTP 429): Throws AuthApiError with status 429", async () => {
-      const axiosError: any = new Error("Request failed with status code 429");
-      axiosError.isAxiosError = true;
-      axiosError.response = {
-        status: 429,
-        data: { message: "Too many incorrect attempts. Please request a new code." },
-      };
+      const axiosError = createMockAxiosError(
+        429,
+        "Too many incorrect attempts. Please request a new code."
+      );
       vi.mocked(apiClient.post).mockRejectedValueOnce(axiosError);
 
       const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
@@ -343,12 +429,10 @@ describe("Authentication First-Login Activation Flow", () => {
     });
 
     it("Send OTP Rate Limit (HTTP 429): Throws AuthApiError with status 429", async () => {
-      const axiosError: any = new Error("Request failed with status code 429");
-      axiosError.isAxiosError = true;
-      axiosError.response = {
-        status: 429,
-        data: { message: "Please wait before requesting another code." },
-      };
+      const axiosError = createMockAxiosError(
+        429,
+        "Please wait before requesting another code."
+      );
       vi.mocked(apiClient.post).mockRejectedValueOnce(axiosError);
 
       const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
@@ -363,12 +447,7 @@ describe("Authentication First-Login Activation Flow", () => {
     });
 
     it("Password Activation Expiry (HTTP 401): Throws AuthApiError with status 401", async () => {
-      const axiosError: any = new Error("Request failed with status code 401");
-      axiosError.isAxiosError = true;
-      axiosError.response = {
-        status: 401,
-        data: { message: "Invalid session" },
-      };
+      const axiosError = createMockAxiosError(401, "Invalid session");
       vi.mocked(apiClient.post).mockRejectedValueOnce(axiosError);
 
       const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });

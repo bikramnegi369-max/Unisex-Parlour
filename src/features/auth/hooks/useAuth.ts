@@ -2,6 +2,10 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { UserSession } from "@/lib/permissions";
+import {
+  resolveDefaultRoute,
+  resolveSafeAuthorizedRedirect,
+} from "@/lib/permissions/routePermissions";
 import { setToken, removeToken } from "@/lib/auth/token";
 import { useRouter } from "next/navigation";
 import {
@@ -26,7 +30,11 @@ import {
 
 export { AuthApiError };
 
-export function useAuth() {
+export interface UseAuthOptions {
+  redirectTo?: string | null;
+}
+
+export function useAuth(options: UseAuthOptions = {}) {
   const queryClient = useQueryClient();
   const router = useRouter();
 
@@ -43,7 +51,7 @@ export function useAuth() {
   const loginMutation = useMutation({
     mutationFn: (credentials: Record<string, string>): Promise<LoginResponseData> =>
       loginApi(credentials),
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       if (data.requireActivation) {
         setActivationToken(data.activationToken);
         router.push("/activate/otp");
@@ -53,8 +61,22 @@ export function useAuth() {
       if (data.accessToken) {
         setToken(data.accessToken);
         clearAllActivationTokens();
-        queryClient.invalidateQueries({ queryKey: ["auth-user"] });
-        router.push("/dashboard");
+        let sessionUser: UserSession | null = null;
+        try {
+          sessionUser = await queryClient.fetchQuery({
+            queryKey: ["auth-user"],
+            queryFn: getAuthMe,
+            staleTime: 0,
+          });
+        } catch {
+          sessionUser =
+            queryClient.getQueryData<UserSession | null>(["auth-user"]) ?? null;
+        }
+        const target =
+          resolveSafeAuthorizedRedirect(options.redirectTo, sessionUser) ??
+          resolveDefaultRoute(sessionUser) ??
+          "/dashboard";
+        router.push(target);
       }
     },
   });
@@ -87,12 +109,20 @@ export function useAuth() {
       password: string;
     }): Promise<ActivationPasswordData> =>
       activateChangePasswordApi({ passwordChangeToken, password }),
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       const accessToken = data.accessToken;
       if (accessToken) {
         setToken(accessToken);
         clearAllActivationTokens();
-        queryClient.invalidateQueries({ queryKey: ["auth-user"] });
+        try {
+          await queryClient.fetchQuery({
+            queryKey: ["auth-user"],
+            queryFn: getAuthMe,
+            staleTime: 0,
+          });
+        } catch {
+          queryClient.invalidateQueries({ queryKey: ["auth-user"] });
+        }
       }
     },
   });

@@ -6,6 +6,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Scissors, AlertCircle, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import {
+  resolveDefaultRoute,
+  resolveSafeAuthorizedRedirect,
+} from "@/lib/permissions/routePermissions";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import {
@@ -25,18 +29,25 @@ const loginSchema = z.object({
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 function LoginForm() {
-  const { login, isLoggingIn, isAuthenticated } = useAuth();
+  const searchParams = useSearchParams();
+  const redirectParam = searchParams.get("redirect");
+  const { login, isLoggingIn, isAuthenticated, user } = useAuth({
+    redirectTo: redirectParam,
+  });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
-  const searchParams = useSearchParams();
   const isActivated = searchParams.get("activated") === "true";
 
   React.useEffect(() => {
-    if (isAuthenticated) {
-      router.push("/dashboard");
+    if (isAuthenticated && user) {
+      const target =
+        resolveSafeAuthorizedRedirect(redirectParam, user) ??
+        resolveDefaultRoute(user) ??
+        "/dashboard";
+      router.replace(target);
     }
-  }, [isAuthenticated, router]);
+  }, [isAuthenticated, user, redirectParam, router]);
 
   const {
     register,
