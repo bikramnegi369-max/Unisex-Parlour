@@ -420,6 +420,11 @@ export interface RequestConsumptionOtpPayload {
 }
 
 export interface RequestConsumptionOtpData {
+  challengeId?: string | null;
+  maskedPhone?: string | null;
+  dispatchStatus?: string;
+  attemptsRemaining?: number;
+  maxAttempts?: number;
   expiresIn: number;
   resendAfter: number;
 }
@@ -430,9 +435,21 @@ export interface RequestConsumptionOtpResponse {
   data: RequestConsumptionOtpData;
 }
 
+export type AppointmentManualOverrideReasonCode =
+  | "customer_no_phone"
+  | "sms_delivery_failed"
+  | "sms_delayed"
+  | "customer_unable_to_verify"
+  | "otp_attempts_exhausted"
+  | "operational_exception";
+
 export interface CompleteWithSubscriptionPayload {
   branchId: string;
-  otp: string;
+  otp?: string;
+  manualOverride?: {
+    reasonCode: AppointmentManualOverrideReasonCode;
+    reasonText?: string;
+  };
 }
 
 export interface UpsellSubscriptionPayload {

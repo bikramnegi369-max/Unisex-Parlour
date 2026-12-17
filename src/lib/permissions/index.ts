@@ -94,6 +94,7 @@ export type PermissionType =
   | "subscriptions.sell"
   | "subscriptions.configure"
   | "subscriptions.redeem"
+  | "subscriptions.otp_manual_override"
   | "memberships.view"
   | "memberships.configure"
   | "memberships.sell"

@@ -29,7 +29,10 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   const getDeltaBadge = () => {
     if (!metric) return null;
 
-    if (metric.percentageChange !== undefined && metric.percentageChange !== null) {
+    if (
+      metric.percentageChange !== undefined &&
+      metric.percentageChange !== null
+    ) {
       const isPositive = metric.percentageChange > 0;
       const isNegative = metric.percentageChange < 0;
       return (
@@ -38,8 +41,8 @@ export const MetricCard: React.FC<MetricCardProps> = ({
             isPositive
               ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
               : isNegative
-              ? "bg-rose-500/10 text-rose-600 dark:text-rose-400"
-              : "bg-muted text-muted-foreground"
+                ? "bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                : "bg-muted text-muted-foreground"
           }`}
         >
           {isPositive ? (
@@ -54,7 +57,10 @@ export const MetricCard: React.FC<MetricCardProps> = ({
       );
     }
 
-    if (metric.percentagePointsChange !== undefined && metric.percentagePointsChange !== null) {
+    if (
+      metric.percentagePointsChange !== undefined &&
+      metric.percentagePointsChange !== null
+    ) {
       const isPositive = metric.percentagePointsChange > 0;
       const isNegative = metric.percentagePointsChange < 0;
       return (
@@ -63,8 +69,8 @@ export const MetricCard: React.FC<MetricCardProps> = ({
             isPositive
               ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
               : isNegative
-              ? "bg-rose-500/10 text-rose-600 dark:text-rose-400"
-              : "bg-muted text-muted-foreground"
+                ? "bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                : "bg-muted text-muted-foreground"
           }`}
         >
           {isPositive ? "+" : ""}
@@ -81,12 +87,14 @@ export const MetricCard: React.FC<MetricCardProps> = ({
       className={`relative min-w-0 overflow-hidden rounded-xl border border-border/60 bg-card p-4 shadow-sm transition hover:shadow-md ${className}`}
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="text-xs font-medium text-muted-foreground">{title}</span>
+        <span className="text-xs font-medium text-muted-foreground">
+          {title}
+        </span>
         {getDeltaBadge()}
       </div>
 
       <div className="mt-2 flex items-baseline gap-2">
-        <span className="break-words text-2xl font-bold tracking-tight text-foreground">
+        <span className="wrap-break-word text-2xl font-bold tracking-tight text-foreground">
           {formatVal(metric?.current)}
         </span>
       </div>

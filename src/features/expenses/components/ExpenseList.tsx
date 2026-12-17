@@ -217,7 +217,7 @@ export default function ExpenseList({
       <div className="bg-card p-4 rounded-2xl border border-border flex flex-wrap gap-3 items-center justify-between shadow-xs">
         <div className="flex flex-wrap gap-2.5 items-center flex-1">
           {/* Search */}
-          <div className="relative flex-1 min-w-[240px] sm:min-w-[280px] max-w-md">
+          <div className="relative flex-1 min-w-60 sm:min-w-70 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
             <Input
               placeholder="Search code, vendor, bill..."

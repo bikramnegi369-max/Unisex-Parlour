@@ -157,7 +157,7 @@ export function ExportsPanel() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {exportsList.map((job) => {
+                {exportsList.map((job: ExportJobDTO) => {
                   const jobId = job.id ?? job._id ?? `${job.domain}-${job.createdAt}`;
                   return (
                     <tr key={jobId}>

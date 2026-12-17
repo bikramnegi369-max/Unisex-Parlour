@@ -9,10 +9,7 @@ import {
   ShieldCheck,
   Receipt,
 } from "lucide-react";
-import type {
-  Invoice,
-  CustomerBillingSummary,
-} from "../types/billing.types";
+import type { Invoice, CustomerBillingSummary } from "../types/billing.types";
 
 interface BillingStatsCardsProps {
   invoices: Invoice[];
@@ -43,7 +40,9 @@ export function BillingStatsCards({
 
       // Compute fallback plan savings from loaded records if backend omits totalPlanWaived
       const pagePlanSavings = invoices.reduce(
-        (sum, inv) => sum + (inv.status !== "cancelled" ? inv.subscriptionCoveredAmount || 0 : 0),
+        (sum, inv) =>
+          sum +
+          (inv.status !== "cancelled" ? inv.subscriptionCoveredAmount || 0 : 0),
         0,
       );
 
@@ -127,15 +126,15 @@ export function BillingStatsCards({
       {/* Total Billed */}
       <div className="min-w-0 p-3.5 bg-card border border-border/80 rounded-xl space-y-1.5 shadow-2xs">
         <div className="min-w-0 flex items-center justify-between gap-2 text-muted-foreground">
-          <span className="min-w-0 text-[11px] font-semibold uppercase tracking-wider break-words">
+          <span className="min-w-0 text-[11px] font-semibold uppercase tracking-wider wrap-break-word">
             Total Invoiced
           </span>
           <Receipt className="h-4 w-4 shrink-0 text-primary" />
         </div>
-        <p className="min-w-0 text-[clamp(1rem,1.6vw,1.25rem)] leading-tight font-black tracking-tight text-foreground tabular-nums break-words">
+        <p className="min-w-0 text-[clamp(1rem,1.6vw,1.25rem)] leading-tight font-black tracking-tight text-foreground tabular-nums wrap-break-word">
           {formatCurrency(stats.totalBilled)}
         </p>
-        <p className="min-w-0 text-[10px] text-muted-foreground break-words">
+        <p className="min-w-0 text-[10px] text-muted-foreground wrap-break-word">
           {stats.totalCount} total invoice{stats.totalCount === 1 ? "" : "s"}
         </p>
       </div>
@@ -143,15 +142,15 @@ export function BillingStatsCards({
       {/* Collected */}
       <div className="min-w-0 p-3.5 bg-card border border-border/80 rounded-xl space-y-1.5 shadow-2xs">
         <div className="min-w-0 flex items-center justify-between gap-2 text-muted-foreground">
-          <span className="min-w-0 text-[11px] font-semibold uppercase tracking-wider break-words">
+          <span className="min-w-0 text-[11px] font-semibold uppercase tracking-wider wrap-break-word">
             Collected
           </span>
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
         </div>
-        <p className="min-w-0 text-[clamp(1rem,1.6vw,1.25rem)] leading-tight font-black tracking-tight text-emerald-600 dark:text-emerald-400 tabular-nums break-words">
+        <p className="min-w-0 text-[clamp(1rem,1.6vw,1.25rem)] leading-tight font-black tracking-tight text-emerald-600 dark:text-emerald-400 tabular-nums wrap-break-word">
           {formatCurrency(stats.totalCollected)}
         </p>
-        <p className="min-w-0 text-[10px] text-muted-foreground flex items-center gap-1 break-words">
+        <p className="min-w-0 text-[10px] text-muted-foreground flex items-center gap-1 wrap-break-word">
           <TrendingUp className="h-3 w-3 shrink-0 text-emerald-500" />
           <span>Cash, Card & UPI received</span>
         </p>
@@ -160,7 +159,7 @@ export function BillingStatsCards({
       {/* Outstanding Dues */}
       <div className="min-w-0 p-3.5 bg-card border border-border/80 rounded-xl space-y-1.5 shadow-2xs">
         <div className="min-w-0 flex items-center justify-between gap-2 text-muted-foreground">
-          <span className="min-w-0 text-[11px] font-semibold uppercase tracking-wider break-words">
+          <span className="min-w-0 text-[11px] font-semibold uppercase tracking-wider wrap-break-word">
             Outstanding Due
           </span>
           <AlertCircle
@@ -168,29 +167,32 @@ export function BillingStatsCards({
           />
         </div>
         <p
-          className={`min-w-0 text-[clamp(1rem,1.6vw,1.25rem)] leading-tight font-black tracking-tight tabular-nums break-words ${
-            stats.totalOutstanding > 0 ? "text-primary" : "text-muted-foreground"
+          className={`min-w-0 text-[clamp(1rem,1.6vw,1.25rem)] leading-tight font-black tracking-tight tabular-nums wrap-break-word ${
+            stats.totalOutstanding > 0
+              ? "text-primary"
+              : "text-muted-foreground"
           }`}
         >
           {formatCurrency(stats.totalOutstanding)}
         </p>
-        <p className="min-w-0 text-[10px] text-muted-foreground break-words">
-          {stats.unpaidCount} invoice{stats.unpaidCount === 1 ? "" : "s"} with dues
+        <p className="min-w-0 text-[10px] text-muted-foreground wrap-break-word">
+          {stats.unpaidCount} invoice{stats.unpaidCount === 1 ? "" : "s"} with
+          dues
         </p>
       </div>
 
       {/* Subscription Waived & Drafts */}
       <div className="min-w-0 p-3.5 bg-card border border-border/80 rounded-xl space-y-1.5 shadow-2xs">
         <div className="min-w-0 flex items-center justify-between gap-2 text-muted-foreground">
-          <span className="min-w-0 text-[11px] font-semibold uppercase tracking-wider break-words">
+          <span className="min-w-0 text-[11px] font-semibold uppercase tracking-wider wrap-break-word">
             Plan Waived Value
           </span>
           <ShieldCheck className="h-4 w-4 shrink-0 text-purple-600 dark:text-purple-400" />
         </div>
-        <p className="min-w-0 text-[clamp(1rem,1.6vw,1.25rem)] leading-tight font-black tracking-tight text-purple-600 dark:text-purple-400 tabular-nums break-words">
+        <p className="min-w-0 text-[clamp(1rem,1.6vw,1.25rem)] leading-tight font-black tracking-tight text-purple-600 dark:text-purple-400 tabular-nums wrap-break-word">
           {formatCurrency(stats.planSavings)}
         </p>
-        <p className="min-w-0 text-[10px] text-muted-foreground break-words">
+        <p className="min-w-0 text-[10px] text-muted-foreground wrap-break-word">
           {stats.draftCount} pending draft{stats.draftCount === 1 ? "" : "s"}
         </p>
       </div>

@@ -9,7 +9,10 @@ import { ErrorState } from "@/components/ui/error-state";
 import { Users, Search, ExternalLink, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { incentivesApi } from "../api/incentives.api";
-import { IncentiveLedgerEntry, IncentiveRecoveryObligation } from "../types/incentives.types";
+import {
+  IncentiveLedgerEntry,
+  IncentiveRecoveryObligation,
+} from "../types/incentives.types";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import {
   getIncentiveReferenceId,
@@ -17,7 +20,12 @@ import {
 } from "../utils/incentives.metrics";
 
 interface StaffEarningsTabProps {
-  staffList: Array<{ _id: string; id?: string; name: string; staffCode?: string }>;
+  staffList: Array<{
+    _id: string;
+    id?: string;
+    name: string;
+    staffCode?: string;
+  }>;
 }
 
 interface PagedResult<T> {
@@ -41,7 +49,9 @@ const loadAllPages = async <T,>(
   return [...firstPage.data, ...remainingPages.flatMap((page) => page.data)];
 };
 
-export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({ staffList = [] }) => {
+export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({
+  staffList = [],
+}) => {
   const [search, setSearch] = useState("");
   const [selectedMonth, setSelectedMonth] = useState("");
   const { currentBranch, currentBranchId } = useBranchContext();
@@ -49,7 +59,12 @@ export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({ staffList = 
     currentBranchId && currentBranchId !== "all" ? currentBranchId : undefined;
 
   // Load each page because the table aggregates ledger values across all staff.
-  const { data: ledgerData, isLoading, error, refetch } = useQuery({
+  const {
+    data: ledgerData,
+    isLoading,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ["incentives", "all-ledger-metrics", currentBranchId],
     queryFn: () =>
       loadAllPages((page) =>
@@ -91,7 +106,7 @@ export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({ staffList = 
   // Group once in O(N + M) and aggregate using shared domain rules
   const staffSummaries = useMemo(() => {
     const filteredEntries = selectedMonth
-      ? entries.filter((entry) => {
+      ? entries.filter((entry: IncentiveLedgerEntry) => {
           const d = new Date(entry.createdAt);
           if (Number.isNaN(d.getTime())) return false;
           const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -136,7 +151,8 @@ export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({ staffList = 
     return staffSummaries.filter((staff) => {
       const matchesSearch =
         staff.name.toLowerCase().includes(search.toLowerCase()) ||
-        (staff.staffCode && staff.staffCode.toLowerCase().includes(search.toLowerCase()));
+        (staff.staffCode &&
+          staff.staffCode.toLowerCase().includes(search.toLowerCase()));
       return matchesSearch;
     });
   }, [staffSummaries, search]);
@@ -178,8 +194,9 @@ export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({ staffList = 
         <div className="text-xs text-muted-foreground flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
           <span>
-            {currentBranch?.name || "Selected organization scope"} · Commission position is accrued less
-            outstanding clawbacks; it is not proof of payroll payment.
+            {currentBranch?.name || "Selected organization scope"} · Commission
+            position is accrued less outstanding clawbacks; it is not proof of
+            payroll payment.
           </span>
         </div>
       </div>
@@ -188,7 +205,9 @@ export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({ staffList = 
       {isLoadingMetrics ? (
         <Card className="rounded-2xl border-border p-12 text-center shadow-2xs">
           <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-sm font-medium text-muted-foreground">Calculating team performance & earnings...</p>
+          <p className="text-sm font-medium text-muted-foreground">
+            Calculating team performance & earnings...
+          </p>
         </Card>
       ) : metricsError ? (
         <ErrorState
@@ -215,20 +234,34 @@ export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({ staffList = 
               <thead>
                 <tr className="bg-muted/50 border-b border-border text-muted-foreground font-semibold uppercase tracking-wider text-[11px]">
                   <th className="py-3.5 px-4">Team Member</th>
-                  <th className="py-3.5 px-4 text-right">Accrued & Confirmed</th>
-                  <th className="py-3.5 px-4 text-right">Pending Service Completion</th>
-                  <th className="py-3.5 px-4 text-right">Outstanding Clawback</th>
-                  <th className="py-3.5 px-4 text-right">Net Commission Position</th>
+                  <th className="py-3.5 px-4 text-right">
+                    Accrued & Confirmed
+                  </th>
+                  <th className="py-3.5 px-4 text-right">
+                    Pending Service Completion
+                  </th>
+                  <th className="py-3.5 px-4 text-right">
+                    Outstanding Clawback
+                  </th>
+                  <th className="py-3.5 px-4 text-right">
+                    Net Commission Position
+                  </th>
                   <th className="py-3.5 px-4 text-center">Profile Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {filteredStaff.map((staff) => (
-                  <tr key={staff._id || staff.id} className="hover:bg-muted/40 transition-colors">
+                  <tr
+                    key={staff._id || staff.id}
+                    className="hover:bg-muted/40 transition-colors"
+                  >
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div className="font-bold text-foreground text-sm">{staff.name}</div>
+                      <div className="font-bold text-foreground text-sm">
+                        {staff.name}
+                      </div>
                       <div className="text-[11px] font-mono text-muted-foreground">
-                        {staff.staffCode || "No Code"} &bull; {staff.totalTransactions} transactions
+                        {staff.staffCode || "No Code"} &bull;{" "}
+                        {staff.totalTransactions} transactions
                       </div>
                     </td>
                     <td className="py-3.5 px-4 text-right font-medium text-foreground whitespace-nowrap">
@@ -252,9 +285,13 @@ export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({ staffList = 
                         <span className="text-muted-foreground">—</span>
                       )}
                     </td>
-                    <td className={`py-3.5 px-4 text-right font-bold whitespace-nowrap text-sm ${
-                      staff.netCommissionPositionPaise < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"
-                    }`}>
+                    <td
+                      className={`py-3.5 px-4 text-right font-bold whitespace-nowrap text-sm ${
+                        staff.netCommissionPositionPaise < 0
+                          ? "text-red-600 dark:text-red-400"
+                          : "text-emerald-600 dark:text-emerald-400"
+                      }`}
+                    >
                       {formatRupees(staff.netCommissionPositionPaise)}
                     </td>
                     <td className="py-3.5 px-4 text-center whitespace-nowrap">

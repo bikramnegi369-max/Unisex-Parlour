@@ -197,6 +197,103 @@ export interface InvoiceDiscountMutationResult {
   historyEntry?: DiscountHistoryEntry;
 }
 
+export type ManualOverrideReasonCode =
+  | "customer_no_phone"
+  | "sms_delivery_failed"
+  | "sms_delayed"
+  | "customer_unable_to_verify"
+  | "otp_attempts_exhausted"
+  | "operational_exception";
+
+export interface InvoiceSubscriptionVerificationLine {
+  invoiceLineId: string;
+  serviceId: string;
+  serviceName: string;
+  quantity: number;
+  appliedSubscriptionId: string | null;
+  subscriptionCoveredAmount: number;
+  isSameCartUpsell: boolean;
+}
+
+export interface InvoiceSubscriptionVerificationSummary {
+  requiresVerification: boolean;
+  hasUnverifiedCoveredServices: boolean;
+  unverifiedCoveredServices: InvoiceSubscriptionVerificationLine[];
+  preVerifiedServicesCount: number;
+  coverageHash: string;
+  coverageRevision: number;
+  maskedCustomerPhone: string | null;
+  authorization: {
+    id: string;
+    status: "active" | "consumed" | "invalidated" | "reversed";
+    verificationMethod: "otp" | "manual_override";
+    reasonCode?: ManualOverrideReasonCode | null;
+    reasonText?: string | null;
+    authorizedAt: string;
+    consumedAt?: string | null;
+  } | null;
+  activeChallenge: {
+    id: string;
+    status: "pending" | "in_redemption" | "verified" | "exhausted" | "expired";
+    attempts: number;
+    attemptsRemaining: number;
+    maxAttempts: number;
+    dispatchStatus: "pending" | "queued" | "sent" | "delivered" | "failed";
+    deliveryError?: string | null;
+    expiresAt: string | null;
+    resendAvailableAt: string;
+    resendCount: number;
+  } | null;
+}
+
+export interface RequestInvoiceSubscriptionOtpResponse {
+  alreadyAuthorized: boolean;
+  authorization?: {
+    id: string;
+    verificationMethod: "otp" | "manual_override";
+    coverageHash: string;
+    authorizedAt: string;
+  };
+  challengeId?: string;
+  invoiceId?: string;
+  coverageHash?: string;
+  coverageRevision?: number;
+  maskedPhone?: string | null;
+  dispatchStatus?: "pending" | "queued" | "sent" | "delivered" | "failed";
+  expiresAt?: string;
+  expiresIn?: number;
+  resendAvailableAt?: string;
+  resendAfter?: number;
+  attemptsRemaining?: number;
+  maxAttempts?: number;
+}
+
+export interface VerifyInvoiceSubscriptionOtpPayload {
+  branchId?: string;
+  challengeId?: string | null;
+  otpCode: string;
+}
+
+export interface ManualOverrideInvoiceSubscriptionPayload {
+  branchId?: string;
+  reasonCode: ManualOverrideReasonCode;
+  reasonText?: string;
+}
+
+export interface FinalizeInvoicePayload {
+  branchId?: string;
+  notes?: string;
+  promoCode?: string;
+  campaignId?: string | null;
+  challengeId?: string | null;
+  authorizationId?: string | null;
+  otpCode?: string;
+  manualOverride?: {
+    reasonCode: ManualOverrideReasonCode;
+    reasonText?: string;
+  };
+}
+
 export interface Invoice {
   id: string;
   _id?: string;
@@ -217,6 +314,8 @@ export interface Invoice {
   discountTotal: number;
   grossPayable: number;
   subscriptionCoveredAmount: number;
+  coverageRevision?: number;
+  subscriptionVerification?: InvoiceSubscriptionVerificationSummary;
   appliedDiscounts?: AppliedDiscount[];
   coupon?: InvoiceCouponSnapshot | null;
   redeemLoyaltyPoints?: number;

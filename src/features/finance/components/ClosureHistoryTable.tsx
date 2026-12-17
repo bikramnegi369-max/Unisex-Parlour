@@ -61,7 +61,7 @@ export default function ClosureHistoryTable() {
     setSelectedClosure(null);
   };
 
-  const closures = data?.items || [];
+  const closures: DayClosure[] = data?.items || [];
   const pagination = data?.pagination;
 
   return (

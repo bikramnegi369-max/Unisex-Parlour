@@ -22,6 +22,7 @@ import {
 } from "./AppointmentStatusBadge";
 import { AppointmentReminderStatus } from "./AppointmentReminderStatus";
 import { useEmployees } from "@/features/employees/hooks/useEmployees";
+import type { Employee } from "@/features/employees/types/employee.types";
 import {
   filterEmployeesByContext,
   resolveEmployeeIsServiceProvider,
@@ -624,9 +625,9 @@ export function AppointmentCalendarView({
   }, [isAllBranches, currentBranchId]);
 
   const { data: employeesData } = useEmployees(employeeParams);
-  const employees = useMemo(
+  const employees = useMemo<Employee[]>(
     () =>
-      filterEmployeesByContext(
+      filterEmployeesByContext<Employee>(
         employeesData?.data || [],
         "appointment_calendar",
       ),

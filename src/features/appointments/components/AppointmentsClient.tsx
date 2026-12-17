@@ -133,9 +133,9 @@ export function AppointmentsClient() {
   }, [isAllBranchesSelected, currentBranchId]);
 
   const { data: employeesData } = useEmployees(employeeParams);
-  const employees = useMemo(
+  const employees = useMemo<Employee[]>(
     () =>
-      filterEmployeesByContext(
+      filterEmployeesByContext<Employee>(
         employeesData?.data || [],
         "appointment_booking",
       ),

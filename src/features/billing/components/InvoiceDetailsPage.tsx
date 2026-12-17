@@ -58,6 +58,7 @@ import { InvoicePaymentHistory } from "./InvoicePaymentHistory";
 import { PrintableInvoiceReceipt } from "./PrintableInvoiceReceipt";
 import { InvoiceCouponSection } from "./InvoiceCouponSection";
 import { ReturnItemsDialog } from "./ReturnItemsDialog";
+import { InvoiceSubscriptionVerificationModal } from "./InvoiceSubscriptionVerificationModal";
 import {
   downloadInvoicePdf,
   getWalkInFulfillmentStatus,
@@ -110,6 +111,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
   const [isRecordPaymentOpen, setIsRecordPaymentOpen] = useState(false);
   const [isRefundDialogOpen, setIsRefundDialogOpen] = useState(false);
   const [isFinalizeConfirmOpen, setIsFinalizeConfirmOpen] = useState(false);
+  const [isSubOtpVerifyOpen, setIsSubOtpVerifyOpen] = useState(false);
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [isAttributionDialogOpen, setIsAttributionDialogOpen] = useState(false);
@@ -598,9 +600,32 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
       setIsFinalizeConfirmOpen(false);
     } catch (err: unknown) {
       const axiosError = err as {
-        response?: { status?: number; data?: { message?: string } };
+        response?: {
+          status?: number;
+          data?: {
+            message?: string;
+            errorCode?: string;
+            errors?: { errorCode?: string };
+            details?: { errorCode?: string };
+          };
+        };
         message?: string;
       };
+
+      const errCode =
+        axiosError.response?.data?.errorCode ||
+        axiosError.response?.data?.errors?.errorCode ||
+        axiosError.response?.data?.details?.errorCode;
+
+      if (
+        errCode === "SUBSCRIPTION_OTP_REQUIRED" ||
+        errCode === "COVERAGE_CHANGED"
+      ) {
+        setIsFinalizeConfirmOpen(false);
+        await refetch();
+        setIsSubOtpVerifyOpen(true);
+        return;
+      }
 
       if (axiosError.response?.status === 409) {
         toast.error(
@@ -711,11 +736,21 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
 
                 <Button
                   size="sm"
-                  onClick={() => setIsFinalizeConfirmOpen(true)}
+                  onClick={() => {
+                    if (invoice.subscriptionVerification?.requiresVerification) {
+                      setIsSubOtpVerifyOpen(true);
+                    } else {
+                      setIsFinalizeConfirmOpen(true);
+                    }
+                  }}
                   className="text-xs h-9 px-4 gap-1.5 font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-xs cursor-pointer"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>Finalize Invoice</span>
+                  <span>
+                    {invoice.subscriptionVerification?.requiresVerification
+                      ? "Verify OTP & Finalize"
+                      : "Finalize Invoice"}
+                  </span>
                 </Button>
               </>
             )}
@@ -2085,6 +2120,19 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
         invoice={invoice}
         open={isReturnDialogOpen}
         onOpenChange={setIsReturnDialogOpen}
+      />
+
+      {/* Subscription OTP / Manual Override Authorization Modal */}
+      <InvoiceSubscriptionVerificationModal
+        invoice={invoice}
+        isOpen={isSubOtpVerifyOpen}
+        onClose={() => setIsSubOtpVerifyOpen(false)}
+        onFinalized={() => {
+          refetch();
+        }}
+        onCoverageRefresh={() => {
+          refetch();
+        }}
       />
 
       {/* Financial & Item-linked Refund Dialog */}

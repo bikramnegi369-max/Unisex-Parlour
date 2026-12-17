@@ -84,7 +84,7 @@ export function buildBasketAppointmentPayload(
       quantity: 1,
       isCoveredBySubscription: isCovered,
       appliedSubscriptionId: appliedSubId,
-      subscriptionOptOut: Boolean(s.subscriptionOptOut) || !isCovered,
+      subscriptionOptOut: Boolean(s.subscriptionOptOut),
       subscriptionCode: isCovered ? subCode : null,
       appliedCustomerMembershipId,
       membershipOptOut: Boolean(s.membershipOptOut),

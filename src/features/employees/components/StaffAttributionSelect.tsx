@@ -1,7 +1,7 @@
 "use client";
 
 import { useEmployees } from "../hooks/useEmployeeQueries";
-import type { StaffListContext } from "../types/employee.types";
+import type { Employee, StaffListContext } from "../types/employee.types";
 import { filterEmployeesByContext } from "../utils/staffContext";
 
 interface StaffAttributionSelectProps {
@@ -35,18 +35,20 @@ export function StaffAttributionSelect({
     },
     { enabled: hasSpecificBranch },
   );
-  const employees = filterEmployeesByContext(data?.data || [], context);
+  const employees = filterEmployeesByContext<Employee>(data?.data || [], context);
 
   if (compact) {
     return (
       <div className={`flex items-center gap-1.5 min-w-0 ${className}`}>
-        <span className="text-[10px] text-muted-foreground shrink-0 font-medium">{label}:</span>
+        <span className="text-[10px] text-muted-foreground shrink-0 font-medium">
+          {label}:
+        </span>
         <select
           aria-label={label}
           value={value || ""}
           onChange={(event) => onChange(event.target.value || null)}
           disabled={disabled || !hasSpecificBranch || isLoading || isError}
-          className="h-6 max-w-[170px] truncate rounded border border-input/60 bg-background px-1.5 text-[11px] text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring"
+          className="h-6 max-w-42.5 truncate rounded border border-input/60 bg-background px-1.5 text-[11px] text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring"
         >
           <option value="">
             {isLoading
@@ -93,7 +95,8 @@ export function StaffAttributionSelect({
         ))}
       </select>
       <span className="text-[10px] text-muted-foreground">
-        Optional while this earning category is disabled; never defaults to the cashier.
+        Optional while this earning category is disabled; never defaults to the
+        cashier.
       </span>
     </label>
   );

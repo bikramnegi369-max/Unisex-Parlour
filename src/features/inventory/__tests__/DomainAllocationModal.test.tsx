@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { DomainAllocationModal } from "./DomainAllocationModal";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { DomainAllocationModal } from "../components/DomainAllocationModal";
 import type { StockBalance } from "../types/inventory.types";
 
 const mocks = vi.hoisted(() => ({
@@ -64,11 +70,7 @@ describe("DomainAllocationModal retry idempotency", () => {
       .mockResolvedValueOnce({});
 
     render(
-      <DomainAllocationModal
-        isOpen
-        onClose={vi.fn()}
-        balance={balance}
-      />,
+      <DomainAllocationModal isOpen onClose={vi.fn()} balance={balance} />,
     );
 
     const [retailInput, consumablesInput] = screen.getAllByRole("spinbutton");
@@ -84,7 +86,9 @@ describe("DomainAllocationModal retry idempotency", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm Allocation" }));
     await waitFor(() => expect(mocks.allocateDomain).toHaveBeenCalledTimes(1));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Confirm Allocation" })).toBeEnabled(),
+      expect(
+        screen.getByRole("button", { name: "Confirm Allocation" }),
+      ).toBeEnabled(),
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Confirm Allocation" }));

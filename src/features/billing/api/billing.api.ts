@@ -22,6 +22,11 @@ import type {
   RefundUnusedMembershipPayload,
   InvoiceCouponSnapshot,
   InvoiceAttributionCorrectionPayload,
+  RequestInvoiceSubscriptionOtpResponse,
+  VerifyInvoiceSubscriptionOtpPayload,
+  ManualOverrideInvoiceSubscriptionPayload,
+  FinalizeInvoicePayload,
+  InvoiceSubscriptionVerificationSummary,
 } from "../types/billing.types";
 import { normalizeAppointment } from "@/features/appointments/api/appointments.api";
 import type { Appointment } from "@/features/appointments/types/appointment.types";
@@ -416,6 +421,12 @@ export const normalizeInvoice = (rawInput: Record<string, unknown>): Invoice => 
     discountTotal: rawDiscount,
     grossPayable: rawGross,
     subscriptionCoveredAmount: resolvedSubscriptionCovered,
+    coverageRevision:
+      typeof raw.coverageRevision === "number" ? raw.coverageRevision : 0,
+    subscriptionVerification:
+      (rawInput.subscriptionVerification as InvoiceSubscriptionVerificationSummary) ||
+      (raw.subscriptionVerification as InvoiceSubscriptionVerificationSummary) ||
+      undefined,
     appliedDiscounts: (() => {
       const topLevelDiscounts = Array.isArray(raw.appliedDiscounts)
         ? raw.appliedDiscounts.map(normalizeAppliedDiscount)
@@ -687,19 +698,113 @@ export async function correctInvoiceAttribution(
 }
 
 /**
+ * Request / resend OTP to authorize unverified subscription coverage on a draft invoice.
+ */
+export async function requestInvoiceSubscriptionOtp(
+  id: string,
+  branchId?: string
+): Promise<RequestInvoiceSubscriptionOtpResponse> {
+  const { data } = await apiClient.post<
+    ApiResponse<RequestInvoiceSubscriptionOtpResponse>
+  >(
+    `/billing/invoices/${id}/subscription-otp/request`,
+    branchId ? { branchId } : {},
+    {
+      branchScope: branchId ? { type: "branch", branchId } : "current",
+    }
+  );
+  return data.data;
+}
+
+/**
+ * Standalone OTP verification to create a durable invoice authorization prior to finalize.
+ */
+export async function verifyInvoiceSubscriptionOtp(
+  id: string,
+  payload: VerifyInvoiceSubscriptionOtpPayload
+): Promise<{
+  authorizationId: string;
+  invoiceId: string;
+  coverageHash: string;
+  coverageRevision: number;
+  verificationMethod: "otp";
+  authorizedAt: string;
+}> {
+  const { data } = await apiClient.post<
+    ApiResponse<{
+      authorizationId: string;
+      invoiceId: string;
+      coverageHash: string;
+      coverageRevision: number;
+      verificationMethod: "otp";
+      authorizedAt: string;
+    }>
+  >(`/billing/invoices/${id}/subscription-otp/verify`, payload, {
+    branchScope: payload.branchId
+      ? { type: "branch", branchId: payload.branchId }
+      : "current",
+  });
+  return data.data;
+}
+
+/**
+ * Permission-gated manual OTP override on a draft invoice.
+ */
+export async function applyInvoiceManualOverride(
+  id: string,
+  payload: ManualOverrideInvoiceSubscriptionPayload
+): Promise<{
+  authorizationId: string;
+  invoiceId: string;
+  coverageHash: string;
+  coverageRevision: number;
+  verificationMethod: "manual_override";
+  reasonCode: string;
+  reasonText: string;
+  authorizedAt: string;
+}> {
+  const { data } = await apiClient.post<
+    ApiResponse<{
+      authorizationId: string;
+      invoiceId: string;
+      coverageHash: string;
+      coverageRevision: number;
+      verificationMethod: "manual_override";
+      reasonCode: string;
+      reasonText: string;
+      authorizedAt: string;
+    }>
+  >(`/billing/invoices/${id}/subscription-otp/manual-override`, payload, {
+    branchScope: payload.branchId
+      ? { type: "branch", branchId: payload.branchId }
+      : "current",
+  });
+  return data.data;
+}
+
+/**
  * Finalize an invoice. Financial figures become immutable.
  */
 export async function finalizeInvoice(
   id: string,
-  branchId?: string
+  optionsOrBranchId?: string | FinalizeInvoicePayload
 ): Promise<Invoice> {
+  const isStringBranch = typeof optionsOrBranchId === "string";
+  const branchId = isStringBranch
+    ? optionsOrBranchId
+    : optionsOrBranchId?.branchId;
+  const body: Record<string, unknown> = isStringBranch
+    ? {}
+    : { ...(optionsOrBranchId || {}) };
+  if (!isStringBranch && body.branchId === undefined) {
+    delete body.branchId;
+  }
+
   const { data } = await apiClient.post<ApiResponse<Record<string, unknown>>>(
     `/billing/invoices/${id}/finalize`,
-    {},
+    body,
     {
-      branchScope: branchId
-        ? { type: "branch", branchId }
-        : "current",
+      branchScope: branchId ? { type: "branch", branchId } : "current",
     }
   );
 

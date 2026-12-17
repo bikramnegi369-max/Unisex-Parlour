@@ -62,9 +62,9 @@ export function AssignStaffDialog({
 
   const { data: employeesData, isLoading: isLoadingEmployees } =
     useEmployees(employeeParams);
-  const employees = useMemo(
+  const employees = useMemo<Employee[]>(
     () =>
-      filterEmployeesByContext(
+      filterEmployeesByContext<Employee>(
         employeesData?.data || [],
         "appointment_booking",
       ),

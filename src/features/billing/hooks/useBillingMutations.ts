@@ -5,6 +5,9 @@ import {
   updateDraftInvoice,
   correctInvoiceAttribution,
   finalizeInvoice,
+  requestInvoiceSubscriptionOtp,
+  verifyInvoiceSubscriptionOtp,
+  applyInvoiceManualOverride,
   cancelInvoice,
   recordPayment,
   voidPayment,
@@ -29,6 +32,9 @@ import type {
   ReturnInvoiceItemsPayload,
   RefundUnusedMembershipPayload,
   InvoiceAttributionCorrectionPayload,
+  FinalizeInvoicePayload,
+  VerifyInvoiceSubscriptionOtpPayload,
+  ManualOverrideInvoiceSubscriptionPayload,
 } from "../types/billing.types";
 
 export function useCreateInvoice() {
@@ -136,14 +142,85 @@ export function useConfirmWalkInServiceFulfillment() {
   });
 }
 
+export function useRequestInvoiceSubscriptionOtp() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, branchId }: { id: string; branchId?: string }) =>
+      requestInvoiceSubscriptionOtp(id, branchId),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({
+        predicate: (query) =>
+          query.queryKey[0] === "invoice" &&
+          (query.queryKey.includes(variables.id) ||
+            query.queryKey.some(
+              (k) => Array.isArray(k) && k.includes(variables.id)
+            )),
+      });
+    },
+  });
+}
+
+export function useVerifyInvoiceSubscriptionOtp() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: VerifyInvoiceSubscriptionOtpPayload;
+    }) => verifyInvoiceSubscriptionOtp(id, payload),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({
+        predicate: (query) =>
+          query.queryKey[0] === "invoice" &&
+          (query.queryKey.includes(variables.id) ||
+            query.queryKey.some(
+              (k) => Array.isArray(k) && k.includes(variables.id)
+            )),
+      });
+    },
+  });
+}
+
+export function useApplyInvoiceManualOverride() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: ManualOverrideInvoiceSubscriptionPayload;
+    }) => applyInvoiceManualOverride(id, payload),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({
+        predicate: (query) =>
+          query.queryKey[0] === "invoice" &&
+          (query.queryKey.includes(variables.id) ||
+            query.queryKey.some(
+              (k) => Array.isArray(k) && k.includes(variables.id)
+            )),
+      });
+    },
+  });
+}
+
 export function useFinalizeInvoice() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (args: string | { id: string; branchId?: string }) => {
-      const id = typeof args === "string" ? args : args.id;
-      const branchId = typeof args === "object" ? args.branchId : undefined;
-      return finalizeInvoice(id, branchId);
+    mutationFn: (
+      args: string | ({ id: string } & FinalizeInvoicePayload)
+    ) => {
+      if (typeof args === "string") {
+        return finalizeInvoice(args);
+      }
+      const { id, ...rest } = args;
+      return finalizeInvoice(id, rest);
     },
     onSuccess: (_data, args) => {
       const id = typeof args === "string" ? args : args.id;

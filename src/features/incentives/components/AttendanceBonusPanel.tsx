@@ -9,7 +9,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { incentivesApi } from "../api/incentives.api";
-import type { AttendanceIncentiveEvaluation } from "../types/incentives.types";
+import type {
+  AttendanceIncentiveEvaluation,
+  IncentiveScheme,
+} from "../types/incentives.types";
 
 interface AttendanceBonusPanelProps {
   branchId: string | null;
@@ -124,7 +127,7 @@ export const AttendanceBonusPanel: React.FC<AttendanceBonusPanelProps> = ({
                 }}
               >
                 <option value="">Select active attendance scheme</option>
-                {schemes.map((scheme) => (
+                {schemes.map((scheme: IncentiveScheme) => (
                   <option key={scheme.id} value={scheme.id}>{scheme.name}</option>
                 ))}
               </Select>

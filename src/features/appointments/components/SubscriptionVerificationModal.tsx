@@ -12,9 +12,20 @@ import {
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { hasPermission } from "@/lib/permissions";
 import { toast } from "sonner";
-import { ShieldCheck, KeyRound, Loader2, RefreshCw, AlertCircle } from "lucide-react";
+import {
+  ShieldCheck,
+  ShieldAlert,
+  KeyRound,
+  Loader2,
+  RefreshCw,
+  AlertCircle,
+  Lock,
+} from "lucide-react";
 import { getUnredeemedSubscriptionServices } from "../utils/appointmentSubscription";
-import type { Appointment } from "../types/appointment.types";
+import type {
+  Appointment,
+  AppointmentManualOverrideReasonCode,
+} from "../types/appointment.types";
 
 export interface SubscriptionVerificationModalProps {
   appointment: Appointment | null;
@@ -23,7 +34,19 @@ export interface SubscriptionVerificationModalProps {
   onSuccess?: () => void;
 }
 
-type VerificationStep = "prompt" | "otp";
+type VerificationStep = "prompt" | "otp" | "manual_override";
+
+const MANUAL_OVERRIDE_REASONS: Array<{
+  code: AppointmentManualOverrideReasonCode;
+  label: string;
+}> = [
+  { code: "sms_delayed", label: "SMS delayed or not delivered in time" },
+  { code: "sms_delivery_failed", label: "SMS gateway delivery failed" },
+  { code: "customer_no_phone", label: "Customer does not have phone accessible" },
+  { code: "customer_unable_to_verify", label: "Customer unable to verify OTP" },
+  { code: "otp_attempts_exhausted", label: "OTP attempts exhausted" },
+  { code: "operational_exception", label: "Operational exception (explain below)" },
+];
 
 export function SubscriptionVerificationModal({
   appointment,
@@ -35,6 +58,12 @@ export function SubscriptionVerificationModal({
   const [step, setStep] = useState<VerificationStep>("prompt");
   const [otp, setOtp] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [smsFailed, setSmsFailed] = useState(false);
+  const [otpExhausted, setOtpExhausted] = useState(false);
+  const [reasonCode, setReasonCode] =
+    useState<AppointmentManualOverrideReasonCode>("sms_delayed");
+  const [reasonText, setReasonText] = useState("");
+  const submitLockRef = useRef(false);
 
   // Dynamic countdown states and timestamp-based deadlines
   const [expiresIn, setExpiresIn] = useState<number>(0);
@@ -52,10 +81,15 @@ export function SubscriptionVerificationModal({
       setStep("prompt");
       setOtp("");
       setErrorMessage(null);
+      setSmsFailed(false);
+      setOtpExhausted(false);
+      setReasonCode("sms_delayed");
+      setReasonText("");
       setExpiresIn(0);
       setResendAfter(0);
       setExpiryDeadline(null);
       setResendDeadline(null);
+      submitLockRef.current = false;
     }
     prevIsOpenRef.current = isOpen;
   }, [isOpen]);
@@ -117,6 +151,8 @@ export function SubscriptionVerificationModal({
   const canUpdateStatus = hasPermission(user, "appointments.update_status");
   const canRedeemSubscription = hasPermission(user, "subscriptions.redeem");
   const hasPermissions = canUpdateStatus && canRedeemSubscription;
+  const canManualOverride =
+    hasPermissions && hasPermission(user, "subscriptions.otp_manual_override");
 
   // Unredeemed subscription services
   const subscriptionServices = getUnredeemedSubscriptionServices(appointment);
@@ -124,7 +160,28 @@ export function SubscriptionVerificationModal({
   const customerPhone = appointment.customer?.phone;
   const maskedPhone = maskPhoneNumber(customerPhone);
 
+  const openManualOverride = (
+    suggested?: AppointmentManualOverrideReasonCode,
+  ) => {
+    if (!canManualOverride) return;
+    if (suggested) {
+      setReasonCode(suggested);
+    } else if (!customerPhone) {
+      setReasonCode("customer_no_phone");
+    } else if (smsFailed) {
+      setReasonCode("sms_delivery_failed");
+    } else if (otpExhausted) {
+      setReasonCode("otp_attempts_exhausted");
+    } else {
+      setReasonCode("sms_delayed");
+    }
+    setErrorMessage(null);
+    setStep("manual_override");
+  };
+
   const handleSendOtp = async () => {
+    if (submitLockRef.current) return;
+
     if (appointment.status !== "in_progress") {
       const msg = "Subscription-covered appointments must be In Progress before verification codes can be sent.";
       setErrorMessage(msg);
@@ -146,6 +203,7 @@ export function SubscriptionVerificationModal({
     }
 
     setErrorMessage(null);
+    submitLockRef.current = true;
 
     try {
       const res = await requestOtpMutation.mutateAsync({
@@ -158,6 +216,8 @@ export function SubscriptionVerificationModal({
       setResendDeadline(now + res.data.resendAfter * 1000);
       setExpiresIn(res.data.expiresIn);
       setResendAfter(res.data.resendAfter);
+      setSmsFailed(false);
+      setOtpExhausted(false);
       setStep("otp");
       setOtp("");
       toast.success(res.message || "Verification code sent to customer phone.");
@@ -174,25 +234,36 @@ export function SubscriptionVerificationModal({
       } else if (status === 404) {
         setErrorMessage("Customer phone number or active appointment not found.");
         toast.error("Customer phone number or active appointment not found.");
+      } else if (status === 400 && backendMsg?.toLowerCase().includes("phone")) {
+        setErrorMessage(backendMsg);
+        toast.error(backendMsg);
       } else if (status === 409) {
         setErrorMessage(
           backendMsg || "Appointment status has changed or is no longer in progress."
         );
         toast.error(backendMsg || "Appointment is no longer in progress.");
       } else if (status === 429) {
+        if (backendMsg?.toLowerCase().includes("attempt") || backendMsg?.toLowerCase().includes("exhaust")) {
+          setOtpExhausted(true);
+        }
         setErrorMessage(
           backendMsg || "Please wait for the cooldown before requesting another verification code."
         );
         toast.error("Please wait before requesting another code.");
       } else {
+        setSmsFailed(true);
         const fallback = backendMsg || "Failed to send verification code. Please check your connection and try again.";
         setErrorMessage(fallback);
         toast.error(fallback);
       }
+    } finally {
+      submitLockRef.current = false;
     }
   };
 
   const handleVerifyAndComplete = async (codeToVerify?: string) => {
+    if (submitLockRef.current) return;
+
     const code = (codeToVerify || otp).trim();
     if (!appointment.branchId || appointment.branchId === "all") {
       setErrorMessage("Authoritative branch ID is required.");
@@ -210,6 +281,7 @@ export function SubscriptionVerificationModal({
     }
 
     setErrorMessage(null);
+    submitLockRef.current = true;
 
     try {
       await completeMutation.mutateAsync({
@@ -235,11 +307,28 @@ export function SubscriptionVerificationModal({
       if (status === 400 || status === 422) {
         if (backendMsg.includes("expire")) {
           setErrorMessage("The verification code has expired. Please request a new code.");
-        } else if (backendMsg.includes("attempt") || backendMsg.includes("maximum") || backendMsg.includes("limit")) {
-          setErrorMessage("Maximum verification attempts reached. Please request a new verification code.");
+        } else if (
+          backendMsg.includes("0 attempt") ||
+          backendMsg.includes("attempt") ||
+          backendMsg.includes("maximum") ||
+          backendMsg.includes("limit") ||
+          backendMsg.includes("exhaust")
+        ) {
+          if (backendMsg.includes("0 attempt") || backendMsg.includes("maximum") || backendMsg.includes("exhaust") || backendMsg.includes("too many")) {
+            setOtpExhausted(true);
+            setErrorMessage("Maximum verification attempts reached. Please request a new verification code or use manual override if authorized.");
+          } else {
+            setErrorMessage(
+              axiosError.response?.data?.message ||
+                "That code is incorrect. Please check the code and try again.",
+            );
+          }
         } else {
           setErrorMessage("That code is incorrect. Please check the code and try again.");
         }
+      } else if (status === 429) {
+        setOtpExhausted(true);
+        setErrorMessage("Maximum verification attempts reached. Please request a new verification code.");
       } else if (status === 403) {
         setErrorMessage("You do not have permission to complete subscription appointments.");
       } else if (status === 409) {
@@ -254,6 +343,69 @@ export function SubscriptionVerificationModal({
             "Unable to verify customer code right now. Please try again or request a new code."
         );
       }
+    } finally {
+      submitLockRef.current = false;
+    }
+  };
+
+  const handleManualOverrideComplete = async () => {
+    if (submitLockRef.current || !canManualOverride) return;
+
+    if (appointment.status !== "in_progress") {
+      setErrorMessage("Subscription-covered appointments must be In Progress before manual override.");
+      return;
+    }
+    if (!appointment.branchId || appointment.branchId === "all") {
+      setErrorMessage("Authoritative branch ID is required.");
+      return;
+    }
+    if (reasonCode === "operational_exception" && reasonText.trim().length < 5) {
+      setErrorMessage("Please provide an explanation (at least 5 characters) for an operational exception.");
+      return;
+    }
+
+    setErrorMessage(null);
+    submitLockRef.current = true;
+
+    try {
+      await completeMutation.mutateAsync({
+        id: appointment.id,
+        payload: {
+          branchId: appointment.branchId,
+          manualOverride: {
+            reasonCode,
+            ...(reasonText.trim() ? { reasonText: reasonText.trim() } : {}),
+          },
+        },
+      });
+
+      toast.success("Appointment completed (Manual Override)", {
+        description: "Subscription service usage and override audit log have been recorded.",
+      });
+      onSuccess?.();
+      onClose();
+    } catch (err: unknown) {
+      const axiosError = err as {
+        response?: { status?: number; data?: { message?: string } };
+      };
+      const status = axiosError.response?.status;
+      const backendMsg = axiosError.response?.data?.message;
+
+      if (status === 403) {
+        setErrorMessage(
+          backendMsg || "You do not have permission (subscriptions.otp_manual_override) to override OTP verification.",
+        );
+      } else if (status === 409) {
+        setErrorMessage(
+          backendMsg || "Appointment status or entitlement conflict occurred. Please refresh the appointment.",
+        );
+      } else {
+        setErrorMessage(
+          backendMsg || "Unable to complete manual override right now. Please try again.",
+        );
+      }
+    } finally {
+      submitLockRef.current = false;
     }
   };
 
@@ -264,6 +416,12 @@ export function SubscriptionVerificationModal({
   };
 
   const isPending = requestOtpMutation.isPending || completeMutation.isPending;
+  const dialogTitle =
+    step === "prompt"
+      ? "Customer verification required"
+      : step === "manual_override"
+        ? "Manual OTP override"
+        : "Verify customer";
 
   return (
     <Dialog
@@ -271,7 +429,7 @@ export function SubscriptionVerificationModal({
       onClose={() => {
         if (!isPending) onClose();
       }}
-      title={step === "prompt" ? "Customer verification required" : "Verify customer"}
+      title={dialogTitle}
     >
       <div className="space-y-4 text-left">
         {step === "prompt" ? (
@@ -322,6 +480,32 @@ export function SubscriptionVerificationModal({
               </div>
             )}
 
+            {canManualOverride && appointment.status === "in_progress" && (
+              <div
+                className={`p-2.5 rounded-lg border text-xs flex items-center justify-between gap-2 ${
+                  !customerPhone || smsFailed
+                    ? "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                    : "border-border bg-muted/40 text-muted-foreground"
+                }`}
+              >
+                <span className="leading-snug">
+                  {!customerPhone
+                    ? "No registered phone number on file."
+                    : smsFailed
+                      ? "SMS dispatch failed. You may authorize manually."
+                      : "Customer unable to receive OTP?"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => openManualOverride()}
+                  disabled={isPending}
+                  className="shrink-0 font-semibold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
+                >
+                  Manual OTP override
+                </button>
+              </div>
+            )}
+
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
               <Button
                 type="button"
@@ -347,7 +531,7 @@ export function SubscriptionVerificationModal({
               </Button>
             </div>
           </>
-        ) : (
+        ) : step === "otp" ? (
           <>
             <div className="space-y-1 text-xs">
               <p className="text-muted-foreground">
@@ -411,6 +595,40 @@ export function SubscriptionVerificationModal({
               </div>
             )}
 
+            {canManualOverride && (
+              <div
+                className={`p-2.5 rounded-lg border text-xs flex items-center justify-between gap-2 ${
+                  otpExhausted || smsFailed || expiresIn === 0
+                    ? "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                    : "border-border bg-muted/40 text-muted-foreground"
+                }`}
+              >
+                <span className="leading-snug">
+                  {otpExhausted
+                    ? "OTP attempts exhausted. Authorized staff can override."
+                    : smsFailed
+                      ? "SMS dispatch issue. Authorized staff can override."
+                      : "SMS delayed or customer unable to verify?"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    openManualOverride(
+                      otpExhausted
+                        ? "otp_attempts_exhausted"
+                        : smsFailed
+                          ? "sms_delivery_failed"
+                          : "sms_delayed",
+                    )
+                  }
+                  disabled={isPending}
+                  className="shrink-0 font-semibold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
+                >
+                  Manual OTP override
+                </button>
+              </div>
+            )}
+
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
               <Button
                 type="button"
@@ -438,6 +656,133 @@ export function SubscriptionVerificationModal({
                   "Verify & Complete"
                 )}
               </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex items-start gap-3 p-3 bg-amber-500/10 rounded-xl border border-amber-500/30">
+              <ShieldAlert className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="space-y-1 text-xs">
+                <p className="font-semibold text-foreground flex items-center gap-1.5">
+                  Manual OTP Override
+                  <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
+                    <Lock className="h-2.5 w-2.5" />
+                    subscriptions.otp_manual_override
+                  </span>
+                </p>
+                <p className="text-muted-foreground leading-relaxed">
+                  Authorizes consumption strictly for the {subscriptionServices.length} covered service(s) on this appointment. Your user ID, role, reason, and timestamp will be recorded in the audit log.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="apt-override-reason-code"
+                className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block"
+              >
+                Override Reason
+              </label>
+              <select
+                id="apt-override-reason-code"
+                value={reasonCode}
+                disabled={isPending}
+                onChange={(e) => {
+                  setReasonCode(e.target.value as AppointmentManualOverrideReasonCode);
+                  setErrorMessage(null);
+                }}
+                className="w-full rounded-lg border border-input bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                {MANUAL_OVERRIDE_REASONS.map((r) => (
+                  <option key={r.code} value={r.code}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="apt-override-reason-text"
+                className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block"
+              >
+                {reasonCode === "operational_exception"
+                  ? "Explanation (Required, min 5 chars)"
+                  : "Additional Notes (Optional)"}
+              </label>
+              <textarea
+                id="apt-override-reason-text"
+                rows={2}
+                value={reasonText}
+                disabled={isPending}
+                maxLength={500}
+                onChange={(e) => {
+                  setReasonText(e.target.value);
+                  setErrorMessage(null);
+                }}
+                placeholder={
+                  reasonCode === "operational_exception"
+                    ? "Describe why OTP verification is being manually overridden..."
+                    : "Optional context for the audit log..."
+                }
+                className="w-full rounded-lg border border-input bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
+              />
+            </div>
+
+            {errorMessage && (
+              <div className="p-2.5 rounded-lg border border-destructive/30 bg-destructive/10 text-destructive text-xs flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span className="leading-snug">{errorMessage}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2 pt-3 border-t border-border">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setErrorMessage(null);
+                  setStep(expiryDeadline ? "otp" : "prompt");
+                }}
+                disabled={isPending}
+                className="text-xs"
+              >
+                Back to OTP
+              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onClose}
+                  disabled={isPending}
+                  className="text-xs"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleManualOverrideComplete}
+                  disabled={
+                    isPending ||
+                    !canManualOverride ||
+                    (reasonCode === "operational_exception" &&
+                      reasonText.trim().length < 5)
+                  }
+                  className="text-xs gap-1.5 bg-amber-600 hover:bg-amber-700 text-white"
+                >
+                  {completeMutation.isPending ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Completing...
+                    </>
+                  ) : (
+                    "Override & Complete"
+                  )}
+                </Button>
+              </div>
             </div>
           </>
         )}

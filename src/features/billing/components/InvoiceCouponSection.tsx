@@ -2,12 +2,23 @@
 
 import React, { useState } from "react";
 import { toast } from "sonner";
-import { Ticket, Tag, Trash2, CheckCircle2, AlertCircle, Loader2, Plus } from "lucide-react";
+import {
+  Ticket,
+  Tag,
+  Trash2,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  Plus,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/lib/formatters";
-import { useApplyCouponToInvoice, useRemoveCouponFromInvoice } from "../hooks/useBillingMutations";
+import {
+  useApplyCouponToInvoice,
+  useRemoveCouponFromInvoice,
+} from "../hooks/useBillingMutations";
 import type { Invoice } from "../types/billing.types";
 
 interface InvoiceCouponSectionProps {
@@ -44,7 +55,9 @@ export function InvoiceCouponSection({
         code: trimmedCode,
         branchId: targetBranchId,
       });
-      toast.success(`Coupon ${trimmedCode.toUpperCase()} applied successfully.`);
+      toast.success(
+        `Coupon ${trimmedCode.toUpperCase()} applied successfully.`,
+      );
       setCouponCode("");
     } catch (err: unknown) {
       const axiosError = err as {
@@ -151,9 +164,11 @@ export function InvoiceCouponSection({
                   {appliedCoupon.codeUpper || appliedCoupon.code}
                 </span>
                 <span className="text-[11px] text-muted-foreground">
-                  ({appliedCoupon.discountType === "percentage"
+                  (
+                  {appliedCoupon.discountType === "percentage"
                     ? `${appliedCoupon.discountValue}% OFF`
-                    : `${formatCurrency(appliedCoupon.discountValue)} OFF`})
+                    : `${formatCurrency(appliedCoupon.discountValue)} OFF`}
+                  )
                 </span>
               </div>
               <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -162,7 +177,7 @@ export function InvoiceCouponSection({
             </div>
           </div>
 
-          <div className="text-left sm:text-right pl-12 sm:pl-0 sm:border-l sm:border-border/60 sm:pl-4">
+          <div className="text-left sm:text-right pl-12 sm:border-l sm:border-border/60 sm:pl-4">
             <span className="text-[10px] uppercase font-semibold text-muted-foreground block tracking-wider">
               Coupon Deduction
             </span>
@@ -264,4 +279,3 @@ export function InvoiceCouponSection({
     </div>
   );
 }
-

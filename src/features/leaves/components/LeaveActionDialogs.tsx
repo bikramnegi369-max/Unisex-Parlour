@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, RefreshCw } from "lucide-react";
 import { useLeaveConflicts } from "../hooks/useLeaves";
 import type { LeaveApiScope } from "../api/leaves.api";
-import type { Leave } from "../types/leaves.types";
+import type { Leave, LeaveConflictAppointment } from "../types/leaves.types";
 
 interface ActionDialogProps {
   isOpen: boolean;
@@ -111,7 +111,7 @@ export function ApproveLeaveDialog({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/30">
-                  {conflicts.map((c) => (
+                  {conflicts.map((c: LeaveConflictAppointment) => (
                     <tr key={c.id} className="hover:bg-muted/20">
                       <td className="p-2 font-mono font-medium">{c.appointmentCode}</td>
                       <td className="p-2 font-medium">{c.customerName}</td>

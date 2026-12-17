@@ -16,6 +16,7 @@ export const SUBSCRIPTIONS_CONFIG = {
     sell: "subscriptions.sell",
     configure: "subscriptions.configure",
     redeem: "subscriptions.redeem",
+    otpManualOverride: "subscriptions.otp_manual_override",
   },
   labels: {
     singular: "Subscription",
