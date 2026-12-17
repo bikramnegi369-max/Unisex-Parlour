@@ -482,6 +482,10 @@ export const normalizeInvoice = (rawInput: Record<string, unknown>): Invoice => 
     customer,
     appointment,
     branch,
+    branding:
+      (rawInput.branding as Invoice["branding"]) ||
+      (raw.branding as Invoice["branding"]) ||
+      undefined,
   };
 };
 

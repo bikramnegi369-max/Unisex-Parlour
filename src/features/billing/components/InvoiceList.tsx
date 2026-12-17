@@ -13,8 +13,9 @@ import { ErrorState } from "@/components/ui/error-state";
 import { PageHeaderBanner } from "@/components/ui/page-header-banner";
 import { SyncButton } from "@/components/ui/sync-button";
 import { useBranchContext } from "@/hooks/useBranchContext";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { hasPermission } from "@/lib/permissions";
 import { useDebounce } from "@/hooks/useDebounce";
-import { useOrganizationSettings } from "@/features/settings/hooks/useSettings";
 import { formatCurrency } from "@/lib/formatters";
 import { useInvoices, useCheckoutQueue } from "../hooks/useBillingQueries";
 import {
@@ -56,11 +57,6 @@ export function InvoiceList() {
     useBranchContext();
 
   // Resolve salon name from organization settings (displayName falls back to org name)
-  const { data: orgSettings } = useOrganizationSettings();
-  const salonName =
-    orgSettings?.profile?.displayName ||
-    orgSettings?.organization?.name?.trim() ||
-    undefined;
 
   // Read URL search parameters
   const pageParam = searchParams.get("page");
@@ -365,14 +361,17 @@ export function InvoiceList() {
     Payment[]
   >([]);
 
+  const { user } = useAuth();
+  const canViewPayments = hasPermission(user, "payments.view");
+
   const handlePrintReceipt = useCallback(async (inv: Invoice) => {
     const [fullInvoice, payments] = await Promise.all([
       getInvoice(inv.id),
-      getInvoicePayments(inv.id),
+      canViewPayments ? getInvoicePayments(inv.id) : Promise.resolve([]),
     ]);
     setReceiptInvoiceToPrint(fullInvoice);
     setReceiptPaymentsToPrint(payments);
-  }, []);
+  }, [canViewPayments]);
 
   // Print only after React has committed the receipt to the DOM so the
   // print dialog never captures stale or empty receipt data.
@@ -742,7 +741,11 @@ export function InvoiceList() {
       {receiptInvoiceToPrint && (
         <PrintableInvoiceReceipt
           invoice={receiptInvoiceToPrint}
-          salonName={salonName}
+          salonName={
+            receiptInvoiceToPrint.branding?.organization?.displayName ||
+            receiptInvoiceToPrint.branding?.organization?.name?.trim() ||
+            undefined
+          }
           branchName={getBranchName(receiptInvoiceToPrint.branchId)}
           payments={receiptPaymentsToPrint}
           totalRefunded={receiptPaymentsToPrint

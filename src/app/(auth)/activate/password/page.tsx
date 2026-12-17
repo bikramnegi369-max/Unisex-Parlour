@@ -32,10 +32,11 @@ import {
   passwordSchema,
   type PasswordFormValues,
 } from "@/features/auth/schemas/auth.schema";
+import ActivationGuard from "@/components/layout/ActivationGuard";
 
 export { passwordSchema, type PasswordFormValues };
 
-export default function PasswordPage() {
+function PasswordSetupContent() {
   const { activateChangePassword, isActivatingChangePassword, user } = useAuth();
   const [passwordChangeToken] = useState<string | null>(() =>
     getPasswordChangeToken(),
@@ -44,14 +45,7 @@ export default function PasswordPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
-  const isCheckingToken = !passwordChangeToken;
   const router = useRouter();
-
-  useEffect(() => {
-    if (!passwordChangeToken) {
-      router.replace("/login");
-    }
-  }, [passwordChangeToken, router]);
 
   useEffect(() => {
     if (!isSuccess) return;
@@ -119,14 +113,6 @@ export default function PasswordPage() {
       }
     }
   };
-
-  if (isCheckingToken) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-      </div>
-    );
-  }
 
   if (isSuccess) {
     return (
@@ -332,5 +318,13 @@ export default function PasswordPage() {
         </Card>
       </div>
     </div>
+  );
+}
+
+export default function PasswordPage() {
+  return (
+    <ActivationGuard stage="password">
+      <PasswordSetupContent />
+    </ActivationGuard>
   );
 }

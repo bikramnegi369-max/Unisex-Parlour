@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { OtpInput } from "@/features/auth/components/OtpInput";
+import ActivationGuard from "@/components/layout/ActivationGuard";
 import {
   getActivationToken,
   clearActivationToken,
@@ -27,13 +28,12 @@ import {
 } from "@/features/auth/utils/activation-storage";
 import { verifyOtpSchema } from "@/features/auth/schemas/auth.schema";
 
-export default function OtpPage() {
+function OtpVerificationContent() {
   const { sendOtp, isSendingOtp, verifyOtp, isVerifyingOtp } = useAuth();
   const [activationToken] = useState<string | null>(() => getActivationToken());
   const [otp, setOtp] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
-  const isCheckingToken = !activationToken;
 
   // Timers dynamically initialized from backend response
   const [resendCooldown, setResendCooldown] = useState<number>(0);
@@ -82,14 +82,6 @@ export default function OtpPage() {
     },
     [activationToken, sendOtp, router],
   );
-
-  // Check token existence
-  useEffect(() => {
-    const token = getActivationToken();
-    if (!token) {
-      router.replace("/login");
-    }
-  }, [router]);
 
   // One-time auto-send guard for initial load
   useEffect(() => {
@@ -150,14 +142,6 @@ export default function OtpPage() {
     const secs = seconds % 60;
     return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
-
-  if (isCheckingToken) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-      </div>
-    );
-  }
 
   return (
     <div className="relative flex min-h-screen items-center justify-center bg-background px-4 py-12 sm:px-6 lg:px-8 overflow-hidden">
@@ -268,5 +252,13 @@ export default function OtpPage() {
         </Card>
       </div>
     </div>
+  );
+}
+
+export default function OtpPage() {
+  return (
+    <ActivationGuard stage="otp">
+      <OtpVerificationContent />
+    </ActivationGuard>
   );
 }

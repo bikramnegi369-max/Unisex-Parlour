@@ -236,6 +236,25 @@ export interface Invoice {
   customer?: InvoiceCustomerSummary;
   appointment?: InvoiceAppointmentSummary;
   branch?: InvoiceBranchSummary;
+  branding?: InvoiceBranding;
+}
+
+export interface InvoiceBranding {
+  organization?: {
+    name?: string | null;
+    displayName?: string | null;
+    logo?: string | null;
+    address?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    website?: string | null;
+  };
+  branch?: {
+    name?: string | null;
+    address?: string | null;
+    phone?: string | null;
+    timezone?: string | null;
+  };
 }
 
 export interface PaymentRecord {

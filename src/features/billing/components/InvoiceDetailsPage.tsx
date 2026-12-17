@@ -32,7 +32,6 @@ import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBranchContext } from "@/hooks/useBranchContext";
-import { useOrganizationSettings } from "@/features/settings/hooks/useSettings";
 import { hasPermission } from "@/lib/permissions";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/formatters";
 import { useInvoice, useInvoicePayments } from "../hooks/useBillingQueries";
@@ -92,11 +91,10 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
   const { user } = useAuth();
   const { getBranchName } = useBranchContext();
 
-  // Resolve salon name from organization settings (displayName falls back to org name)
-  const { data: orgSettings } = useOrganizationSettings();
+  const { data: invoice, isLoading, isError, refetch } = useInvoice(id);
   const salonName =
-    orgSettings?.profile?.displayName ||
-    orgSettings?.organization?.name?.trim() ||
+    invoice?.branding?.organization?.displayName ||
+    invoice?.branding?.organization?.name?.trim() ||
     undefined;
 
   const [isEditDraftOpen, setIsEditDraftOpen] = useState(false);
@@ -130,7 +128,6 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
   const [isReturnDialogOpen, setIsReturnDialogOpen] = useState(false);
 
   const queryClient = useQueryClient();
-  const { data: invoice, isLoading, isError, refetch } = useInvoice(id);
   const { data: payments = [] } = useInvoicePayments(id);
   const { data: refundContext } = useQuery({
     queryKey: ["invoice-refund-context", id],

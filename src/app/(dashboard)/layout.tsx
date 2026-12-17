@@ -6,6 +6,7 @@ import Header from "@/components/layout/Header";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import AuthGuard from "@/components/layout/AuthGuard";
 import RoutePermissionGuard from "@/components/layout/RoutePermissionGuard";
+import ErrorBoundary from "@/components/errors/ErrorBoundary";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
 import { setSidebarOpen, setTheme } from "@/store/slices/uiSlice";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -91,16 +92,22 @@ function DashboardShell({
           }`}
         >
           <RoutePermissionGuard>
-            {isFullBleedWorkspace ? (
-              <div className="h-full w-full overflow-hidden flex flex-col">
-                {children}
-              </div>
-            ) : (
-              <div className="max-w-7xl mx-auto flex flex-col min-h-full">
-                <Breadcrumbs />
-                <div className="flex-1 pb-8">{children}</div>
-              </div>
-            )}
+            <ErrorBoundary
+              boundaryName="DashboardContent"
+              variant="shell"
+              resetKeys={[pathname]}
+            >
+              {isFullBleedWorkspace ? (
+                <div className="h-full w-full overflow-hidden flex flex-col">
+                  {children}
+                </div>
+              ) : (
+                <div className="max-w-7xl mx-auto flex flex-col min-h-full">
+                  <Breadcrumbs />
+                  <div className="flex-1 pb-8">{children}</div>
+                </div>
+              )}
+            </ErrorBoundary>
           </RoutePermissionGuard>
         </main>
       </div>
