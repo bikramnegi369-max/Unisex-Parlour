@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Package, AlertTriangle, ArrowRight, Truck, Boxes } from "lucide-react";
+import { Package, ArrowRight, Truck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface InventoryProcurementCardProps {

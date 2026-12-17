@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/error-state";
 import {
-  CircleDollarSign,
   CreditCard,
   Banknote,
   Smartphone,
@@ -18,8 +17,6 @@ import {
   RotateCcw,
   Sparkles,
   Info,
-  ArrowDownRight,
-  TrendingUp,
 } from "lucide-react";
 
 export default function RevenueCollectionsView() {

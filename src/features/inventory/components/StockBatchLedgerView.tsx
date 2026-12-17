@@ -19,7 +19,22 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AlertCircle, CheckCircle, DollarSign, Layers, Package, Calendar } from "lucide-react";
+import { AlertCircle, CheckCircle, DollarSign, Package } from "lucide-react";
+
+interface StockBatch {
+  _id?: string;
+  id?: string;
+  batchNumber?: string;
+  receivedQuantityMilli: number;
+  remainingQuantityMilli: number;
+  unitCostPaise: number;
+  isValued?: boolean;
+  receivedAt: string;
+  sourceMovementType?: string;
+  stockDomain?: string;
+  inventoryDomain?: string;
+  productId?: { name?: string; sku?: string; stockUnit?: string };
+}
 
 export function StockBatchLedgerView() {
   const { currentBranchId } = useBranchContext();
@@ -28,7 +43,7 @@ export function StockBatchLedgerView() {
   const canView = hasPermission(user, "inventory.view");
   const canAdjust = hasPermission(user, "inventory.adjust");
 
-  const [selectedBatch, setSelectedBatch] = useState<any>(null);
+  const [selectedBatch, setSelectedBatch] = useState<StockBatch | null>(null);
   const [unitCostInput, setUnitCostInput] = useState<string>("");
   const [notesInput, setNotesInput] = useState<string>("");
   const [docRefInput, setDocRefInput] = useState<string>("");
@@ -65,12 +80,13 @@ export function StockBatchLedgerView() {
       setDocRefInput("");
       setErrorMessage(null);
     },
-    onError: (err: any) => {
-      setErrorMessage(err?.response?.data?.message || err?.message || "Failed to submit valuation");
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: { message?: string } }; message?: string };
+      setErrorMessage(e?.response?.data?.message || e?.message || "Failed to submit valuation");
     },
   });
 
-  const handleOpenValuationModal = (batch: any) => {
+  const handleOpenValuationModal = (batch: StockBatch) => {
     setSelectedBatch(batch);
     setUnitCostInput("");
     setNotesInput("");
@@ -94,7 +110,7 @@ export function StockBatchLedgerView() {
     }
 
     valuationMutation.mutate({
-      batchId: selectedBatch._id,
+      batchId: selectedBatch._id || selectedBatch.id || "",
       unitCostPrice: unitCostRupees,
       notes: notesInput.trim(),
       sourceDocumentRef: docRefInput.trim() || undefined,
@@ -206,7 +222,7 @@ export function StockBatchLedgerView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {batches.map((batch: any) => {
+                  {(batches as unknown as StockBatch[]).map((batch) => {
                     const receivedUnits = (batch.receivedQuantityMilli / 1000).toFixed(3);
                     const remainingUnits = (batch.remainingQuantityMilli / 1000).toFixed(3);
                     const isExhausted = batch.remainingQuantityMilli <= 0;

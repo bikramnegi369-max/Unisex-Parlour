@@ -85,8 +85,8 @@ vi.mock("@/features/customers/components/CustomerSelector", () => ({
     onBookingChange,
   }: {
     value: string;
-    onChange?: (id: string, obj?: any) => void;
-    onBookingChange?: (id: string, obj?: any) => void;
+    onChange?: (id: string, obj?: unknown) => void;
+    onBookingChange?: (id: string, obj?: unknown) => void;
   }) => (
     <button
       type="button"

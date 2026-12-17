@@ -23,7 +23,6 @@ import {
   Check,
   Layers,
   Server,
-  FileCode,
   Shield,
 } from "lucide-react";
 

@@ -3,7 +3,6 @@
 import React from "react";
 import Link from "next/link";
 import { Crown, Sparkles, Tag, Gift, ArrowRight } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 interface LoyaltyMembershipsCardProps {
   memberships?: {

@@ -9,11 +9,9 @@ import {
   TrendingUp,
   Calendar,
   AlertTriangle,
-  Info,
   DollarSign,
   Receipt,
   Users,
-  Percent,
   Layers,
   ArrowUpRight,
   ArrowDownRight,
@@ -29,24 +27,22 @@ export default function ProfitabilityView() {
   const [startDate, setStartDate] = useState(defaultStartDate);
   const [endDate, setEndDate] = useState(defaultEndDate);
 
-  const { data: report, isLoading, isError, refetch } = useOperatingProfit(
-    startDate,
-    endDate
-  );
+  const { data: report, isLoading } = useOperatingProfit(startDate, endDate);
 
   const netRevenue = report?.netRevenue || 0;
   const grossRevenue = report?.grossRevenue || 0;
   const refunds = report?.refunds || 0;
   const operatingExpenses = report?.operatingExpenses?.total || 0;
   const workforceLabor = report?.workforceCosts?.finalizedGrossPayroll || 0;
-  const operatingResult = report?.operatingResult ?? report?.operatingProfit ?? 0;
+  const operatingResult =
+    report?.operatingResult ?? report?.operatingProfit ?? 0;
   const operatingMargin = report?.operatingMarginPercentage || 0;
 
   const isProfitable = operatingResult >= 0;
 
   // Expense categories without 'total'
   const expenseEntries = Object.entries(report?.operatingExpenses || {}).filter(
-    ([key]) => key !== "total"
+    ([key]) => key !== "total",
   );
 
   return (
@@ -111,21 +107,26 @@ export default function ProfitabilityView() {
         {/* Net Revenue */}
         <div className="bg-card border border-border rounded-2xl p-4 shadow-xs space-y-2">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-bold uppercase tracking-wider">Net Invoiced Revenue</span>
+            <span className="text-xs font-bold uppercase tracking-wider">
+              Net Invoiced Revenue
+            </span>
             <DollarSign className="h-4 w-4 text-primary" />
           </div>
           <div className="text-2xl font-extrabold font-mono text-foreground">
             {isLoading ? "..." : formatCurrency(netRevenue)}
           </div>
           <p className="text-[11px] text-muted-foreground">
-            Gross {formatCurrency(grossRevenue)} - Refunds {formatCurrency(refunds)}
+            Gross {formatCurrency(grossRevenue)} - Refunds{" "}
+            {formatCurrency(refunds)}
           </p>
         </div>
 
         {/* Operating Overhead */}
         <div className="bg-card border border-border rounded-2xl p-4 shadow-xs space-y-2">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-bold uppercase tracking-wider">Approved Overhead</span>
+            <span className="text-xs font-bold uppercase tracking-wider">
+              Approved Overhead
+            </span>
             <Receipt className="h-4 w-4 text-rose-500" />
           </div>
           <div className="text-2xl font-extrabold font-mono text-foreground">
@@ -139,21 +140,26 @@ export default function ProfitabilityView() {
         {/* Workforce Labor */}
         <div className="bg-card border border-border rounded-2xl p-4 shadow-xs space-y-2">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-bold uppercase tracking-wider">Workforce Payroll</span>
+            <span className="text-xs font-bold uppercase tracking-wider">
+              Workforce Payroll
+            </span>
             <Users className="h-4 w-4 text-purple-500" />
           </div>
           <div className="text-2xl font-extrabold font-mono text-foreground">
             {isLoading ? "..." : formatCurrency(workforceLabor)}
           </div>
           <p className="text-[11px] text-muted-foreground">
-            {report?.workforceCosts?.approvedStaffCount || 0} approved staff payslips
+            {report?.workforceCosts?.approvedStaffCount || 0} approved staff
+            payslips
           </p>
         </div>
 
         {/* Operating Result */}
         <div className="bg-card border border-border rounded-2xl p-4 shadow-xs space-y-2">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-bold uppercase tracking-wider">Operating Result</span>
+            <span className="text-xs font-bold uppercase tracking-wider">
+              Operating Result
+            </span>
             <div
               className={`p-1.5 rounded-xl ${
                 isProfitable
@@ -179,7 +185,9 @@ export default function ProfitabilityView() {
           </div>
           <div className="flex items-center justify-between text-[11px] text-muted-foreground">
             <span>Operating Margin:</span>
-            <span className="font-mono font-bold text-foreground">{operatingMargin}%</span>
+            <span className="font-mono font-bold text-foreground">
+              {operatingMargin}%
+            </span>
           </div>
         </div>
       </div>
@@ -222,11 +230,16 @@ export default function ProfitabilityView() {
                 color: "bg-blue-500",
               },
             ].map((stream) => {
-              const pct = grossRevenue > 0 ? ((stream.amount / grossRevenue) * 100).toFixed(1) : "0";
+              const pct =
+                grossRevenue > 0
+                  ? ((stream.amount / grossRevenue) * 100).toFixed(1)
+                  : "0";
               return (
                 <div key={stream.label} className="space-y-1">
                   <div className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">{stream.label}</span>
+                    <span className="text-muted-foreground">
+                      {stream.label}
+                    </span>
                     <span className="font-mono font-bold text-foreground">
                       {formatCurrency(stream.amount)} ({pct}%)
                     </span>
@@ -265,9 +278,12 @@ export default function ProfitabilityView() {
             </p>
           ) : (
             <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
-              {expenseEntries.map(([category, amount]) => {
+              {expenseEntries.map(([category, rawAmount]) => {
+                const amount = Number(rawAmount) || 0;
                 const pct =
-                  operatingExpenses > 0 ? ((amount / operatingExpenses) * 100).toFixed(1) : "0";
+                  operatingExpenses > 0
+                    ? ((amount / operatingExpenses) * 100).toFixed(1)
+                    : "0";
                 return (
                   <div key={category} className="space-y-1">
                     <div className="flex justify-between text-xs">

@@ -6,11 +6,11 @@ import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { useStocktake, useRecordStocktakeCounts } from "../hooks/useInventory";
-import { Stocktake, StocktakeItem, DISCRETE_STOCK_UNITS } from "../types/inventory.types";
+import { StocktakeItem, DISCRETE_STOCK_UNITS } from "../types/inventory.types";
 import { validateDecimalPrecision } from "../schemas/inventory.schema";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/api/errors";
-import { AlertCircle, CheckCircle2, RotateCcw, Save, Search, Sparkles } from "lucide-react";
+import { AlertCircle, RotateCcw, Save, Search } from "lucide-react";
 
 interface StocktakeCountModalProps {
   isOpen: boolean;
@@ -40,14 +40,14 @@ export const StocktakeCountModal: React.FC<StocktakeCountModalProps> = ({
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const items: StocktakeItem[] = stocktake?.items || [];
+  const items: StocktakeItem[] = React.useMemo(() => stocktake?.items || [], [stocktake?.items]);
 
   // Initialize or re-sync form state from fetched stocktake items
   useEffect(() => {
     if (items.length > 0) {
       const initialMap: Record<string, CountRowState> = {};
       items.forEach((item) => {
-        const itemId = item.id || (item as any)._id;
+        const itemId = item.id || (item as { _id?: string })._id;
         if (!itemId) return;
         initialMap[itemId] = {
           countedQuantity:
@@ -59,10 +59,10 @@ export const StocktakeCountModal: React.FC<StocktakeCountModalProps> = ({
       });
       queueMicrotask(() => setCountRows(initialMap));
     }
-  }, [stocktake?.items]);
+  }, [items]);
 
   const handleQuantityChange = (itemId: string, rawVal: string, unit: string) => {
-    const isDiscrete = DISCRETE_STOCK_UNITS.includes(unit as any);
+    const isDiscrete = DISCRETE_STOCK_UNITS.includes(unit as (typeof DISCRETE_STOCK_UNITS)[number]);
     let error: string | undefined = undefined;
 
     if (rawVal.trim() !== "") {
@@ -110,7 +110,7 @@ export const StocktakeCountModal: React.FC<StocktakeCountModalProps> = ({
     let hasValidationError = false;
 
     for (const item of items) {
-      const itemId = item.id || (item as any)._id;
+      const itemId = item.id || (item as { _id?: string })._id;
       if (!itemId) continue;
       const row = countRows[itemId];
       if (!row || row.countedQuantity === "") {
@@ -118,7 +118,7 @@ export const StocktakeCountModal: React.FC<StocktakeCountModalProps> = ({
       }
 
       const num = Number(row.countedQuantity);
-      const isDiscrete = DISCRETE_STOCK_UNITS.includes(item.stockUnit as any);
+      const isDiscrete = DISCRETE_STOCK_UNITS.includes(item.stockUnit as (typeof DISCRETE_STOCK_UNITS)[number]);
 
       if (
         isNaN(num) ||
@@ -139,7 +139,7 @@ export const StocktakeCountModal: React.FC<StocktakeCountModalProps> = ({
       } else {
         const rawProdId =
           typeof item.productId === "object" && item.productId !== null
-            ? (item.productId as any)._id || (item.productId as any).id
+            ? (item.productId as { _id?: string; id?: string; name?: string; sku?: string })._id || (item.productId as { _id?: string; id?: string; name?: string; sku?: string }).id
             : item.productId || item.product?.id;
 
         entriesToSubmit.push({
@@ -172,7 +172,7 @@ export const StocktakeCountModal: React.FC<StocktakeCountModalProps> = ({
 
       toast.success(`Saved physical counts for ${entriesToSubmit.length} line(s)`);
       refetch();
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error(getErrorMessage(err, "Failed to save stocktake counts"));
     }
   };
@@ -186,7 +186,7 @@ export const StocktakeCountModal: React.FC<StocktakeCountModalProps> = ({
       const q = searchQuery.toLowerCase();
       const productObj =
         typeof item.productId === "object" && item.productId !== null
-          ? (item.productId as any)
+          ? (item.productId as { _id?: string; id?: string; name?: string; sku?: string })
           : item.product;
       const pName = (productObj?.name || item.product?.name || "").toLowerCase();
       const sku = (productObj?.sku || item.product?.sku || "").toLowerCase();
@@ -358,14 +358,14 @@ export const StocktakeCountModal: React.FC<StocktakeCountModalProps> = ({
                 </tr>
               ) : (
                 filteredItems.map((item, index) => {
-                  const itemId = (item.id || (item as any)._id || `item-${index}`) as string;
+                  const itemId = (item.id || (item as { _id?: string })._id || `item-${index}`) as string;
                   const row = countRows[itemId] || { countedQuantity: "", notes: "" };
                   const isRecount = item.status === "recount_required";
                   const isCounted = item.status === "counted";
 
                   const productObj =
                     typeof item.productId === "object" && item.productId !== null
-                      ? (item.productId as any)
+                      ? (item.productId as { _id?: string; id?: string; name?: string; sku?: string })
                       : item.product;
                   const productName = productObj?.name || item.product?.name || "Product";
                   const productSku =
@@ -407,15 +407,15 @@ export const StocktakeCountModal: React.FC<StocktakeCountModalProps> = ({
                       <td className="py-2 px-3 font-mono text-gray-500">{item.stockUnit}</td>
                       <td className="py-2 px-3 font-mono text-gray-600 dark:text-gray-300">
                         {stocktake?.status === "draft" &&
-                        typeof (item as any).liveBalance === "number"
-                          ? (item as any).liveBalance
+                        typeof (item as { liveBalance?: number }).liveBalance === "number"
+                          ? (item as { liveBalance?: number }).liveBalance
                           : item.snapshotQuantity}
                       </td>
                       <td className="py-2 px-3">
                         <div>
                           <Input
                             type="number"
-                            step={DISCRETE_STOCK_UNITS.includes(item.stockUnit as any) ? "1" : "0.001"}
+                            step={DISCRETE_STOCK_UNITS.includes(item.stockUnit as (typeof DISCRETE_STOCK_UNITS)[number]) ? "1" : "0.001"}
                             placeholder="Uncounted"
                             value={row.countedQuantity}
                             onChange={(e) =>

@@ -5,16 +5,12 @@ import { UseFormReturn } from "react-hook-form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Sparkles,
-  Building2,
-  Tag,
   ShieldCheck,
   Plus,
   Trash2,
   Percent,
-  Calendar,
   Layers,
 } from "lucide-react";
 import type { MembershipPlanFormValues } from "../schemas/membership.schema";
@@ -31,18 +27,13 @@ interface MembershipPlanFormFieldsProps {
 
 export function MembershipPlanFormFields({
   form,
-  isCustomMode = false,
 }: MembershipPlanFormFieldsProps) {
   const [activeTab, setActiveTab] = useState<"general" | "benefits" | "restrictions">("general");
   const [newPerk, setNewPerk] = useState("");
 
-  const { data: serviceCategoriesData } = useServiceCategories();
-  const serviceCategories = serviceCategoriesData?.data || [];
-
-  const { data: servicesData } = useServices({ limit: "all" });
-  const allServices = (servicesData?.data || []).filter((s) => s.isActive);
-
-  const { branches: allBranches } = useBranches();
+  useServiceCategories();
+  useServices({ limit: "all" });
+  useBranches();
 
   const {
     register,
@@ -52,9 +43,6 @@ export function MembershipPlanFormFields({
   } = form;
 
   const perks = watch("complimentaryPerks") || [];
-  const selectedBranchIds = watch("permittedBranchIds") || [];
-  const selectedCategoryIds = watch("eligibleServiceCategoryIds") || [];
-  const selectedServiceIds = watch("eligibleServiceIds") || [];
   const maxBeneficiaries = watch("maxBeneficiaries") || 1;
 
   const handleAddPerk = () => {
@@ -68,39 +56,6 @@ export function MembershipPlanFormFields({
       "complimentaryPerks",
       perks.filter((_, i) => i !== index),
     );
-  };
-
-  const toggleBranchSelection = (branchId: string) => {
-    if (selectedBranchIds.includes(branchId)) {
-      setValue(
-        "permittedBranchIds",
-        selectedBranchIds.filter((id) => id !== branchId),
-      );
-    } else {
-      setValue("permittedBranchIds", [...selectedBranchIds, branchId]);
-    }
-  };
-
-  const toggleCategorySelection = (categoryId: string) => {
-    if (selectedCategoryIds.includes(categoryId)) {
-      setValue(
-        "eligibleServiceCategoryIds",
-        selectedCategoryIds.filter((id) => id !== categoryId),
-      );
-    } else {
-      setValue("eligibleServiceCategoryIds", [...selectedCategoryIds, categoryId]);
-    }
-  };
-
-  const toggleServiceSelection = (serviceId: string) => {
-    if (selectedServiceIds.includes(serviceId)) {
-      setValue(
-        "eligibleServiceIds",
-        selectedServiceIds.filter((id) => id !== serviceId),
-      );
-    } else {
-      setValue("eligibleServiceIds", [...selectedServiceIds, serviceId]);
-    }
   };
 
   return (

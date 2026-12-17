@@ -21,16 +21,11 @@ import {
   User,
   Calendar,
   Scissors,
-  Award,
   Sparkles,
   ShoppingBag,
   Plus,
   Trash2,
-  Package,
-  CreditCard,
   Crown,
-  AlertCircle,
-  CheckCircle2,
 } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -225,7 +220,6 @@ export function CreateInvoiceDialog({
 
   // Service Category state & queries
   const [selectedServiceCategory, setSelectedServiceCategory] = useState<string>("all");
-  const [serviceSearchTerm, setServiceSearchTerm] = useState<string>("");
   const { data: categoriesData } = useServiceCategories();
   const serviceCategories = useMemo(() => {
     return Array.isArray(categoriesData?.data) ? categoriesData.data : [];
@@ -274,6 +268,7 @@ export function CreateInvoiceDialog({
         });
       }
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialSubPlanId, subscriptionPlansList]);
 
   // Prepopulate initial membership plan if passed via props
@@ -297,6 +292,7 @@ export function CreateInvoiceDialog({
         });
       }
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialMemPlanId, membershipPlansList]);
 
   // Appointment snapshot services
@@ -339,12 +335,16 @@ export function CreateInvoiceDialog({
   const backendBenefits = customerBenefitsData?.hasActiveMembership
     ? customerBenefitsData.planSnapshot?.benefits
     : null;
-  const effectiveMembershipBenefits = activeInCartMembership
-    ? {
-        serviceDiscountPercentage: activeInCartMembership.serviceDiscountPercentage,
-        productDiscountPercentage: activeInCartMembership.productDiscountPercentage,
-      }
-    : backendBenefits;
+  const effectiveMembershipBenefits = useMemo(
+    () =>
+      activeInCartMembership
+        ? {
+            serviceDiscountPercentage: activeInCartMembership.serviceDiscountPercentage,
+            productDiscountPercentage: activeInCartMembership.productDiscountPercentage,
+          }
+        : backendBenefits,
+    [activeInCartMembership, backendBenefits],
+  );
   const inCartServiceDiscountPct =
     activeInCartMembership?.serviceDiscountPercentage ??
     backendBenefits?.serviceDiscountPercentage ??
@@ -441,6 +441,7 @@ export function CreateInvoiceDialog({
     register,
     handleSubmit,
     control,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     formState: { errors, isSubmitting },
     reset,
   } = useForm<CreateInvoiceFormValues>({
@@ -729,7 +730,7 @@ export function CreateInvoiceDialog({
                 className="w-full h-8 text-xs bg-background border border-border rounded-md px-2 text-foreground"
               >
                 <option value="">-- Choose registered customer --</option>
-                {customerOptions.map((c) => (
+                {customerOptions.map((c: (typeof customerOptions)[number]) => (
                   <option key={c.id} value={c.id}>
                     {c.name} ({c.phone || "No phone"}) - {c.loyaltyPoints ?? 0} pts
                   </option>

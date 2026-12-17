@@ -10,16 +10,13 @@ import {
   usePostStocktake,
   useCancelStocktake,
 } from "../hooks/useInventory";
-import { StocktakeDiscrepancySummary, StocktakeDiscrepancyItem } from "../types/inventory.types";
+import { StocktakeDiscrepancyItem } from "../types/inventory.types";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/api/errors";
 import {
-  AlertTriangle,
-  CheckCircle2,
   Lock,
   RotateCcw,
   ShieldAlert,
-  ArrowRight,
   TrendingDown,
   TrendingUp,
   Minus,
@@ -59,9 +56,9 @@ export const StocktakeReviewModal: React.FC<StocktakeReviewModalProps> = ({
   );
 
   const discrepancies: StocktakeDiscrepancyItem[] =
-    summary?.discrepancies || (summary as any)?.items || [];
+    summary?.discrepancies || (summary as { items?: StocktakeDiscrepancyItem[] } | undefined)?.items || [];
 
-  const canPost = Boolean(summary?.canPost ?? (summary as any)?.isPostable);
+  const canPost = Boolean(summary?.canPost ?? (summary as { isPostable?: boolean } | undefined)?.isPostable);
 
   const filteredDiscrepancies = discrepancies.filter((d) => {
     if (filterDiscrepancy === "variances_only") {
@@ -91,9 +88,10 @@ export const StocktakeReviewModal: React.FC<StocktakeReviewModalProps> = ({
       toast.success("Stocktake posted successfully. Inventory reconciled with immutable ledger records.");
       onPostSuccess?.();
       onClose();
-    } catch (err: any) {
+    } catch (err: unknown) {
       const errorMsg = getErrorMessage(err, "Failed to post stocktake");
-      if (err?.response?.status === 409 || err?.status === 409) {
+      const status = (err as { response?: { status?: number }; status?: number })?.response?.status ?? (err as { status?: number })?.status;
+      if (status === 409) {
         // Race condition conflict detected!
         toast.error("Concurrency conflict: Stock was altered mid-audit. Recount is required for flagged lines.");
         // Refetch preview to refresh live balances and conflict status
@@ -117,7 +115,7 @@ export const StocktakeReviewModal: React.FC<StocktakeReviewModalProps> = ({
       });
       toast.success("Stocktake session cancelled");
       onClose();
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error(getErrorMessage(err, "Failed to cancel stocktake"));
     }
   };
@@ -238,7 +236,7 @@ export const StocktakeReviewModal: React.FC<StocktakeReviewModalProps> = ({
               className="text-xs h-7"
               onClick={() => setFilterDiscrepancy("variances_only")}
             >
-              Discrepancies Only ({summary?.discrepantItems ?? (summary as any)?.discrepanciesCount ?? 0})
+              Discrepancies Only ({summary?.discrepantItems ?? (summary as { discrepanciesCount?: number } | undefined)?.discrepanciesCount ?? 0})
             </Button>
             <Button
               variant={filterDiscrepancy === "matched_only" ? "default" : "outline"}
@@ -277,7 +275,7 @@ export const StocktakeReviewModal: React.FC<StocktakeReviewModalProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredDiscrepancies.map((d: any, idx: number) => {
+                filteredDiscrepancies.map((d: Omit<StocktakeDiscrepancyItem, "productId"> & { _id?: string; id?: string; productId?: { name?: string; sku?: string } | string }, idx: number) => {
                   const varVal = d.varianceAgainstLive ?? 0;
                   const isPositive = varVal > 0;
                   const isNegative = varVal < 0;

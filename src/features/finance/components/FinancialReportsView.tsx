@@ -10,15 +10,12 @@ import { Button } from "@/components/ui/button";
 import {
   FileSpreadsheet,
   Download,
-  Calendar,
-  Layers,
   Receipt,
   Store,
   DollarSign,
   TrendingUp,
   AlertCircle,
   Loader2,
-  FileText,
 } from "lucide-react";
 
 type ReportType =
@@ -47,7 +44,7 @@ export default function FinancialReportsView() {
 
   const { user } = useAuth();
   const canExportReports = hasPermission(user, "finance.reports.export");
-  const { data: reportData, isLoading, isError, refetch } = useFinancialReports(queryParams);
+  const { data: reportData, isLoading, isError } = useFinancialReports(queryParams);
   const { mutate: exportCsv, isPending: isExporting } = useExportFinancialReport();
 
   const handleExport = () => {
@@ -370,12 +367,12 @@ export default function FinancialReportsView() {
                     </thead>
                     <tbody className="divide-y divide-border/60 font-mono">
                       {[
-                        { method: "Cash", key: "cash" },
-                        { method: "Card (POS)", key: "card" },
-                        { method: "UPI / QR", key: "upi" },
-                        { method: "Other / Direct", key: "other" },
+                        { method: "Cash", key: "cash" as const },
+                        { method: "Card (POS)", key: "card" as const },
+                        { method: "UPI / QR", key: "upi" as const },
+                        { method: "Other / Direct", key: "other" as const },
                       ].map((tender) => {
-                        const coll = (reportData?.collections as any)?.[tender.key] || 0;
+                        const coll = reportData?.collections?.[tender.key] || 0;
                         return (
                           <tr key={tender.key}>
                             <td className="py-2.5 px-3 font-semibold text-foreground">
@@ -423,7 +420,8 @@ export default function FinancialReportsView() {
                     <tbody className="divide-y divide-border/60 font-mono">
                       {Object.entries(reportData?.operatingExpenses || {})
                         .filter(([k]) => k !== "total")
-                        .map(([cat, amt]: [string, any]) => {
+                        .map(([cat, rawAmt]) => {
+                          const amt = Number(rawAmt) || 0;
                           const total = reportData?.operatingExpenses?.total || 1;
                           const pct = ((amt / total) * 100).toFixed(1);
                           return (
@@ -466,12 +464,12 @@ export default function FinancialReportsView() {
                     </thead>
                     <tbody className="divide-y divide-border/60 font-mono">
                       {[
-                        { label: "Salon Services", key: "services" },
-                        { label: "Retail Products", key: "retailProducts" },
-                        { label: "Memberships", key: "memberships" },
-                        { label: "Package Subscriptions", key: "subscriptions" },
+                        { label: "Salon Services", key: "services" as const },
+                        { label: "Retail Products", key: "retailProducts" as const },
+                        { label: "Memberships", key: "memberships" as const },
+                        { label: "Package Subscriptions", key: "subscriptions" as const },
                       ].map((stream) => {
-                        const amount = (reportData?.revenueStreams as any)?.[stream.key] || 0;
+                        const amount = reportData?.revenueStreams?.[stream.key] || 0;
                         const gross = reportData?.grossRevenue || 1;
                         const pct = ((amount / gross) * 100).toFixed(1);
                         return (

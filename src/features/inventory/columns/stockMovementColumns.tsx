@@ -95,7 +95,7 @@ export const buildStockMovementColumns = (): ColumnDef<StockMovement>[] => [
           ) : (
             <span className="font-mono text-muted-foreground text-[11px]">
               {typeof m.actorId === "object"
-                ? (m.actorId as any)?.name || (m.actorId as any)?._id || "System"
+                ? (m.actorId as { name?: string; _id?: string })?.name || (m.actorId as { name?: string; _id?: string })?._id || "System"
                 : m.actorId || "System"}
             </span>
           )}

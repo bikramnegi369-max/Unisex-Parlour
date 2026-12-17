@@ -7,14 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/lib/formatters";
 import { useBranches } from "@/features/branches/hooks/useBranches";
 import {
-  CreditCard,
   Users,
   Sparkles,
   Percent,
   Check,
-  Calendar,
   Building2,
-  ShieldCheck,
   CheckCircle,
 } from "lucide-react";
 import type { MembershipPlan } from "../types/membership.types";

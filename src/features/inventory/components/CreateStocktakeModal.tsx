@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useForm, Resolver } from "react-hook-form";
+import { useForm, useWatch, Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { useCreateStocktake } from "../hooks/useInventory";
+import { Stocktake } from "../types/inventory.types";
 import { createStocktakeSchema, CreateStocktakeFormValues } from "../schemas/inventory.schema";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/api/errors";
@@ -16,7 +17,7 @@ import { ClipboardList, AlertCircle } from "lucide-react";
 interface CreateStocktakeModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: (newStocktake: any) => void;
+  onSuccess: (newStocktake: Stocktake) => void;
 }
 
 export const CreateStocktakeModal: React.FC<CreateStocktakeModalProps> = ({
@@ -32,8 +33,7 @@ export const CreateStocktakeModal: React.FC<CreateStocktakeModalProps> = ({
     register,
     handleSubmit,
     setValue,
-    watch,
-    reset,
+    control,
     formState: { errors },
   } = useForm<CreateStocktakeFormValues>({
     resolver: zodResolver(createStocktakeSchema) as unknown as Resolver<CreateStocktakeFormValues>,
@@ -45,7 +45,7 @@ export const CreateStocktakeModal: React.FC<CreateStocktakeModalProps> = ({
     },
   });
 
-  const selectedTargetDomain = watch("targetDomain");
+  const selectedTargetDomain = useWatch({ control, name: "targetDomain" });
 
   React.useEffect(() => {
     if (isOpen) {
@@ -53,7 +53,7 @@ export const CreateStocktakeModal: React.FC<CreateStocktakeModalProps> = ({
       setValue("targetDomain", "all");
       setValue("notes", "");
       setValue("branchId", currentBranchId || "");
-      setIdempotencyKey(`stk_init_${crypto.randomUUID()}`);
+      queueMicrotask(() => setIdempotencyKey(`stk_init_${crypto.randomUUID()}`));
     }
   }, [isOpen, currentBranchId, setValue]);
 
@@ -78,7 +78,7 @@ export const CreateStocktakeModal: React.FC<CreateStocktakeModalProps> = ({
       toast.success("Stocktake session created and inventory snapshot captured");
       onSuccess(created);
       onClose();
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error(getErrorMessage(err, "Failed to create stocktake session"));
     }
   };
@@ -121,7 +121,7 @@ export const CreateStocktakeModal: React.FC<CreateStocktakeModalProps> = ({
             </label>
             <Select
               value={selectedTargetDomain}
-              onChange={(e) => setValue("targetDomain", e.target.value as any)}
+              onChange={(e) => setValue("targetDomain", e.target.value as CreateStocktakeFormValues["targetDomain"])}
               className="w-full"
             >
               <option value="all">All Inventory (Retail + Salon Consumables)</option>

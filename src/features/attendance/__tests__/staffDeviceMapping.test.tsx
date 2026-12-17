@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { apiClient } from "@/lib/api/axios";
 import {
   getStaffDeviceMappings,
-  getStaffDeviceMappingById,
   createStaffDeviceMapping,
   updateStaffDeviceMapping,
   deactivateStaffDeviceMapping,

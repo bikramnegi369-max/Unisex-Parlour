@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Building2, Globe, Sliders, RotateCcw, Save } from "lucide-react";
@@ -32,19 +32,25 @@ import {
 export function OrganizationSettingsPanel() {
   const { user } = useAuth();
   const canEdit = hasAnyPermission(user, ["settings.update", "organizations.update"]);
-  const { data, isLoading, isError, refetch } = useOrganizationSettings();
+  const { data, isLoading, isError } = useOrganizationSettings();
   const updateMutation = useUpdateOrganizationSettings();
 
   const {
     register,
     handleSubmit,
     reset,
-    watch,
+    control,
     setValue,
     formState: { errors, isDirty },
   } = useForm<OrganizationSettingsFormValues>({
     resolver: zodResolver(organizationSettingsSchema),
   });
+
+  const allowWalkIns = useWatch({ control, name: "defaults.allowWalkIns" });
+  const allowAdvanceBookings = useWatch({ control, name: "defaults.allowAdvanceBookings" });
+  const autoMarkAbsentAfterCutoff = useWatch({ control, name: "defaults.autoMarkAbsentAfterCutoff" });
+  const defaultHalfDayEligible = useWatch({ control, name: "defaults.defaultHalfDayEligible" });
+  const watchedWeeklyOffDays = useWatch({ control, name: "defaults.defaultWeeklyOffDays" });
 
   useEffect(() => {
     if (data) {
@@ -120,11 +126,6 @@ export function OrganizationSettingsPanel() {
       />
     );
   }
-
-  const allowWalkIns = watch("defaults.allowWalkIns");
-  const allowAdvanceBookings = watch("defaults.allowAdvanceBookings");
-  const autoMarkAbsentAfterCutoff = watch("defaults.autoMarkAbsentAfterCutoff");
-  const defaultHalfDayEligible = watch("defaults.defaultHalfDayEligible");
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
@@ -329,7 +330,7 @@ export function OrganizationSettingsPanel() {
                 { dow: 5, label: "Fri" },
                 { dow: 6, label: "Sat" },
               ].map(({ dow, label }) => {
-                const currentDays = watch("defaults.defaultWeeklyOffDays") ?? [0];
+                const currentDays = watchedWeeklyOffDays ?? [0];
                 const active = currentDays.includes(dow);
                 return (
                   <Button

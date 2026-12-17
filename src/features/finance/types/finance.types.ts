@@ -253,7 +253,7 @@ export interface FinanceAuditItem {
   referenceNumber: string;
   amount?: number;
   noteOrReason?: string;
-  details?: Record<string, any>;
+  details?: Record<string, unknown>;
 }
 
 export interface FinanceAuditResponse {

@@ -29,7 +29,6 @@ vi.mock("../api/reports.api", () => ({
 }));
 
 import {
-  useReportsOverview,
   useRevenueReport,
   useStaffPerformanceReport,
   useCustomerRetentionReport,

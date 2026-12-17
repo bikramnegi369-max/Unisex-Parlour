@@ -1,6 +1,6 @@
 "use client";
 import React, { useMemo, useEffect } from "react";
-import { useForm, type Resolver } from "react-hook-form";
+import { useForm, useWatch, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   createLeaveSchema,
@@ -47,7 +47,7 @@ export default function LeaveForm({
   const canManage = hasPermission(user, "employees.leaves.manage");
   const { data: leavePolicies } = useLeavePolicies(currentBranchId ?? null);
   const activePolicies = useMemo(
-    () => (leavePolicies ?? []).filter((p) => p.isActive),
+    () => (leavePolicies ?? []).filter((p: NonNullable<typeof leavePolicies>[number]) => p.isActive),
     [leavePolicies],
   );
 
@@ -86,7 +86,7 @@ export default function LeaveForm({
     register,
     handleSubmit,
     setError,
-    watch,
+    control,
     formState: { errors },
     reset,
   } = useForm<CreateLeaveFormValues>({
@@ -95,6 +95,8 @@ export default function LeaveForm({
     ) as unknown as Resolver<CreateLeaveFormValues>,
     defaultValues,
   });
+
+  const selectedLeaveType = useWatch({ control, name: "leaveType" });
 
   useEffect(() => {
     reset(defaultValues);
@@ -204,7 +206,7 @@ export default function LeaveForm({
               }`}
             >
               <option value="">Select leave policy...</option>
-              {activePolicies.map((p) => (
+              {activePolicies.map((p: (typeof activePolicies)[number]) => (
                 <option key={p.id} value={p.code}>
                   {p.name} ({p.code}) — {p.isPaid ? "Paid" : "Unpaid"}
                 </option>
@@ -224,11 +226,10 @@ export default function LeaveForm({
             />
           )}
           {(() => {
-            const selectedCode = watch("leaveType");
             const matched = activePolicies.find(
-              (p) =>
-                p.code.toUpperCase() === (selectedCode || "").toUpperCase() ||
-                p.name.toLowerCase() === (selectedCode || "").toLowerCase(),
+              (p: (typeof activePolicies)[number]) =>
+                p.code.toUpperCase() === (selectedLeaveType || "").toUpperCase() ||
+                p.name.toLowerCase() === (selectedLeaveType || "").toLowerCase(),
             );
             if (!matched) return null;
             return (

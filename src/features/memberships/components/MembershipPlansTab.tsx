@@ -8,26 +8,15 @@ import {
   useDeleteMembershipPlan,
   useDuplicateMembershipPlan,
 } from "../hooks/useMemberships";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SyncButton } from "@/components/ui/sync-button";
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import {
   Plus,
-  Users,
   Sparkles,
-  Percent,
-  Calendar,
-  Edit2,
-  Trash2,
-  ShoppingCart,
-  Copy,
 } from "lucide-react";
 import { MembershipPlanDialog } from "./MembershipPlanDialog";
 import { MembershipPlanCard } from "./MembershipPlanCard";
@@ -199,7 +188,7 @@ export function MembershipPlansTab({
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {data.data.map((plan) => (
+          {data.data.map((plan: MembershipPlan) => (
             <MembershipPlanCard
               key={plan.id}
               plan={plan}

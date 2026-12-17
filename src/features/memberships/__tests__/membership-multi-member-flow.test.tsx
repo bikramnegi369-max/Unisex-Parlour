@@ -10,7 +10,7 @@ afterEach(cleanup);
 
 // Mock CustomerSelector
 vi.mock("@/features/customers/components/CustomerSelector", () => ({
-  CustomerSelector: ({ value, onChange }: { value: string; onChange: (id: string, cust?: any) => void }) => (
+  CustomerSelector: ({ value, onChange }: { value: string; onChange: (id: string, cust?: unknown) => void }) => (
     <div data-testid="customer-selector">
       <input
         data-testid="customer-input"

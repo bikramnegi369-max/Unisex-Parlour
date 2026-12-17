@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { GitCompare, Building2, TrendingUp } from "lucide-react";
+import { GitCompare, Building2 } from "lucide-react";
 import { BranchComparisonItem } from "../../types/dashboard.types";
 
 interface BranchComparisonCardProps {

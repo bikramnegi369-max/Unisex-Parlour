@@ -10,12 +10,8 @@ import {
   Banknote,
   Clock,
   ExternalLink,
-  ShieldAlert,
   Info,
   Calendar,
-  Sparkles,
-  ArrowRight,
-  TrendingDown,
 } from "lucide-react";
 
 export default function PayrollCostsView() {

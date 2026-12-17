@@ -42,9 +42,9 @@ const params = { startDate: "2026-12-01", endDate: "2026-12-15" };
 
 const createWrapper = () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={qc}>{children}</QueryClientProvider>
-  );
+  return function TestWrapper({ children }: { children: React.ReactNode }) {
+    return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+  };
 };
 
 describe("Reports hooks permission gating & branch isolation", () => {

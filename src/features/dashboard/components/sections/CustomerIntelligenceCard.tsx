@@ -3,7 +3,6 @@
 import React from "react";
 import Link from "next/link";
 import { Users, UserPlus, Repeat, ArrowRight, Share2 } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 interface CustomerIntelligenceCardProps {
   customers: {

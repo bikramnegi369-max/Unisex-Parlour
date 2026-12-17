@@ -7,7 +7,6 @@ import { buildStockBalanceColumns } from "../columns/stockBalanceColumns";
 import { StockBalanceMobileCard } from "./StockBalanceMobileCard";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Package } from "lucide-react";
 
 interface StockBalanceTableProps {
   balances: StockBalance[];

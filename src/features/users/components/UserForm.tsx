@@ -12,14 +12,13 @@ import { useAssignableRoles } from "../hooks/useAssignableRoles";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { hasPermission } from "@/lib/permissions";
 import { createUserSchema, updateUserSchema } from "../schemas/users.schema";
-import type { UserBranchAccess, UserResponseDTO, UserRole } from "../types/users.types";
+import type { CreateUserPayload, UserBranchAccess, UserResponseDTO, UserRole } from "../types/users.types";
 import type { Role } from "@/features/roles/types/roles.types";
 import type { Branch } from "@/types/branch";
 
 interface UserFormProps {
   initialUser?: UserResponseDTO;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  onSubmit: (data: any) => void;
+  onSubmit: (data: CreateUserPayload & { staffId?: string }) => void;
   isSubmitting: boolean;
   onCancel: () => void;
 }
@@ -109,8 +108,7 @@ export default function UserForm({
     setValue,
     formState: { errors },
   } = useForm<FormDataType>({
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    resolver: zodResolver(activeSchema) as any,
+    resolver: zodResolver(activeSchema) as unknown as import("react-hook-form").Resolver<FormDataType>,
     defaultValues,
   });
 
@@ -172,7 +170,7 @@ export default function UserForm({
       hasOrgWideAccess: values.hasOrgWideAccess,
       ...(!isEditMode && selectedStaffId ? { staffId: selectedStaffId } : {}),
     };
-    onSubmit(submitPayload);
+    onSubmit({ ...submitPayload, roleId: values.roleId || "" });
   };
 
   return (

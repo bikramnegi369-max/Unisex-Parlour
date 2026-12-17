@@ -4,7 +4,6 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CampaignAttributionView } from "../components/CampaignAttributionView";
-import { marketingApi } from "../api/marketing.api";
 
 const mocks = vi.hoisted(() => ({
   useBranchContext: vi.fn(),

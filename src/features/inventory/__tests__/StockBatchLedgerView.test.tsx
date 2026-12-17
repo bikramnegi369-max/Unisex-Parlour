@@ -4,7 +4,6 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StockBatchLedgerView } from "../components/StockBatchLedgerView";
-import { inventoryApi } from "../api/inventory.api";
 
 const mocks = vi.hoisted(() => ({
   useBranchContext: vi.fn(),

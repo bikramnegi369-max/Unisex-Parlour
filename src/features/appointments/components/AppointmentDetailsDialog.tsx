@@ -104,7 +104,6 @@ export function AppointmentDetailsDialog({
   canReschedule,
   canAssignStaff,
   canStatus,
-  canCancel,
   canDelete,
 }: AppointmentDetailsDialogProps) {
   const router = useRouter();
@@ -112,7 +111,6 @@ export function AppointmentDetailsDialog({
   const { user } = useAuth();
   const effectiveCanReschedule = canReschedule ?? canEdit;
   const effectiveCanAssignStaff = canAssignStaff ?? canEdit;
-  const effectiveCanCancel = canCancel ?? hasPermission(user, "appointments.cancel");
   const [showSendConfirmation, setShowSendConfirmation] = useState(false);
   const [isSellSubscriptionOpen, setIsSellSubscriptionOpen] = useState(false);
   const [isSellMembershipOpen, setIsSellMembershipOpen] = useState(false);

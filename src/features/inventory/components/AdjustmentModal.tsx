@@ -1,5 +1,5 @@
 import React from "react";
-import { useForm, Resolver } from "react-hook-form";
+import { useForm, useWatch, Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { stockAdjustmentSchema, StockAdjustmentInput } from "../schemas/inventory.schema";
 import { Product } from "../types/inventory.types";
@@ -18,6 +18,11 @@ interface AdjustmentModalProps {
   preselectedProduct?: Product | null;
   currentStockOnHand?: number;
 }
+
+const createIdempotencyKey = (prefix: string) =>
+  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
 
 export const AdjustmentModal: React.FC<AdjustmentModalProps> = ({
   isOpen,
@@ -49,7 +54,7 @@ export const AdjustmentModal: React.FC<AdjustmentModalProps> = ({
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     reset,
     formState: { errors, isSubmitting }
@@ -64,7 +69,7 @@ export const AdjustmentModal: React.FC<AdjustmentModalProps> = ({
     }
   });
 
-  const selectedProductId = watch("productId");
+  const selectedProductId = useWatch({ control, name: "productId" });
   const activeProduct = React.useMemo(() => {
     return products.find((p) => p.id === selectedProductId) || preselectedProduct;
   }, [products, selectedProductId, preselectedProduct]);
@@ -86,15 +91,11 @@ export const AdjustmentModal: React.FC<AdjustmentModalProps> = ({
           lastSubmittedPayloadRef.current.quantityDelta !== data.quantityDelta ||
           lastSubmittedPayloadRef.current.branchId !== data.branchId)
       ) {
-        idempotencyKeyRef.current = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-          ? crypto.randomUUID()
-          : `adjust_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+        idempotencyKeyRef.current = createIdempotencyKey("adjust");
       }
 
       if (!idempotencyKeyRef.current) {
-        idempotencyKeyRef.current = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-          ? crypto.randomUUID()
-          : `adjust_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+        idempotencyKeyRef.current = createIdempotencyKey("adjust");
       }
 
       const keyToUse = idempotencyKeyRef.current;
@@ -114,7 +115,7 @@ export const AdjustmentModal: React.FC<AdjustmentModalProps> = ({
 
   return (
     <Dialog isOpen={isOpen} onClose={onClose} title="Adjust Stock Balance">
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <form onSubmit={(e) => handleSubmit(onSubmit)(e)} className="space-y-4">
         <div>
           <label className="text-sm font-medium">Product *</label>
           <select

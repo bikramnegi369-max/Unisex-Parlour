@@ -36,7 +36,7 @@ export function HolidayCalendarPanel() {
   const { user } = useAuth();
   const { currentBranchId, currentBranch } = useBranchContext();
   const canEdit = hasPermission(user, "settings.update");
-  const { data, isLoading, isError, refetch } = useHolidays(currentBranchId);
+  const { data, isLoading, isError } = useHolidays(currentBranchId);
   const createMutation = useCreateHoliday();
   const deleteMutation = useDeleteHoliday();
 
@@ -155,8 +155,8 @@ export function HolidayCalendarPanel() {
         />
       ) : (
         <div className="space-y-3">
-          {data.map((item) => {
-            const meta = EVENT_TYPE_META[item.eventType];
+          {data.map((item: (typeof data)[number]) => {
+            const meta = EVENT_TYPE_META[item.eventType as keyof typeof EVENT_TYPE_META];
             return (
               <Card key={item.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-1">

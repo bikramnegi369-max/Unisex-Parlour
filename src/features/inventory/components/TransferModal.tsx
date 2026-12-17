@@ -1,5 +1,5 @@
 import React from "react";
-import { useForm, Resolver } from "react-hook-form";
+import { useForm, useWatch, Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { stockTransferSchema, StockTransferInput } from "../schemas/inventory.schema";
 import { Product } from "../types/inventory.types";
@@ -18,6 +18,11 @@ interface TransferModalProps {
   preselectedProduct?: Product | null;
   availableBranches: Array<{ id: string; name: string }>;
 }
+
+const createIdempotencyKey = (prefix: string) =>
+  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
 
 export const TransferModal: React.FC<TransferModalProps> = ({
   isOpen,
@@ -49,7 +54,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     reset,
     formState: { errors, isSubmitting }
@@ -64,8 +69,8 @@ export const TransferModal: React.FC<TransferModalProps> = ({
     }
   });
 
-  const selectedProductId = watch("productId");
-  const fromBranchId = watch("fromBranchId");
+  const selectedProductId = useWatch({ control, name: "productId" });
+  const fromBranchId = useWatch({ control, name: "fromBranchId" });
   const activeProduct = React.useMemo(() => {
     return products.find((p) => p.id === selectedProductId) || preselectedProduct;
   }, [products, selectedProductId, preselectedProduct]);
@@ -88,15 +93,11 @@ export const TransferModal: React.FC<TransferModalProps> = ({
           lastSubmittedPayloadRef.current.fromBranchId !== data.fromBranchId ||
           lastSubmittedPayloadRef.current.toBranchId !== data.toBranchId)
       ) {
-        idempotencyKeyRef.current = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-          ? crypto.randomUUID()
-          : `transfer_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+        idempotencyKeyRef.current = createIdempotencyKey("transfer");
       }
 
       if (!idempotencyKeyRef.current) {
-        idempotencyKeyRef.current = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-          ? crypto.randomUUID()
-          : `transfer_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+        idempotencyKeyRef.current = createIdempotencyKey("transfer");
       }
 
       const keyToUse = idempotencyKeyRef.current;
@@ -116,7 +117,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
 
   return (
     <Dialog isOpen={isOpen} onClose={onClose} title="Inter-Branch Stock Transfer">
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <form onSubmit={(e) => handleSubmit(onSubmit)(e)} className="space-y-4">
         <div>
           <label className="text-sm font-medium">Product *</label>
           <select

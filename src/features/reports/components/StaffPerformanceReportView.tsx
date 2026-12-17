@@ -1,7 +1,6 @@
 import React from "react";
 import { StaffPerformanceReportResponse } from "../types/reports.types";
 import { MetricCard } from "./MetricCard";
-import { Award, Clock, DollarSign, CheckCircle2 } from "lucide-react";
 import { Pagination } from "@/components/ui/pagination";
 
 interface StaffPerformanceReportViewProps {

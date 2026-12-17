@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -71,7 +71,7 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
   );
 
   useEffect(() => {
-    setBusinessDate(getBranchTodayDate(currentBranch?.timezone));
+    queueMicrotask(() => setBusinessDate(getBranchTodayDate(currentBranch?.timezone)));
   }, [currentBranch?.timezone]);
 
   const [idempotencyKey, setIdempotencyKey] = useState(() =>
@@ -92,7 +92,7 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     formState: { errors },
   } = useForm<CloseFormValues>({
@@ -106,6 +106,8 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
       discrepancyReason: "",
     },
   });
+
+  const physicalCashInput = useWatch({ control, name: "physicalCash" });
 
   useEffect(() => {
     setValue("businessDate", businessDate);
@@ -212,7 +214,6 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
   const expectedClosingCashPaise =
     openingPaise + cashSalesPaise - cashRefundsPaise - transfersOutPaise;
 
-  const physicalCashInput = watch("physicalCash");
   const parsedPhysicalCashPaise = parseRupeesInputToPaise(physicalCashInput || "", {
     minPaise: 0,
   });
@@ -228,7 +229,7 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
     closure.status === "correction_required" ||
     closure.status === "reopened";
 
-  const statusMeta = STATUS_META[closure.status] || STATUS_META.open;
+  const statusMeta = STATUS_META[closure.status as keyof typeof STATUS_META] || STATUS_META.open;
   const latestCorrectionReason =
     [...(closure.revisionHistory || [])]
       .reverse()

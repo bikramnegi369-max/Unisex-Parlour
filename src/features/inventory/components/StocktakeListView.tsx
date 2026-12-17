@@ -160,8 +160,9 @@ export const StocktakeListView: React.FC = () => {
         onClose={() => setIsCreateOpen(false)}
         onSuccess={(created) => {
           refetch();
-          if (created?._id || created?.id) {
-            setActiveCountStocktakeId(created._id || created.id);
+          const createdId = (created as { _id?: string; id?: string })?._id || created?.id;
+          if (createdId) {
+            setActiveCountStocktakeId(createdId);
           }
         }}
       />

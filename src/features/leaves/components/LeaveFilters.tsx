@@ -52,9 +52,6 @@ export default function LeaveFilters({
   onEndDateChange,
   onClear,
   activeScopeName,
-  scope = "current",
-  onScopeChange,
-  canToggleOrgScope = false,
   isRefetching,
   totalResults,
 }: LeaveFiltersProps) {

@@ -15,9 +15,7 @@ import {
   ArrowUpRight,
   Plus,
   RotateCcw,
-  ShieldAlert,
   Building2,
-  Clock,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { hasPermission } from "@/lib/permissions";
@@ -132,7 +130,7 @@ export default function PettyCashLedgerView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
-                {transactions.map((tx) => {
+                {transactions.map((tx: (typeof transactions)[number]) => {
                   const isInflow =
                     tx.type === "replenishment" ||
                     tx.type === "payout_reversal" ||

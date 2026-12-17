@@ -66,7 +66,7 @@ vi.mock("@/features/customers/components/CustomerSelector", () => ({
     onChange,
   }: {
     value: string;
-    onChange: (id: string, obj?: any) => void;
+    onChange: (id: string, obj?: unknown) => void;
   }) => (
     <button
       type="button"
@@ -185,7 +185,9 @@ vi.mock("@/features/appointments/hooks/useAppointmentMutations", () => ({
   useUpdateAppointmentStatus: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
-const mockUseEmployees = vi.fn((_params?: unknown, _opts?: unknown) => ({
+const mockUseEmployees = vi.fn((...args: unknown[]) => {
+  void args;
+  return {
   data: {
     data: [
       { id: "emp-stylist", name: "Aarti Stylist", designation: "Senior Stylist", staffCode: "STF-01" },
@@ -193,7 +195,8 @@ const mockUseEmployees = vi.fn((_params?: unknown, _opts?: unknown) => ({
   },
   isLoading: false,
   isError: false,
-}));
+  };
+});
 
 vi.mock("@/features/employees/hooks/useEmployeeQueries", () => ({
   useEmployees: (params: unknown, opts: unknown) => mockUseEmployees(params, opts),

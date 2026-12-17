@@ -64,8 +64,8 @@ describe("Settings useExports() branch isolation & permission gating", () => {
       user: { id: "u-2", role: "owner", permissions: ["settings.backups"] },
     });
     vi.mocked(listExports)
-      .mockResolvedValueOnce([{ id: "exp-a" }] as any)
-      .mockResolvedValueOnce([{ id: "exp-b" }] as any);
+      .mockResolvedValueOnce([{ id: "exp-a" }] as never)
+      .mockResolvedValueOnce([{ id: "exp-b" }] as never);
 
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -90,7 +90,7 @@ describe("Settings useExports() branch isolation & permission gating", () => {
 
     const { result } = renderHook(() => useRequestExport(), { wrapper });
     await act(async () => {
-      await result.current.mutateAsync({ domain: "billing" as any, format: "csv" as any });
+      await result.current.mutateAsync({ domain: "billing" as never, format: "csv" as never });
     });
     expect(requestExport).toHaveBeenCalledTimes(1);
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["settings-exports"] });

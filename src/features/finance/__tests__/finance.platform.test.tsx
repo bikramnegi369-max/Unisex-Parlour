@@ -42,7 +42,7 @@ vi.mock("../api/finance.api", () => ({
 }));
 
 vi.mock("../hooks", async () => {
-  const actual = await vi.importActual<any>("../hooks");
+  const actual = await vi.importActual<Record<string, unknown>>("../hooks");
   return {
     ...actual,
     useBranchPerformance: () => ({
@@ -242,7 +242,7 @@ describe("Finance Platform UI Components & Mentorship Coverage", () => {
       currentBranch: { id: "branch-1", name: "Downtown Salon", timezone: "Asia/Kolkata" },
       currentBranchId: "branch-1",
       isAllBranchesSelected: false,
-      getBranchQueryKey: (entity: string, extra: any[] = []) => [entity, "branch-1", ...extra],
+      getBranchQueryKey: (entity: string, extra: unknown[] = []) => [entity, "branch-1", ...extra],
     });
     mocks.useAuth.mockReturnValue({
       isAuthenticated: true,

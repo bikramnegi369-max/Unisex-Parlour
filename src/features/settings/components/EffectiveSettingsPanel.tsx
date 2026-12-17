@@ -43,7 +43,7 @@ function SettingRow({
 
 export function EffectiveSettingsPanel() {
   const { currentBranchId, currentBranch } = useBranchContext();
-  const { data, isLoading, isError, refetch } = useEffectiveSettings(currentBranchId);
+  const { data, isLoading, isError } = useEffectiveSettings(currentBranchId);
 
   if (isLoading) {
     return <Skeleton className="h-64 w-full rounded-xl" />;

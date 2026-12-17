@@ -22,7 +22,7 @@ export function StocktakeMobileCard({
   onEnterCounts,
   onReviewOrView,
 }: StocktakeMobileCardProps) {
-  const stocktakeId = (stocktake.id || (stocktake as any)._id || "") as string;
+  const stocktakeId = (stocktake.id || (stocktake as { _id?: string })._id || "") as string;
   const total = stocktake.totalItems || 0;
   const counted = stocktake.countedItemsCount || 0;
   const pct = total > 0 ? Math.round((counted / total) * 100) : 0;

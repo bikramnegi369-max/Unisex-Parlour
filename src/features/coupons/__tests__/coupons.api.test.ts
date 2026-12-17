@@ -19,7 +19,7 @@ describe("Coupons API Client", () => {
   });
 
   it("calls GET /coupons with branchScope: 'none' and query params", async () => {
-    (apiClient.get as any).mockResolvedValueOnce({
+    (apiClient.get as unknown as { mockResolvedValueOnce: ReturnType<typeof vi.fn> }).mockResolvedValueOnce({
       data: {
         success: true,
         data: {
@@ -39,7 +39,7 @@ describe("Coupons API Client", () => {
   });
 
   it("calls GET /coupons/:id with branchScope: 'none'", async () => {
-    (apiClient.get as any).mockResolvedValueOnce({
+    (apiClient.get as unknown as { mockResolvedValueOnce: ReturnType<typeof vi.fn> }).mockResolvedValueOnce({
       data: {
         success: true,
         data: { id: "coupon-123", code: "WELCOME10" },
@@ -62,7 +62,7 @@ describe("Coupons API Client", () => {
       validUntil: "2026-10-31T23:59:59.999Z",
     };
 
-    (apiClient.post as any).mockResolvedValueOnce({
+    (apiClient.post as unknown as { mockResolvedValueOnce: ReturnType<typeof vi.fn> }).mockResolvedValueOnce({
       data: { success: true, data: { ...payload, id: "created-id" } },
     });
 
@@ -79,7 +79,7 @@ describe("Coupons API Client", () => {
       validUntil: "2026-11-15T23:59:59.999Z",
     };
 
-    (apiClient.patch as any).mockResolvedValueOnce({
+    (apiClient.patch as unknown as { mockResolvedValueOnce: ReturnType<typeof vi.fn> }).mockResolvedValueOnce({
       data: { success: true, data: { id: "coupon-123", ...updatePayload } },
     });
 
@@ -91,7 +91,7 @@ describe("Coupons API Client", () => {
   });
 
   it("calls PATCH /coupons/:id/status with branchScope: 'none'", async () => {
-    (apiClient.patch as any).mockResolvedValueOnce({
+    (apiClient.patch as unknown as { mockResolvedValueOnce: ReturnType<typeof vi.fn> }).mockResolvedValueOnce({
       data: { success: true, data: { id: "coupon-123", status: "inactive" } },
     });
 
@@ -105,7 +105,7 @@ describe("Coupons API Client", () => {
   });
 
   it("calls DELETE /coupons/:id with branchScope: 'none'", async () => {
-    (apiClient.delete as any).mockResolvedValueOnce({
+    (apiClient.delete as unknown as { mockResolvedValueOnce: ReturnType<typeof vi.fn> }).mockResolvedValueOnce({
       data: { success: true, message: "Coupon deleted successfully" },
     });
 

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Fingerprint, Plus, ExternalLink, Clock, Trash2 } from "lucide-react";
+import { Fingerprint, Plus, ExternalLink, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -115,7 +115,7 @@ export default function EmployeeAttendanceTab({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {mappings.map((m) => (
+                {mappings.map((m: (typeof mappings)[number]) => (
                   <TableRow key={m._id} className={!m.isActive ? "opacity-60 bg-muted/20" : ""}>
                     <TableCell>
                       <span className="font-mono font-semibold text-sm bg-muted px-2 py-0.5 rounded border">

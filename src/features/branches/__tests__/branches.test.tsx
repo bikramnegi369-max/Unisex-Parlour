@@ -441,15 +441,15 @@ describe("Branches Feature Module", () => {
         permissions: ["appointments.view", "billing.create"],
         hasOrgWideAccess: false,
         branchAccess: [
-          { branchId: "b-stylist-1", isActive: true } as any,
+          { branchId: "b-stylist-1", isActive: true } as unknown as { response?: unknown; isAxiosError?: boolean; branchId: string; isActive: boolean },
         ],
       };
 
       vi.mocked(tokenStorage.getStoredBranchId).mockReturnValueOnce(null);
 
       const error403 = new Error("Access denied");
-      (error403 as any).response = { status: 403, data: { message: "Access denied" } };
-      (error403 as any).isAxiosError = true;
+      (error403 as unknown as { response?: unknown; isAxiosError?: boolean; branchId: string; isActive: boolean }).response = { status: 403, data: { message: "Access denied" } };
+      (error403 as unknown as { response?: unknown; isAxiosError?: boolean; branchId: string; isActive: boolean }).isAxiosError = true;
       vi.mocked(apiClient.get).mockRejectedValueOnce(error403);
 
       const { result } = renderHook(() => useBranches(), { wrapper });

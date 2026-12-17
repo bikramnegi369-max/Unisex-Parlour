@@ -5,19 +5,32 @@ import Link from "next/link";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { EmptyState } from "@/components/ui/empty-state";
-import { CreditCard, CheckCircle, Clock, XCircle, ShoppingCart, Ban, ExternalLink, Users } from "lucide-react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { CheckCircle, Clock, XCircle, ExternalLink, Users } from "lucide-react";
 import { useCustomerMemberships } from "@/features/memberships/hooks/useMemberships";
+import type { CustomerMembership } from "@/features/memberships/types/membership.types";
 import { ManageMembershipBeneficiariesDialog } from "@/features/memberships/components/ManageMembershipBeneficiariesDialog";
 
 interface CustomerMembershipsProfileTabProps {
   customerId: string;
 }
 
-export function CustomerMembershipsProfileTab({ customerId }: CustomerMembershipsProfileTabProps) {
-  const [filterMode, setFilterMode] = useState<"all" | "beneficiary" | "payer">("all");
-  const [selectedManageMembershipId, setSelectedManageMembershipId] = useState<string | null>(null);
+export function CustomerMembershipsProfileTab({
+  customerId,
+}: CustomerMembershipsProfileTabProps) {
+  const [filterMode, setFilterMode] = useState<"all" | "beneficiary" | "payer">(
+    "all",
+  );
+  const [selectedManageMembershipId, setSelectedManageMembershipId] = useState<
+    string | null
+  >(null);
 
   const queryParams = {
     customerId:
@@ -30,15 +43,25 @@ export function CustomerMembershipsProfileTab({ customerId }: CustomerMembership
 
   const { data, isLoading } = useCustomerMemberships(queryParams);
 
+  const extractId = (val: unknown): string | undefined => {
+    if (typeof val === "string") return val;
+    if (val && typeof val === "object") {
+      const obj = val as { _id?: string; id?: string };
+      return obj._id || obj.id;
+    }
+    return undefined;
+  };
+
   // When filterMode is "all", filter for records where customer is beneficiary (primary or in members) OR payer
-  const memberships = (data?.data || []).filter((m) => {
+  const memberships = (data?.data || []).filter((m: CustomerMembership) => {
     if (filterMode === "all") {
-      const bId = typeof m.customerId === "object" ? (m.customerId as any)?._id || (m.customerId as any)?.id : m.customerId;
-      const pId = typeof m.payerCustomerId === "object" ? (m.payerCustomerId as any)?._id || (m.payerCustomerId as any)?.id : m.payerCustomerId;
-      const inMembers = ((m as any).members || []).some((mem: any) => {
-        const memId = typeof mem.customerId === "object" ? mem.customerId?._id || mem.customerId?.id : mem.customerId;
-        return memId === customerId;
-      });
+      const bId = extractId(m.customerId);
+      const pId = extractId(m.payerCustomerId);
+      const members =
+        (m as { members?: Array<{ customerId?: unknown }> }).members || [];
+      const inMembers = members.some(
+        (mem) => extractId(mem.customerId) === customerId,
+      );
       return bId === customerId || pId === customerId || inMembers;
     }
     return true;
@@ -47,15 +70,41 @@ export function CustomerMembershipsProfileTab({ customerId }: CustomerMembership
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "active":
-        return <Badge className="bg-emerald-500/15 text-emerald-600 border-emerald-500/20 font-medium"><CheckCircle className="w-3 h-3 mr-1" /> Active</Badge>;
+        return (
+          <Badge className="bg-emerald-500/15 text-emerald-600 border-emerald-500/20 font-medium">
+            <CheckCircle className="w-3 h-3 mr-1" /> Active
+          </Badge>
+        );
       case "pending_payment":
-        return <Badge variant="outline" className="text-amber-600 border-amber-500/20 font-medium"><Clock className="w-3 h-3 mr-1" /> Pending</Badge>;
+        return (
+          <Badge
+            variant="outline"
+            className="text-amber-600 border-amber-500/20 font-medium"
+          >
+            <Clock className="w-3 h-3 mr-1" /> Pending
+          </Badge>
+        );
       case "suspended":
-        return <Badge variant="outline" className="text-purple-600 border-purple-500/20 font-medium"><Clock className="w-3 h-3 mr-1" /> Suspended</Badge>;
+        return (
+          <Badge
+            variant="outline"
+            className="text-purple-600 border-purple-500/20 font-medium"
+          >
+            <Clock className="w-3 h-3 mr-1" /> Suspended
+          </Badge>
+        );
       case "expired":
-        return <Badge variant="secondary" className="text-muted-foreground"><Clock className="w-3 h-3 mr-1" /> Expired</Badge>;
+        return (
+          <Badge variant="secondary" className="text-muted-foreground">
+            <Clock className="w-3 h-3 mr-1" /> Expired
+          </Badge>
+        );
       case "cancelled":
-        return <Badge variant="destructive"><XCircle className="w-3 h-3 mr-1" /> Cancelled</Badge>;
+        return (
+          <Badge variant="destructive">
+            <XCircle className="w-3 h-3 mr-1" /> Cancelled
+          </Badge>
+        );
       default:
         return <Badge variant="outline">{status}</Badge>;
     }
@@ -65,9 +114,12 @@ export function CustomerMembershipsProfileTab({ customerId }: CustomerMembership
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
         <div>
-          <h3 className="text-base font-semibold text-foreground">Customer Memberships</h3>
+          <h3 className="text-base font-semibold text-foreground">
+            Customer Memberships
+          </h3>
           <p className="text-xs text-muted-foreground">
-            Distinguishes memberships purchased by this customer vs memberships held as an entitled beneficiary.
+            Distinguishes memberships purchased by this customer vs memberships
+            held as an entitled beneficiary.
           </p>
         </div>
 
@@ -114,20 +166,26 @@ export function CustomerMembershipsProfileTab({ customerId }: CustomerMembership
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
+                <TableCell
+                  colSpan={6}
+                  className="text-center py-10 text-muted-foreground"
+                >
                   Loading memberships...
                 </TableCell>
               </TableRow>
             ) : memberships.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+                <TableCell
+                  colSpan={6}
+                  className="text-center py-12 text-muted-foreground"
+                >
                   No memberships found for this customer.
                 </TableCell>
               </TableRow>
             ) : (
-              memberships.map((m) => {
-                const bId = typeof m.customerId === "object" ? (m.customerId as any)?._id || (m.customerId as any)?.id : m.customerId;
-                const pId = typeof m.payerCustomerId === "object" ? (m.payerCustomerId as any)?._id || (m.payerCustomerId as any)?.id : m.payerCustomerId;
+              memberships.map((m: CustomerMembership) => {
+                const bId = extractId(m.customerId);
+                const pId = extractId(m.payerCustomerId);
 
                 const isBeneficiary = bId === customerId;
                 const isPayer = pId === customerId;
@@ -138,28 +196,46 @@ export function CustomerMembershipsProfileTab({ customerId }: CustomerMembership
                       {m.membershipCode}
                     </TableCell>
                     <TableCell>
-                      <div className="font-medium text-sm">{m.planSnapshot?.name}</div>
-                      <div className="text-xs text-muted-foreground">{m.planSnapshot?.tier} Tier</div>
+                      <div className="font-medium text-sm">
+                        {m.planSnapshot?.name}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {m.planSnapshot?.tier} Tier
+                      </div>
                     </TableCell>
                     <TableCell>
                       {isBeneficiary && isPayer ? (
-                        <Badge variant="outline" className="text-primary border-primary/30 text-[11px]">
+                        <Badge
+                          variant="outline"
+                          className="text-primary border-primary/30 text-[11px]"
+                        >
                           Payer & Beneficiary
                         </Badge>
                       ) : isBeneficiary ? (
-                        <Badge variant="outline" className="text-emerald-600 border-emerald-500/30 text-[11px]">
+                        <Badge
+                          variant="outline"
+                          className="text-emerald-600 border-emerald-500/30 text-[11px]"
+                        >
                           Beneficiary (Entitled)
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="text-blue-600 border-blue-500/30 text-[11px]">
+                        <Badge
+                          variant="outline"
+                          className="text-blue-600 border-blue-500/30 text-[11px]"
+                        >
                           Payer (Purchased for others)
                         </Badge>
                       )}
                     </TableCell>
                     <TableCell>
                       <div className="text-xs">
-                        {m.startDate ? format(new Date(m.startDate), "MMM d, yyyy") : "-"} to{" "}
-                        {m.endDate ? format(new Date(m.endDate), "MMM d, yyyy") : "-"}
+                        {m.startDate
+                          ? format(new Date(m.startDate), "MMM d, yyyy")
+                          : "-"}{" "}
+                        to{" "}
+                        {m.endDate
+                          ? format(new Date(m.endDate), "MMM d, yyyy")
+                          : "-"}
                       </div>
                     </TableCell>
                     <TableCell>{getStatusBadge(m.status)}</TableCell>
@@ -175,7 +251,7 @@ export function CustomerMembershipsProfileTab({ customerId }: CustomerMembership
                         </Button>
                         {m.invoiceId && (
                           <Link
-                            href={`/billing/${typeof m.invoiceId === "object" ? (m.invoiceId as any)?._id || (m.invoiceId as any)?.id : m.invoiceId}`}
+                            href={`/billing/${extractId(m.invoiceId) ?? ""}`}
                             className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
                           >
                             Invoice <ExternalLink className="w-3 h-3" />

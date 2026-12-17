@@ -5,7 +5,7 @@ import Link from "next/link";
 import { formatDateTime } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ChevronLeft, ChevronRight, History } from "lucide-react";
+import { History } from "lucide-react";
 import { Pagination } from "@/components/ui/pagination";
 import { useCustomerLoyaltyLedger } from "../hooks/useLoyaltyQueries";
 import type { LoyaltyLedgerTransaction, LoyaltyTransactionType } from "../types/loyalty.types";

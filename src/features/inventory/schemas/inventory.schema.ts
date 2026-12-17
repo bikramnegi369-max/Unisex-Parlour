@@ -1,6 +1,5 @@
 import { z } from "zod";
 import {
-  DISCRETE_STOCK_UNITS,
   ProductUsageType,
   StockUnit
 } from "../types/inventory.types";

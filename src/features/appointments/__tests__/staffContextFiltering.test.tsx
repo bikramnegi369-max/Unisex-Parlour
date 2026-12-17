@@ -90,11 +90,14 @@ const mixedStaffList: Employee[] = [
   },
 ];
 
-const useEmployeesSpy = vi.fn((_params?: unknown) => ({
-  data: { data: mixedStaffList },
-  isLoading: false,
-  isError: false,
-}));
+const useEmployeesSpy = vi.fn((...args: unknown[]) => {
+  void args;
+  return {
+    data: { data: mixedStaffList },
+    isLoading: false,
+    isError: false,
+  };
+});
 
 vi.mock("@/features/employees/hooks/useEmployees", () => ({
   useEmployees: (params: unknown) => useEmployeesSpy(params),

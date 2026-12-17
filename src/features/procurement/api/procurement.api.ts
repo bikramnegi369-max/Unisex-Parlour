@@ -19,7 +19,17 @@ import {
 interface RawEntityDTO {
   _id?: string;
   id?: string;
-  [key: string]: any;
+  [key: string]: unknown;
+}
+
+interface RawPaginatedResponse {
+  data?: RawEntityDTO[];
+  pagination?: {
+    total?: number;
+    page?: number;
+    limit?: number;
+    totalPages?: number;
+  };
 }
 
 const normalizeId = <T extends { id: string }>(raw: RawEntityDTO): T => {
@@ -47,7 +57,7 @@ export const procurementApi = {
     status?: "active" | "inactive";
     search?: string;
   }): Promise<PaginatedResponse<Supplier>> {
-    const res = await apiClient.get<any>("/procurement/suppliers", {
+    const res = await apiClient.get<RawPaginatedResponse>("/procurement/suppliers", {
       params,
     });
     const items = (res.data?.data || []).map((s: RawEntityDTO) => normalizeId<Supplier>(s));
@@ -92,10 +102,10 @@ export const procurementApi = {
     page?: number;
     limit?: number;
   }): Promise<PaginatedResponse<PurchaseOrder>> {
-    const query: any = { ...params };
+    const query: Record<string, unknown> = { ...params };
     if (query.branchId === "all" || !query.branchId) delete query.branchId;
 
-    const res = await apiClient.get<any>("/procurement/orders", {
+    const res = await apiClient.get<RawPaginatedResponse>("/procurement/orders", {
       params: query,
     });
     const items = (res.data?.data || []).map((po: RawEntityDTO) => normalizeId<PurchaseOrder>(po));
@@ -165,10 +175,10 @@ export const procurementApi = {
     page?: number;
     limit?: number;
   }): Promise<PaginatedResponse<GoodsReceiptNote>> {
-    const query: any = { ...params };
+    const query: Record<string, unknown> = { ...params };
     if (query.branchId === "all" || !query.branchId) delete query.branchId;
 
-    const res = await apiClient.get<any>("/procurement/receipts", {
+    const res = await apiClient.get<RawPaginatedResponse>("/procurement/receipts", {
       params: query,
     });
     const items = (res.data?.data || []).map((grn: RawEntityDTO) => normalizeId<GoodsReceiptNote>(grn));
@@ -193,10 +203,10 @@ export const procurementApi = {
     page?: number;
     limit?: number;
   }): Promise<PaginatedResponse<SupplierInvoice>> {
-    const query: any = { ...params };
+    const query: Record<string, unknown> = { ...params };
     if (query.branchId === "all" || !query.branchId) delete query.branchId;
 
-    const res = await apiClient.get<any>("/procurement/invoices", {
+    const res = await apiClient.get<RawPaginatedResponse>("/procurement/invoices", {
       params: query,
     });
     const items = (res.data?.data || []).map((inv: RawEntityDTO) => normalizeId<SupplierInvoice>(inv));
@@ -235,10 +245,10 @@ export const procurementApi = {
     page?: number;
     limit?: number;
   }): Promise<PaginatedResponse<SupplierPayment>> {
-    const query: any = { ...params };
+    const query: Record<string, unknown> = { ...params };
     if (query.branchId === "all" || !query.branchId) delete query.branchId;
 
-    const res = await apiClient.get<any>("/procurement/payments", {
+    const res = await apiClient.get<RawPaginatedResponse>("/procurement/payments", {
       params: query,
     });
     const items = (res.data?.data || []).map((pay: RawEntityDTO) => normalizeId<SupplierPayment>(pay));

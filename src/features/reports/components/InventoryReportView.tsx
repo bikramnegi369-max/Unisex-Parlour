@@ -1,7 +1,6 @@
 import React from "react";
 import { InventoryReportResponse } from "../types/reports.types";
-import { MetricCard } from "./MetricCard";
-import { AlertTriangle, Package, History } from "lucide-react";
+import { AlertTriangle, History } from "lucide-react";
 import { Pagination } from "@/components/ui/pagination";
 import { formatDateTime } from "@/lib/formatters";
 

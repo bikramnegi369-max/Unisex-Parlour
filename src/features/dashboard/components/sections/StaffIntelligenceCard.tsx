@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Award, Trophy, ArrowRight, Wallet, Users } from "lucide-react";
+import { Award, Trophy, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface StaffIntelligenceCardProps {

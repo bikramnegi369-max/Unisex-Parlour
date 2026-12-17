@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { Building2, Check, X, Search, Globe2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Building2, Check, Search, Globe2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useBranches } from "@/features/branches/hooks/useBranches";
 
@@ -64,12 +63,6 @@ export function BranchAvailabilityField({
 
   const handleSelectAll = () => {
     if (disabled) return;
-    onChange([]);
-  };
-
-  const handleClearAll = () => {
-    if (disabled) return;
-    // Set to empty or keep first if required
     onChange([]);
   };
 

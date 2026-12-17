@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { Tag, ShieldCheck, ShieldAlert, Search, X, Check, Filter } from "lucide-react";
+import { Tag, ShieldCheck, ShieldAlert, Search, X, Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useServiceCategories } from "@/features/services/hooks/categories/useServiceCategories";
@@ -35,12 +35,15 @@ export function ServiceEligibilityField({
   const [searchCategory, setSearchCategory] = useState("");
   const [searchService, setSearchService] = useState("");
 
-  const { data: serviceCategoriesData, isLoading: isLoadingCats } = useServiceCategories({
+  const { data: serviceCategoriesData } = useServiceCategories({
     limit: "all",
   });
-  const serviceCategories = (serviceCategoriesData?.data || []) as ServiceCategory[];
+  const serviceCategories = useMemo(
+    () => (serviceCategoriesData?.data || []) as ServiceCategory[],
+    [serviceCategoriesData?.data],
+  );
 
-  const { data: servicesData, isLoading: isLoadingServices } = useServices({
+  const { data: servicesData } = useServices({
     limit: "all",
   });
   const allServices = ((servicesData?.data || []) as Service[]).filter((s) => s.isActive);
@@ -54,15 +57,6 @@ export function ServiceEligibilityField({
     });
     return map;
   }, [serviceCategories]);
-
-  const serviceMap = useMemo(() => {
-    const map = new Map<string, Service>();
-    allServices.forEach((s) => {
-      const id = s.id || (s as { _id?: string })._id;
-      if (id) map.set(id, s);
-    });
-    return map;
-  }, [allServices]);
 
   // Filtered lists
   const filteredCategories = useMemo(() => {

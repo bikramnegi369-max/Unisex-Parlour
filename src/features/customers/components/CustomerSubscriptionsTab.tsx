@@ -142,6 +142,15 @@ export function CustomerSubscriptionsTab({
     [data?.data],
   );
 
+  const extractId = (val: unknown): string | undefined => {
+    if (typeof val === "string") return val;
+    if (val && typeof val === "object") {
+      const obj = val as { _id?: string; id?: string };
+      return obj._id || obj.id;
+    }
+    return undefined;
+  };
+
   // Pre-calculate categorised counts for badge displays
   const { payerCount, beneficiaryCount } = useMemo(() => {
     let payer = 0;
@@ -149,24 +158,17 @@ export function CustomerSubscriptionsTab({
 
     for (const sub of subscriptions) {
       const rawPayerId =
-        (typeof sub.payerCustomerId === "object"
-          ? (sub.payerCustomerId as any)?._id || (sub.payerCustomerId as any)?.id
-          : sub.payerCustomerId) ||
+        extractId(sub.payerCustomerId) ||
         sub.payerId ||
         sub.payer?.id ||
-        (typeof sub.customerId === "object"
-          ? (sub.customerId as any)?._id || (sub.customerId as any)?.id
-          : sub.customerId) ||
+        extractId(sub.customerId) ||
         sub.customer?.id;
       const isPayer = rawPayerId === customerId;
       if (isPayer) payer++;
 
       // A subscription qualifies under member entitlements if the customer is a registered member
       const isMember = (sub.members || []).some((m) => {
-        const mId =
-          typeof m.customerId === "object"
-            ? (m.customerId as any)?._id || (m.customerId as any)?.id
-            : m.customerId;
+        const mId = extractId(m.customerId);
         return mId === customerId || m.customer?.id === customerId;
       });
       if (isMember) beneficiary++;
@@ -178,22 +180,15 @@ export function CustomerSubscriptionsTab({
   const filteredSubscriptions = useMemo(() => {
     return subscriptions.filter((sub: Subscription) => {
       const rawPayerId =
-        (typeof sub.payerCustomerId === "object"
-          ? (sub.payerCustomerId as any)?._id || (sub.payerCustomerId as any)?.id
-          : sub.payerCustomerId) ||
+        extractId(sub.payerCustomerId) ||
         sub.payerId ||
         sub.payer?.id ||
-        (typeof sub.customerId === "object"
-          ? (sub.customerId as any)?._id || (sub.customerId as any)?.id
-          : sub.customerId) ||
+        extractId(sub.customerId) ||
         sub.customer?.id;
       const isPayer = rawPayerId === customerId;
 
       const isMember = (sub.members || []).some((m) => {
-        const mId =
-          typeof m.customerId === "object"
-            ? (m.customerId as any)?._id || (m.customerId as any)?.id
-            : m.customerId;
+        const mId = extractId(m.customerId);
         return mId === customerId || m.customer?.id === customerId;
       });
 

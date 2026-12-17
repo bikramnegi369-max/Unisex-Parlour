@@ -18,7 +18,6 @@ import { ErrorState } from "@/components/ui/error-state";
 import { Plus, Sparkles, HelpCircle } from "lucide-react";
 import type { Employee, EmployeePayload } from "../types/employee.types";
 import { EmployeeListHeader } from "./EmployeeListHeader";
-import { EmployeeSearch } from "./EmployeeSearch";
 import { EmployeeFilters } from "./EmployeeFilters";
 import { useDebounce } from "@/hooks/useDebounce";
 

@@ -192,11 +192,15 @@ export const getLeaveConflicts = async (
   id: string,
   scope: LeaveApiScope = "current"
 ): Promise<{ count: number; conflicts: LeaveConflictAppointment[] }> => {
-  const { data } = await apiClient.get<any>(`/leaves/${id}/conflicts`, {
+  const { data } = await apiClient.get<{
+    data?: LeaveConflictAppointment[] | { count?: number; conflicts?: LeaveConflictAppointment[] };
+    count?: number;
+    conflicts?: LeaveConflictAppointment[];
+  }>(`/leaves/${id}/conflicts`, {
     branchScope: resolveBranchScope(scope),
   });
 
-  if (data?.data && Array.isArray(data.data.conflicts)) {
+  if (data?.data && !Array.isArray(data.data) && Array.isArray(data.data.conflicts)) {
     return {
       count: data.data.count ?? data.data.conflicts.length,
       conflicts: data.data.conflicts,

@@ -3,7 +3,13 @@
 import React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardContent, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Card,
+  CardHeader,
+  CardContent,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import {
   Users,
   ShoppingCart,
@@ -11,11 +17,8 @@ import {
   Edit2,
   Trash2,
   Building2,
-  ShieldCheck,
   Tag,
-  Sparkles,
   Check,
-  AlertCircle,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import type { MembershipPlan } from "../types/membership.types";
@@ -48,7 +51,9 @@ export function MembershipPlanCard({
 
   const maxBen = plan.maxBeneficiaries || 1;
   const isIndividual = maxBen === 1;
-  const planTypeLabel = isIndividual ? "Individual Plan" : `Family / Group (${maxBen} Members)`;
+  const planTypeLabel = isIndividual
+    ? "Individual Plan"
+    : `Family / Group (${maxBen} Members)`;
 
   // Branch rules summary
   const branchSummary = React.useMemo(() => {
@@ -91,7 +96,7 @@ export function MembershipPlanCard({
         onSelect ? "cursor-pointer" : ""
       } ${
         isSelected
-          ? "border-primary ring-2 ring-primary/20 shadow-md bg-primary/[0.02]"
+          ? "border-primary ring-2 ring-primary/20 shadow-md bg-primary/2"
           : "hover:border-border/80 hover:shadow-xs"
       }`}
     >
@@ -113,7 +118,10 @@ export function MembershipPlanCard({
                 {planTypeLabel}
               </Badge>
               {!plan.isActive && (
-                <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
+                <Badge
+                  variant="destructive"
+                  className="text-[10px] px-1.5 py-0"
+                >
                   Inactive
                 </Badge>
               )}
@@ -172,13 +180,15 @@ export function MembershipPlanCard({
           <div className="flex items-center gap-1.5">
             <Building2 className="w-3.5 h-3.5 text-primary shrink-0" />
             <span className="truncate">
-              Valid at: <strong className="text-foreground">{branchSummary}</strong>
+              Valid at:{" "}
+              <strong className="text-foreground">{branchSummary}</strong>
             </span>
           </div>
           <div className="flex items-center gap-1.5">
             <Tag className="w-3.5 h-3.5 text-primary shrink-0" />
             <span className="truncate">
-              Services: <strong className="text-foreground">{serviceSummary}</strong>
+              Services:{" "}
+              <strong className="text-foreground">{serviceSummary}</strong>
             </span>
           </div>
           <div className="flex items-center gap-1.5">
@@ -193,28 +203,29 @@ export function MembershipPlanCard({
         </div>
 
         {/* Included Complimentary Perks */}
-        {plan.benefits?.complimentaryPerks && plan.benefits.complimentaryPerks.length > 0 && (
-          <div className="border-t pt-2 space-y-1">
-            <span className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider block">
-              Complimentary Perks:
-            </span>
-            <div className="flex flex-wrap gap-1">
-              {plan.benefits.complimentaryPerks.slice(0, 3).map((perk, i) => (
-                <span
-                  key={i}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-secondary text-secondary-foreground"
-                >
-                  <Check className="w-2.5 h-2.5 text-emerald-600" /> {perk}
-                </span>
-              ))}
-              {plan.benefits.complimentaryPerks.length > 3 && (
-                <span className="text-[10px] text-muted-foreground self-center">
-                  +{plan.benefits.complimentaryPerks.length - 3} more
-                </span>
-              )}
+        {plan.benefits?.complimentaryPerks &&
+          plan.benefits.complimentaryPerks.length > 0 && (
+            <div className="border-t pt-2 space-y-1">
+              <span className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider block">
+                Complimentary Perks:
+              </span>
+              <div className="flex flex-wrap gap-1">
+                {plan.benefits.complimentaryPerks.slice(0, 3).map((perk, i) => (
+                  <span
+                    key={i}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-secondary text-secondary-foreground"
+                  >
+                    <Check className="w-2.5 h-2.5 text-emerald-600" /> {perk}
+                  </span>
+                ))}
+                {plan.benefits.complimentaryPerks.length > 3 && (
+                  <span className="text-[10px] text-muted-foreground self-center">
+                    +{plan.benefits.complimentaryPerks.length - 3} more
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
       </CardContent>
 
       {/* Action Toolbar */}

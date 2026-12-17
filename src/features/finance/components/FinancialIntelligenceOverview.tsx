@@ -9,10 +9,7 @@ import { Button } from "@/components/ui/button";
 import {
   CircleDollarSign,
   ArrowDownRight,
-  Receipt,
-  Users,
   TrendingUp,
-  CreditCard,
   Sparkles,
   Info,
   Calendar,
@@ -31,7 +28,7 @@ export default function FinancialIntelligenceOverview() {
   const [startDate, setStartDate] = useState(firstDay);
   const [endDate, setEndDate] = useState(currentDay);
 
-  const { data: report, isLoading, isError, refetch } = useOperatingProfit(
+  const { data: report, refetch } = useOperatingProfit(
     startDate,
     endDate
   );
@@ -39,8 +36,6 @@ export default function FinancialIntelligenceOverview() {
   const grossRevenue = report?.grossRevenue || 0;
   const refunds = report?.refunds || 0;
   const netRevenue = report?.netRevenue || 0;
-  const operatingExpenses = report?.operatingExpenses?.total || 0;
-  const grossPayroll = report?.workforceCosts?.finalizedGrossPayroll || 0;
   const operatingResult = report?.operatingResult ?? report?.operatingProfit ?? 0;
   const marginPct = report?.operatingMarginPercentage || 0;
   const streams = report?.revenueStreams || {

@@ -34,7 +34,7 @@ export function PosProductCart({
   onChange,
   disabled = false,
 }: PosProductCartProps) {
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchTerm] = useState("");
   const [selectedProductId, setSelectedProductId] = useState<string>("");
   const [selectedQty, setSelectedQty] = useState<number>(1);
 
@@ -50,10 +50,10 @@ export function PosProductCart({
     limit: 100,
   });
 
-  const rawProductList = productsData?.data || [];
   const products: Product[] = useMemo(() => {
+    const rawProductList = productsData?.data || [];
     return Array.isArray(rawProductList) ? rawProductList : [];
-  }, [rawProductList]);
+  }, [productsData?.data]);
 
   // 2. Fetch stock balances scoped strictly to the selected branch
   const {
@@ -66,10 +66,10 @@ export function PosProductCart({
     limit: 100,
   });
 
-  const rawStockList = stockData?.data || [];
   const stockBalances = useMemo(() => {
+    const rawStockList = stockData?.data || [];
     return Array.isArray(rawStockList) ? rawStockList : [];
-  }, [rawStockList]);
+  }, [stockData?.data]);
 
   // 3. Map product stock availability strictly for the active branch: Math.max(0, onHand - allocated)
   const stockMap = useMemo(() => {

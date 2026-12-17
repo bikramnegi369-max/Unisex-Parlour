@@ -201,7 +201,7 @@ export const buildStocktakeColumns = ({
     header: () => <div className="text-right">Actions</div>,
     cell: ({ row }) => {
       const st = row.original;
-      const stocktakeId = (st.id || (st as any)._id || "") as string;
+      const stocktakeId = (st.id || (st as { _id?: string })._id || "") as string;
       const isCompleted = st.status === "completed";
       const isCancelled = st.status === "cancelled";
 

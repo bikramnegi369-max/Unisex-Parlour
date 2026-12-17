@@ -1,6 +1,8 @@
 import { apiClient } from "@/lib/api/axios";
 import { ApiResponse, PaginatedResponse } from "@/types/api.types";
 import {
+  Stocktake,
+  StocktakeDiscrepancySummary,
   Product,
   StockBalance,
   StockMovement,
@@ -378,8 +380,8 @@ export const inventoryApi = {
     branchId?: string;
     page?: number;
     limit?: number;
-  }): Promise<PaginatedResponse<any>> {
-    const { data } = await apiClient.get<PaginatedResponse<any>>(
+  }): Promise<PaginatedResponse<Stocktake>> {
+    const { data } = await apiClient.get<PaginatedResponse<Stocktake>>(
       "/inventory/batches",
       {
         params,
@@ -400,8 +402,8 @@ export const inventoryApi = {
       sourceDocumentRef?: string;
       branchId?: string;
     },
-  ): Promise<ApiResponse<any>> {
-    const { data } = await apiClient.post<ApiResponse<any>>(
+  ): Promise<ApiResponse<Record<string, unknown>>> {
+    const { data } = await apiClient.post<ApiResponse<Record<string, unknown>>>(
       `/inventory/batches/${batchId}/valuation`,
       payload,
       {
@@ -422,12 +424,12 @@ export const inventoryApi = {
       branchId?: string;
     },
     idempotencyKey?: string,
-  ): Promise<any> {
+  ): Promise<Stocktake> {
     const headers: Record<string, string> = {};
     if (idempotencyKey) {
       headers["Idempotency-Key"] = idempotencyKey;
     }
-    const { data } = await apiClient.post<ApiResponse<any>>(
+    const { data } = await apiClient.post<ApiResponse<Stocktake>>(
       "/inventory/stocktakes",
       payload,
       {
@@ -446,8 +448,8 @@ export const inventoryApi = {
     targetDomain?: string;
     page?: number;
     limit?: number;
-  }): Promise<PaginatedResponse<any>> {
-    const { data } = await apiClient.get<PaginatedResponse<any>>(
+  }): Promise<PaginatedResponse<Stocktake>> {
+    const { data } = await apiClient.get<PaginatedResponse<Stocktake>>(
       "/inventory/stocktakes",
       {
         params,
@@ -459,8 +461,8 @@ export const inventoryApi = {
     return data;
   },
 
-  async getStocktakeById(id: string, branchId?: string): Promise<any> {
-    const { data } = await apiClient.get<ApiResponse<any>>(
+  async getStocktakeById(id: string, branchId?: string): Promise<Stocktake> {
+    const { data } = await apiClient.get<ApiResponse<Stocktake>>(
       `/inventory/stocktakes/${id}`,
       {
         branchScope: branchId
@@ -482,8 +484,8 @@ export const inventoryApi = {
       }>;
       branchId?: string;
     },
-  ): Promise<any> {
-    const { data } = await apiClient.put<ApiResponse<any>>(
+  ): Promise<Stocktake> {
+    const { data } = await apiClient.put<ApiResponse<Stocktake>>(
       `/inventory/stocktakes/${id}/counts`,
       { items: payload.items },
       {
@@ -495,8 +497,8 @@ export const inventoryApi = {
     return data.data;
   },
 
-  async getStocktakeDiscrepancies(id: string, branchId?: string): Promise<any> {
-    const { data } = await apiClient.get<ApiResponse<any>>(
+  async getStocktakeDiscrepancies(id: string, branchId?: string): Promise<StocktakeDiscrepancySummary> {
+    const { data } = await apiClient.get<ApiResponse<StocktakeDiscrepancySummary>>(
       `/inventory/stocktakes/${id}/discrepancies`,
       {
         branchScope: branchId
@@ -511,12 +513,12 @@ export const inventoryApi = {
     id: string,
     payload?: { branchId?: string },
     idempotencyKey?: string,
-  ): Promise<any> {
+  ): Promise<Stocktake> {
     const headers: Record<string, string> = {};
     if (idempotencyKey) {
       headers["Idempotency-Key"] = idempotencyKey;
     }
-    const { data } = await apiClient.post<ApiResponse<any>>(
+    const { data } = await apiClient.post<ApiResponse<Stocktake>>(
       `/inventory/stocktakes/${id}/post`,
       {},
       {
@@ -532,8 +534,8 @@ export const inventoryApi = {
   async cancelStocktake(
     id: string,
     payload: { reason?: string; branchId?: string },
-  ): Promise<any> {
-    const { data } = await apiClient.post<ApiResponse<any>>(
+  ): Promise<Stocktake> {
+    const { data } = await apiClient.post<ApiResponse<Stocktake>>(
       `/inventory/stocktakes/${id}/cancel`,
       { reason: payload.reason },
       {

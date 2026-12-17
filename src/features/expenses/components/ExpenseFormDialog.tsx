@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCreateExpense } from "../hooks";
 import {
@@ -16,7 +16,6 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import ImageUpload from "@/components/forms/ImageUpload";
 import { Receipt, AlertCircle, Sparkles } from "lucide-react";
-import { formatCurrency } from "@/lib/formatters";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { getErrorMessage, mapBackendValidationErrors } from "@/lib/api/errors";
 
@@ -42,8 +41,7 @@ export default function ExpenseFormDialog({
   const {
     register,
     handleSubmit,
-    watch,
-    setValue,
+    control,
     reset,
     setError,
     formState: { errors },
@@ -63,8 +61,9 @@ export default function ExpenseFormDialog({
     },
   });
 
-  const enteredAmount = Number(watch("amount")) || 0;
-  const selectedPaymentMethod = watch("paymentMethod");
+  const watchedAmount = useWatch({ control, name: "amount" });
+  const enteredAmount = Number(watchedAmount) || 0;
+  const selectedPaymentMethod = useWatch({ control, name: "paymentMethod" });
 
   // Sync initial values when opened
   useEffect(() => {
@@ -82,16 +81,16 @@ export default function ExpenseFormDialog({
           expenseDate:
             initialValues.expenseDate || new Date().toISOString().slice(0, 10),
         });
-        setReceiptUrl(initialValues.receiptUrl || "");
+        queueMicrotask(() => setReceiptUrl(initialValues.receiptUrl || ""));
       } else {
         reset({
           category: "utilities",
           paymentMethod: "petty_cash",
           expenseDate: new Date().toISOString().slice(0, 10),
         });
-        setReceiptUrl("");
+        queueMicrotask(() => setReceiptUrl(""));
       }
-      setFormError(null);
+      queueMicrotask(() => setFormError(null));
     }
   }, [open, initialValues, reset]);
 

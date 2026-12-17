@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertCircle, AlertTriangle, Info, TrendingUp, Sparkles } from "lucide-react";
+import { AlertCircle, AlertTriangle, Info, Sparkles } from "lucide-react";
 import { ReportsOverviewResponse } from "../types/reports.types";
 import { MetricCard } from "./MetricCard";
 

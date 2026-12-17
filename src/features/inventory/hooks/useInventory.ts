@@ -25,7 +25,7 @@ export const INVENTORY_QUERY_KEYS = {
     getScopeQueryKey("inventory-stock", branchId, [organizationId, filters]),
   movements: (organizationId: string | null, branchId: string | null, filters?: MovementFilters) =>
     getScopeQueryKey("inventory-movements", branchId, [organizationId, filters]),
-  stocktakes: (organizationId: string | null, branchId: string | null, filters?: any) =>
+  stocktakes: (organizationId: string | null, branchId: string | null, filters?: Record<string, unknown>) =>
     getScopeQueryKey("inventory-stocktakes", branchId, [organizationId, filters]),
   stocktake: (organizationId: string | null, branchId: string | null, id: string) =>
     getScopeQueryKey("inventory-stocktake-detail", branchId, [organizationId, id]),

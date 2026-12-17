@@ -57,8 +57,8 @@ describe("isServiceEligibleForMembershipBenefits", () => {
         serviceDiscountPercentage: 10,
         productDiscountPercentage: 0,
         complimentaryPerks: [],
-        excludedServiceIds: [{ _id: "srv-99" } as any],
-        excludedServiceCategoryIds: [{ id: "cat-99" } as any],
+        excludedServiceIds: [{ _id: "srv-99" } as never],
+        excludedServiceCategoryIds: [{ id: "cat-99" } as never],
       };
 
       expect(isServiceEligibleForMembershipBenefits({ serviceId: "srv-99", categoryId: "cat-1" }, benefits)).toBe(false);

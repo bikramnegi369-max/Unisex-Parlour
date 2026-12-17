@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { CalendarOff, Plus, Trash2 } from "lucide-react";
@@ -29,7 +29,7 @@ export function LeavePoliciesPanel() {
   const { user } = useAuth();
   const { currentBranchId } = useBranchContext();
   const canEdit = hasPermission(user, "settings.update");
-  const { data, isLoading, isError, refetch } = useLeavePolicies(currentBranchId);
+  const { data, isLoading, isError } = useLeavePolicies(currentBranchId);
   const createMutation = useCreateLeavePolicy();
   const deactivateMutation = useDeactivateLeavePolicy();
 
@@ -39,7 +39,7 @@ export function LeavePoliciesPanel() {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     reset,
     formState: { errors },
@@ -60,11 +60,11 @@ export function LeavePoliciesPanel() {
     },
   });
 
-  const isPaid = watch("isPaid");
-  const allowHalfDay = watch("allowHalfDay");
-  const excludeHolidays = watch("excludeHolidays");
-  const excludeWeeklyOffs = watch("excludeWeeklyOffs");
-  const allowNegativeBalance = watch("allowNegativeBalance");
+  const isPaid = useWatch({ control, name: "isPaid" });
+  const allowHalfDay = useWatch({ control, name: "allowHalfDay" });
+  const excludeHolidays = useWatch({ control, name: "excludeHolidays" });
+  const excludeWeeklyOffs = useWatch({ control, name: "excludeWeeklyOffs" });
+  const allowNegativeBalance = useWatch({ control, name: "allowNegativeBalance" });
 
   const onSubmit = async (values: CreateLeavePolicyFormValues) => {
     try {
@@ -126,7 +126,7 @@ export function LeavePoliciesPanel() {
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {data.map((policy) => (
+          {data.map((policy: (typeof data)[number]) => (
             <Card key={policy.id} className="p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>

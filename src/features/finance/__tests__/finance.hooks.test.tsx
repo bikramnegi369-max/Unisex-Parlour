@@ -79,7 +79,7 @@ describe("Finance Module Architecture & Hooks", () => {
     mocks.useBranchContext.mockReturnValue({
       currentBranchId: "branch-101",
       currentOrganization: { id: "org-1", name: "Salon Test Org" },
-      getBranchQueryKey: (entity: string, extra: any[] = []) => [
+      getBranchQueryKey: (entity: string, extra: unknown[] = []) => [
         entity,
         "branch-101",
         ...extra,
@@ -122,7 +122,7 @@ describe("Finance Module Architecture & Hooks", () => {
       mocks.useBranchContext.mockReturnValue({
         currentBranchId: "branch-202",
         currentOrganization: { id: "org-1", name: "Salon Test Org" },
-        getBranchQueryKey: (entity: string, extra: any[] = []) => [
+        getBranchQueryKey: (entity: string, extra: unknown[] = []) => [
           entity,
           "branch-202",
           ...extra,

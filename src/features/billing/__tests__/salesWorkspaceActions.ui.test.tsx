@@ -1,7 +1,7 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import React from "react";
 import "@testing-library/jest-dom/vitest";
-import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
@@ -42,7 +42,7 @@ vi.mock("@/features/auth/hooks/useAuth", () => ({
 
 // Mock canonical dialogs to verify they open with exact props
 vi.mock("@/features/memberships/components/SellMembershipDialog", () => ({
-  SellMembershipDialog: ({ isOpen, onClose, selectedPlanId, initialCustomerId }: any) => (
+  SellMembershipDialog: ({ isOpen, onClose, selectedPlanId, initialCustomerId }: { isOpen: boolean; onClose: () => void; selectedPlanId?: string; initialCustomerId?: string }) => (
     isOpen ? (
       <div data-testid="mock-sell-membership-dialog">
         <span>SellMembershipDialog Open</span>
@@ -55,7 +55,7 @@ vi.mock("@/features/memberships/components/SellMembershipDialog", () => ({
 }));
 
 vi.mock("@/features/subscriptions/components/CreateSubscriptionDialog", () => ({
-  CreateSubscriptionDialog: ({ isOpen, onClose, initialPlan, initialCustomerId }: any) => (
+  CreateSubscriptionDialog: ({ isOpen, onClose, initialPlan, initialCustomerId }: { isOpen: boolean; onClose: () => void; initialPlan?: { name?: string }; initialCustomerId?: string }) => (
     isOpen ? (
       <div data-testid="mock-create-subscription-dialog">
         <span>CreateSubscriptionDialog Open</span>
@@ -68,7 +68,7 @@ vi.mock("@/features/subscriptions/components/CreateSubscriptionDialog", () => ({
 }));
 
 vi.mock("@/features/appointments/components/AppointmentDetailsDialog", () => ({
-  AppointmentDetailsDialog: ({ isOpen, onClose, appointment }: any) => (
+  AppointmentDetailsDialog: ({ isOpen, onClose, appointment }: { isOpen: boolean; onClose: () => void; appointment?: { appointmentCode?: string } }) => (
     isOpen ? (
       <div data-testid="mock-appointment-details-dialog">
         <span>AppointmentDetailsDialog Open</span>
@@ -257,7 +257,7 @@ vi.mock("../hooks/useBillingMutations", () => ({
   useCreateInvoice: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
-function renderWorkspace(preloadedCustomer?: any) {
+function renderWorkspace(preloadedCustomer?: { id: string; name: string; phone: string }) {
   const store = configureStore({
     reducer: {
       saleBasket: saleBasketReducer,

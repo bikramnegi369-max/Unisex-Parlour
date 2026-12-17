@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -38,7 +38,7 @@ export default function CashMovementModal({
     register,
     handleSubmit,
     reset,
-    watch,
+    control,
     formState: { errors },
   } = useForm<MovementFormValues>({
     resolver: zodResolver(cashMovementSchema),
@@ -53,7 +53,7 @@ export default function CashMovementModal({
       receiverConfirmationNote: "",
     },
   });
-  const receiverConfirmed = watch("receiverConfirmed");
+  const receiverConfirmed = useWatch({ control, name: "receiverConfirmed" });
 
   const onSubmit = (values: MovementFormValues) => {
     const amountPaise = parseRupeesInputToPaise(values.amount, { minPaise: 1 });

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -56,7 +56,7 @@ export default function CashRegisterOpeningCard({
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     formState: { errors },
   } = useForm<OpenFormValues>({
     resolver: zodResolver(cashRegisterOpenSchema),
@@ -68,7 +68,7 @@ export default function CashRegisterOpeningCard({
     },
   });
 
-  const physicalInput = watch("physicalOpeningCash");
+  const physicalInput = useWatch({ control, name: "physicalOpeningCash" });
   const parsedPhysicalPaise = parseRupeesInputToPaise(physicalInput || "", { minPaise: 0 });
   const openingDiscrepancyPaise =
     parsedPhysicalPaise !== null ? parsedPhysicalPaise - expectedOpeningCashPaise : 0;

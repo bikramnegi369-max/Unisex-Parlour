@@ -33,7 +33,7 @@ describe("Procurement API Client & Normalization", () => {
 
     const result = await procurementApi.listSuppliers();
     expect(result.data[0].id).toBe("507f1f77bcf86cd799439011");
-    expect((result.data[0] as any)._id).toBeUndefined();
+    expect((result.data[0] as { _id?: string })._id).toBeUndefined();
   });
 
   it("submits goods receiving with idempotency key and normalizes response", async () => {

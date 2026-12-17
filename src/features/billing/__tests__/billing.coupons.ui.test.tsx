@@ -166,7 +166,7 @@ describe("Coupons Stage 3 — POS / Billing Integration Tests", () => {
       vi.spyOn(billingMutations, "useApplyCouponToInvoice").mockReturnValue({
         mutateAsync: mockMutateAsync,
         isPending: false,
-      } as any);
+      } as never);
 
       renderWithProviders(
         <InvoiceCouponSection
@@ -202,7 +202,7 @@ describe("Coupons Stage 3 — POS / Billing Integration Tests", () => {
       vi.spyOn(billingMutations, "useApplyCouponToInvoice").mockReturnValue({
         mutateAsync: mockMutateAsync,
         isPending: false,
-      } as any);
+      } as never);
 
       renderWithProviders(
         <InvoiceCouponSection
@@ -250,7 +250,7 @@ describe("Coupons Stage 3 — POS / Billing Integration Tests", () => {
       vi.spyOn(billingMutations, "useRemoveCouponFromInvoice").mockReturnValue({
         mutateAsync: mockRemoveMutateAsync,
         isPending: false,
-      } as any);
+      } as never);
 
       renderWithProviders(
         <InvoiceCouponSection
@@ -314,14 +314,14 @@ describe("Coupons Stage 3 — POS / Billing Integration Tests", () => {
           branchAccess: [{ branchId: "branch-1", isActive: true }],
         },
         isAuthenticated: true,
-      } as any);
+      } as never);
 
       vi.spyOn(billingQueries, "useInvoice").mockReturnValue({
         data: mockBaseInvoice,
         isLoading: false,
         isError: false,
         refetch: vi.fn(),
-      } as any);
+      } as never);
 
       renderWithProviders(<InvoiceDetailsPage id="inv-1" />);
 
@@ -341,14 +341,14 @@ describe("Coupons Stage 3 — POS / Billing Integration Tests", () => {
           branchAccess: [{ branchId: "branch-1", isActive: true }],
         },
         isAuthenticated: true,
-      } as any);
+      } as never);
 
       vi.spyOn(billingQueries, "useInvoice").mockReturnValue({
         data: mockBaseInvoice,
         isLoading: false,
         isError: false,
         refetch: vi.fn(),
-      } as any);
+      } as never);
 
       renderWithProviders(<InvoiceDetailsPage id="inv-1" />);
 
@@ -368,14 +368,14 @@ describe("Coupons Stage 3 — POS / Billing Integration Tests", () => {
           branchAccess: [{ branchId: "branch-1", isActive: true }],
         },
         isAuthenticated: true,
-      } as any);
+      } as never);
 
       vi.spyOn(billingQueries, "useInvoice").mockReturnValue({
         data: mockBaseInvoice,
         isLoading: false,
         isError: false,
         refetch: vi.fn(),
-      } as any);
+      } as never);
 
       renderWithProviders(<InvoiceDetailsPage id="inv-1" />);
 
@@ -411,14 +411,14 @@ describe("Coupons Stage 3 — POS / Billing Integration Tests", () => {
           branchAccess: [{ branchId: "branch-1", isActive: true }],
         },
         isAuthenticated: true,
-      } as any);
+      } as never);
 
       vi.spyOn(billingQueries, "useInvoice").mockReturnValue({
         data: invoiceWithCoupon,
         isLoading: false,
         isError: false,
         refetch: vi.fn(),
-      } as any);
+      } as never);
 
       renderWithProviders(<InvoiceDetailsPage id="inv-1" />);
 
