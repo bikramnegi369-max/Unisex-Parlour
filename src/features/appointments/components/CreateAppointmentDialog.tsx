@@ -1336,7 +1336,7 @@ export function CreateAppointmentDialog({
   } = useAppointmentBookingStaff(
     {
       branchId: selectedBranchId || "",
-      serviceIds: services.map((service) => service.id),
+      serviceIds: [],
     },
     { enabled: Boolean(isOpen && selectedBranchId) },
   );
