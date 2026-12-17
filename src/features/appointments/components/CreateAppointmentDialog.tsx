@@ -25,7 +25,6 @@ import type { Service } from "@/features/services/types/service.types";
 import type { AppointmentBookingServiceCategory } from "@/features/services/types/service.types";
 import { useAppointmentBookingStaff } from "@/features/employees/hooks/useEmployeeQueries";
 import type { AppointmentBookingStaff } from "@/features/employees/types/employee.types";
-import { useAppointments } from "../hooks/useAppointments";
 import type { Appointment } from "../types/appointment.types";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { useEffectiveSettings } from "@/features/settings/hooks/useSettings";
@@ -66,7 +65,6 @@ import type {
   Subscription,
 } from "@/features/subscriptions/types/subscription.types";
 import type { ActiveMembershipBenefitItem } from "@/features/memberships/types/membership.types";
-import { useLeaves } from "@/features/leaves/hooks/useLeaveQueries";
 import type { Leave } from "@/features/leaves/types/leaves.types";
 import { useStaffAvailability } from "../hooks/useStaffAvailability";
 import {
@@ -178,7 +176,6 @@ const CustomServiceBookingSummaryRow = React.memo(
     const isMemberEligible = Boolean(
       activeMembership && memberDiscountPercentage > 0,
     );
-    const membershipCode = activeMembership?.membershipCode;
     const discountedPrice =
       isMemberEligible && memberDiscountPercentage > 0
         ? Math.max(
@@ -1321,7 +1318,10 @@ export function CreateAppointmentDialog({
     Boolean(isOpen && selectedBranchId),
   );
   const categories: AppointmentBookingServiceCategory[] = useMemo(
-    () => bookingServicesData?.categories || [],
+    () =>
+      [...(bookingServicesData?.categories || [])].sort((a, b) =>
+        a.name.localeCompare(b.name),
+      ),
     [bookingServicesData?.categories],
   );
 
@@ -1654,6 +1654,7 @@ export function CreateAppointmentDialog({
     serviceSearch,
     selectedServiceIds,
     subscribedServiceIds,
+    restrictedMembershipServiceIds,
   ]);
 
   // Pricing & duration totals with accurate subscription and membership discount deductions
@@ -1835,6 +1836,12 @@ export function CreateAppointmentDialog({
         });
       }
     }
+
+    // Sort services alphabetically within each group and sort groups alphabetically by categoryName
+    for (const group of groups) {
+      group.services.sort((a, b) => a.name.localeCompare(b.name));
+    }
+    groups.sort((a, b) => a.categoryName.localeCompare(b.categoryName));
 
     return groups;
   }, [filteredServices, categories, activeCategoryId]);
