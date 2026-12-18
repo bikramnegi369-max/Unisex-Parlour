@@ -218,6 +218,12 @@ describe("Additional & Hardened Application Guards", () => {
         isError: false,
         refetch: vi.fn(),
         isRefetching: false,
+        branchPage: 1,
+        setBranchPage: vi.fn(),
+        branchPageSize: 10,
+        setBranchPageSize: vi.fn(),
+        totalBranches: 0,
+        totalBranchPages: 0,
       });
       vi.mocked(useBranchContext).mockReturnValue({
         currentBranch: null,
@@ -257,6 +263,12 @@ describe("Additional & Hardened Application Guards", () => {
         isError: false,
         refetch: vi.fn(),
         isRefetching: false,
+        branchPage: 1,
+        setBranchPage: vi.fn(),
+        branchPageSize: 10,
+        setBranchPageSize: vi.fn(),
+        totalBranches: 1,
+        totalBranchPages: 1,
       });
       vi.mocked(useBranchContext).mockReturnValue({
         currentBranch: null,
@@ -297,6 +309,12 @@ describe("Additional & Hardened Application Guards", () => {
         isError: false,
         refetch: vi.fn(),
         isRefetching: false,
+        branchPage: 1,
+        setBranchPage: vi.fn(),
+        branchPageSize: 10,
+        setBranchPageSize: vi.fn(),
+        totalBranches: 1,
+        totalBranchPages: 1,
       });
       vi.mocked(useBranchContext).mockReturnValue({
         currentBranch: {

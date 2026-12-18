@@ -18,7 +18,12 @@ interface GetBranchesResponse {
     organization: Organization;
     branches: Branch[];
   };
-  meta: null;
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 }
 
 interface GetBranchResponse {
@@ -36,14 +41,22 @@ interface DeleteBranchResponse {
 }
 
 /**
- * Fetch all active branches the authenticated user is authorized to access,
- * along with the organization context.
+ * Fetch active branches the authenticated user is authorized to access,
+ * with server-side pagination, along with the organization context.
  *
- * API CONTRACT: GET /branches
+ * API CONTRACT: GET /branches?page=&limit=
  */
-export async function getBranches(): Promise<{ organization: Organization; branches: Branch[] }> {
-  const { data } = await apiClient.get<GetBranchesResponse>("/branches");
-  return data.data;
+export async function getBranches(
+  params: { page?: number; limit?: number } = {}
+): Promise<{
+  organization: Organization;
+  branches: Branch[];
+  meta: GetBranchesResponse["meta"];
+}> {
+  const { data } = await apiClient.get<GetBranchesResponse>("/branches", {
+    params,
+  });
+  return { ...data.data, meta: data.meta };
 }
 
 /**

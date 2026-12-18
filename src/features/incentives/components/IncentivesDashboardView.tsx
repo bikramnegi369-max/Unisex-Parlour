@@ -163,6 +163,7 @@ export const IncentivesDashboardView: React.FC = () => {
     },
   ];
   const [page, setPage] = useState(1);
+  const [schemesPageSize, setSchemesPageSize] = useState(10);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search, 300);
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -208,7 +209,7 @@ export const IncentivesDashboardView: React.FC = () => {
     queryFn: () =>
       incentivesApi.listSchemes({
         page,
-        limit: 10,
+        limit: schemesPageSize,
         search: debouncedSearch || undefined,
         status: statusFilter !== "all" ? statusFilter : undefined,
         schemeType: typeFilter !== "all" ? typeFilter : undefined,
@@ -218,6 +219,7 @@ export const IncentivesDashboardView: React.FC = () => {
   });
 
   const [assignmentsPage, setAssignmentsPage] = useState(1);
+  const [assignmentsPageSize, setAssignmentsPageSize] = useState(10);
 
   // 3. Fetch Assignments Query
   const {
@@ -228,15 +230,22 @@ export const IncentivesDashboardView: React.FC = () => {
     isFetching: isAssignmentsFetching,
     refetch: refetchAssignments,
   } = useQuery({
-    queryKey: ["incentives", "assignments", assignmentsPage],
+    queryKey: [
+      "incentives",
+      "assignments",
+      { page: assignmentsPage, limit: assignmentsPageSize },
+    ],
     queryFn: () =>
-      incentivesApi.listAssignments({ page: assignmentsPage, limit: 15 }),
+      incentivesApi.listAssignments({
+        page: assignmentsPage,
+        limit: assignmentsPageSize,
+      }),
     enabled: canView && activeTab === "assignments",
     placeholderData: (prev) => prev,
   });
   const assignmentsMeta = assignmentsData?.meta || {
     page: 1,
-    limit: 15,
+    limit: assignmentsPageSize,
     total: 0,
     totalPages: 1,
   };
@@ -367,7 +376,12 @@ export const IncentivesDashboardView: React.FC = () => {
   }
 
   const schemes = schemesData?.data || [];
-  const meta = schemesData?.meta || { total: 0, totalPages: 1 };
+  const meta = schemesData?.meta || {
+    page: 1,
+    limit: schemesPageSize,
+    total: 0,
+    totalPages: 1,
+  };
 
   const formatRupees = (paise: number) => {
     return new Intl.NumberFormat("en-IN", {
@@ -746,6 +760,12 @@ export const IncentivesDashboardView: React.FC = () => {
                   totalPages={meta.totalPages}
                   totalItems={meta.total}
                   itemLabel="schemes"
+                  pageSize={schemesPageSize}
+                  pageSizeOptions={[10, 25, 50, 100]}
+                  onPageSizeChange={(nextPageSize) => {
+                    setSchemesPageSize(nextPageSize);
+                    setPage(1);
+                  }}
                   onPageChange={setPage}
                 />
               </div>
@@ -864,7 +884,10 @@ export const IncentivesDashboardView: React.FC = () => {
                             )
                           : null;
                       return (
-                        <tr key={a.id} className="hover:bg-muted/40 transition-colors">
+                        <tr
+                          key={a.id}
+                          className="hover:bg-muted/40 transition-colors"
+                        >
                           <td className="py-3 px-4 font-semibold text-foreground">
                             {schemeObj?.name || "Assigned Scheme"}
                             {schemeObj?.code && (
@@ -951,8 +974,12 @@ export const IncentivesDashboardView: React.FC = () => {
                   totalPages={assignmentsMeta.totalPages}
                   totalItems={assignmentsMeta.total}
                   itemLabel="assignments"
-                  pageSize={15}
-                  onPageSizeChange={() => setAssignmentsPage(1)}
+                  pageSize={assignmentsPageSize}
+                  pageSizeOptions={[10, 20, 25, 50, 100]}
+                  onPageSizeChange={(nextPageSize) => {
+                    setAssignmentsPageSize(nextPageSize);
+                    setAssignmentsPage(1);
+                  }}
                   onPageChange={setAssignmentsPage}
                 />
               </div>

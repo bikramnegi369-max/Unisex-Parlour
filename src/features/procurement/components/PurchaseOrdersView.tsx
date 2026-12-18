@@ -340,6 +340,7 @@ export default function PurchaseOrdersView({
               totalItems={ordersData.meta.total}
               onPageChange={setPage}
               pageSize={limit}
+              pageSizeOptions={[10, 20, 25, 50, 100]}
               onPageSizeChange={(newSize) => {
                 setLimit(newSize);
                 setPage(1);

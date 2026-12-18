@@ -123,7 +123,10 @@ export default function SupplierDirectoryView() {
   const onSubmit = async (values: SupplierFormValues) => {
     try {
       if (editingSupplier) {
-        await updateMutation.mutateAsync({ id: editingSupplier.id, data: values });
+        await updateMutation.mutateAsync({
+          id: editingSupplier.id,
+          data: values,
+        });
       } else {
         await createMutation.mutateAsync(values);
       }
@@ -323,6 +326,7 @@ export default function SupplierDirectoryView() {
               totalItems={data.meta.total}
               onPageChange={setPage}
               pageSize={limit}
+              pageSizeOptions={[10, 20, 25, 50, 100]}
               onPageSizeChange={(newSize) => {
                 setLimit(newSize);
                 setPage(1);

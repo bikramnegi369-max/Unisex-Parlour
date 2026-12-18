@@ -17,20 +17,31 @@ import {
   IncentiveLedgerEntryType,
   formatCalculationBasisLabel,
 } from "../types/incentives.types";
-import { BookOpen, ShieldCheck, ArrowDownRight, ArrowUpRight, Filter } from "lucide-react";
+import {
+  BookOpen,
+  ShieldCheck,
+  ArrowDownRight,
+  ArrowUpRight,
+  Filter,
+} from "lucide-react";
 
 interface LedgerTabProps {
   staffList?: Array<{ id: string; name: string }>;
   branches?: Array<{ id: string; name: string }>;
 }
 
-export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches = [] }) => {
+export const LedgerTab: React.FC<LedgerTabProps> = ({
+  staffList = [],
+  branches = [],
+}) => {
   const { currentBranchId } = useBranchContext();
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(15);
+  const [limit, setLimit] = useState(10);
   const [staffId, setStaffId] = useState<string>("all");
   const [branchId, setBranchId] = useState<string>("all");
-  const [entryType, setEntryType] = useState<IncentiveLedgerEntryType | "all">("all");
+  const [entryType, setEntryType] = useState<IncentiveLedgerEntryType | "all">(
+    "all",
+  );
   const [fulfillmentStatus, setFulfillmentStatus] = useState<string>("all");
 
   const {
@@ -39,7 +50,19 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
     error,
     refetch,
   } = useQuery({
-    queryKey: ["incentives", "ledger", { currentBranchId, page, limit, staffId, branchId, entryType, fulfillmentStatus }],
+    queryKey: [
+      "incentives",
+      "ledger",
+      {
+        currentBranchId,
+        page,
+        limit,
+        staffId,
+        branchId,
+        entryType,
+        fulfillmentStatus,
+      },
+    ],
     queryFn: () =>
       incentivesApi.listLedgerEntries({
         page,
@@ -47,12 +70,18 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
         staffId: staffId !== "all" ? staffId : undefined,
         branchId: branchId !== "all" ? branchId : undefined,
         entryType: entryType === "all" ? undefined : entryType,
-        fulfillmentStatus: fulfillmentStatus !== "all" ? fulfillmentStatus : undefined,
+        fulfillmentStatus:
+          fulfillmentStatus !== "all" ? fulfillmentStatus : undefined,
       }),
   });
 
   const entries = ledgerData?.data || [];
-  const meta = ledgerData?.meta || { page: 1, limit: 15, total: 0, totalPages: 1 };
+  const meta = ledgerData?.meta || {
+    page: 1,
+    limit: 15,
+    total: 0,
+    totalPages: 1,
+  };
 
   return (
     <div className="space-y-4">
@@ -60,11 +89,12 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
       <div className="bg-muted/50 border border-border rounded-xl p-3.5 text-xs text-muted-foreground flex items-start gap-2.5">
         <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
         <div className="leading-relaxed">
-          <strong>Immutable incentive ledger:</strong> Accruals and clawbacks are append-only and
-          retain the calculation basis and amount in integer paise. Eligibility gates depend on the
-          category: service commissions require settlement and confirmed service completion, while
-          sale commissions require payment and the relevant product, subscription, or membership
-          issuance evidence.
+          <strong>Immutable incentive ledger:</strong> Accruals and clawbacks
+          are append-only and retain the calculation basis and amount in integer
+          paise. Eligibility gates depend on the category: service commissions
+          require settlement and confirmed service completion, while sale
+          commissions require payment and the relevant product, subscription, or
+          membership issuance evidence.
         </div>
       </div>
 
@@ -173,7 +203,10 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
               <tbody className="divide-y divide-border text-foreground">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-muted-foreground">
+                    <td
+                      colSpan={7}
+                      className="py-12 text-center text-muted-foreground"
+                    >
                       Loading append-only incentive ledger...
                     </td>
                   </tr>
@@ -190,24 +223,37 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
                 ) : (
                   entries.map((entry: IncentiveLedgerEntry) => {
                     const staffName =
-                      typeof entry.staffId === "object" ? entry.staffId.name : "Assigned Staff";
+                      typeof entry.staffId === "object"
+                        ? entry.staffId.name
+                        : "Assigned Staff";
                     const staffCode =
-                      typeof entry.staffId === "object" ? entry.staffId.staffCode : null;
+                      typeof entry.staffId === "object"
+                        ? entry.staffId.staffCode
+                        : null;
                     const branchName =
-                      typeof entry.branchId === "object" ? entry.branchId.name : "Branch";
+                      typeof entry.branchId === "object"
+                        ? entry.branchId.name
+                        : "Branch";
                     const schemeName =
-                      typeof entry.schemeId === "object" ? entry.schemeId.name : "Scheme";
+                      typeof entry.schemeId === "object"
+                        ? entry.schemeId.name
+                        : "Scheme";
                     const schemeCode =
-                      typeof entry.schemeId === "object" ? entry.schemeId.code : null;
+                      typeof entry.schemeId === "object"
+                        ? entry.schemeId.code
+                        : null;
                     const invoiceId =
-                      typeof entry.invoiceId === "object" && entry.invoiceId !== null
+                      typeof entry.invoiceId === "object" &&
+                      entry.invoiceId !== null
                         ? entry.invoiceId._id
                         : typeof entry.invoiceId === "string"
                           ? entry.invoiceId
                           : null;
                     const invoiceLabel =
-                      typeof entry.invoiceId === "object" && entry.invoiceId !== null
-                        ? entry.invoiceId.invoiceNumber || `Invoice #${entry.invoiceId._id.slice(-6)}`
+                      typeof entry.invoiceId === "object" &&
+                      entry.invoiceId !== null
+                        ? entry.invoiceId.invoiceNumber ||
+                          `Invoice #${entry.invoiceId._id.slice(-6)}`
                         : invoiceId
                           ? `Invoice #${invoiceId.slice(-6)}`
                           : null;
@@ -215,7 +261,10 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
                     const isClawback = entry.entryType === "CLAWBACK";
 
                     return (
-                      <tr key={entry.id} className="hover:bg-muted/40 transition-colors">
+                      <tr
+                        key={entry.id}
+                        className="hover:bg-muted/40 transition-colors"
+                      >
                         <td className="py-3 px-4 whitespace-nowrap">
                           <div className="font-medium text-foreground text-xs font-mono">
                             {formatDateTime(entry.createdAt)}
@@ -239,14 +288,18 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
                         </td>
 
                         <td className="py-3 px-4">
-                          <div className="font-semibold text-foreground">{staffName}</div>
+                          <div className="font-semibold text-foreground">
+                            {staffName}
+                          </div>
                           <div className="text-[11px] text-muted-foreground">
                             {branchName} {staffCode ? `• ${staffCode}` : ""}
                           </div>
                         </td>
 
                         <td className="py-3 px-4">
-                          <div className="font-medium text-foreground">{schemeName}</div>
+                          <div className="font-medium text-foreground">
+                            {schemeName}
+                          </div>
                           <div className="text-[11px] text-muted-foreground">
                             {entry.calculationSnapshot?.appliedRate
                               ? `${entry.calculationSnapshot.appliedRate}% • `
@@ -266,7 +319,9 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
                         <td className="py-3 px-4 text-right">
                           <div
                             className={`font-mono font-bold flex items-center justify-end gap-1 ${
-                              isClawback ? "text-destructive" : "text-emerald-600"
+                              isClawback
+                                ? "text-destructive"
+                                : "text-emerald-600"
                             }`}
                           >
                             {isClawback ? (
@@ -274,7 +329,8 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
                             ) : (
                               <ArrowUpRight className="w-3.5 h-3.5" />
                             )}
-                            {isClawback ? "-" : "+"}₹{(entry.amountInPaise / 100).toFixed(2)}
+                            {isClawback ? "-" : "+"}₹
+                            {(entry.amountInPaise / 100).toFixed(2)}
                           </div>
                           <div className="text-[10px] uppercase font-semibold text-muted-foreground">
                             {entry.entryType}
@@ -283,7 +339,9 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
 
                         <td className="py-3 px-4 text-center">
                           <div className="flex justify-center">
-                            <FulfillmentBadge status={entry.fulfillmentStatus} />
+                            <FulfillmentBadge
+                              status={entry.fulfillmentStatus}
+                            />
                           </div>
                         </td>
                       </tr>
@@ -302,6 +360,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ staffList = [], branches =
                 totalItems={meta.total}
                 itemLabel="ledger entries"
                 pageSize={limit}
+                pageSizeOptions={[10, 20, 25, 50, 100]}
                 onPageSizeChange={(newLimit) => {
                   setLimit(newLimit);
                   setPage(1);

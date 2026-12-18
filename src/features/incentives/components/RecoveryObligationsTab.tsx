@@ -8,7 +8,13 @@ import { Badge } from "@/components/ui/badge";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
-import { AlertCircle, RotateCcw, ShieldAlert, CheckCircle2, CreditCard } from "lucide-react";
+import {
+  AlertCircle,
+  RotateCcw,
+  ShieldAlert,
+  CheckCircle2,
+  CreditCard,
+} from "lucide-react";
 import { incentivesApi } from "../api/incentives.api";
 import { IncentiveRecoveryObligation } from "../types/incentives.types";
 import type { IncentiveRecoveryPaymentAttempt } from "../types/incentives.types";
@@ -23,7 +29,9 @@ interface RecoveryObligationsTabProps {
   staffList?: Array<{ _id: string; name: string }>;
 }
 
-export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ staffList = [] }) => {
+export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({
+  staffList = [],
+}) => {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { currentBranchId } = useBranchContext();
@@ -33,12 +41,24 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
   const [selectedStaff, setSelectedStaff] = useState<string>("");
   const [selectedStatus, setSelectedStatus] = useState<string>("");
   const [page, setPage] = useState(1);
-  const [selectedObligation, setSelectedObligation] = useState<IncentiveRecoveryObligation | null>(null);
-  const [activeAttempt, setActiveAttempt] = useState<IncentiveRecoveryPaymentAttempt | null>(null);
-  const [limit, setLimit] = useState(15);
+  const [selectedObligation, setSelectedObligation] =
+    useState<IncentiveRecoveryObligation | null>(null);
+  const [activeAttempt, setActiveAttempt] =
+    useState<IncentiveRecoveryPaymentAttempt | null>(null);
+  const [limit, setLimit] = useState(10);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["incentives", "recovery-obligations", { currentBranchId, page, limit, staffId: selectedStaff, status: selectedStatus }],
+    queryKey: [
+      "incentives",
+      "recovery-obligations",
+      {
+        currentBranchId,
+        page,
+        limit,
+        staffId: selectedStaff,
+        status: selectedStatus,
+      },
+    ],
     queryFn: () =>
       incentivesApi.listRecoveryObligations({
         page,
@@ -49,9 +69,13 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
   });
 
   const invalidateRecoveryData = () => {
-    queryClient.invalidateQueries({ queryKey: ["incentives", "recovery-obligations"] });
+    queryClient.invalidateQueries({
+      queryKey: ["incentives", "recovery-obligations"],
+    });
     queryClient.invalidateQueries({ queryKey: ["incentives", "summary"] });
-    queryClient.invalidateQueries({ queryKey: ["incentives", "all-recovery-metrics"] });
+    queryClient.invalidateQueries({
+      queryKey: ["incentives", "all-recovery-metrics"],
+    });
   };
 
   const applyRecoveryResult = (
@@ -83,81 +107,136 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
   };
 
   const recordMutation = useMutation({
-    mutationFn: ({ obligationId, payload }: {
+    mutationFn: ({
+      obligationId,
+      payload,
+    }: {
       obligationId: string;
       payload: Parameters<typeof incentivesApi.recordRecoveryPayment>[1];
     }) => incentivesApi.recordRecoveryPayment(obligationId, payload),
     onSuccess: (result) => {
       setActiveAttempt(result.payment);
       applyRecoveryResult(result, -result.payment.amountInPaise);
-      toast.success("Recovery attempt recorded. It remains outstanding until actual receipt is confirmed.");
+      toast.success(
+        "Recovery attempt recorded. It remains outstanding until actual receipt is confirmed.",
+      );
       invalidateRecoveryData();
     },
-    onError: (mutationError: unknown) => toast.error(getErrorMessage(mutationError, "Could not record recovery attempt.")),
+    onError: (mutationError: unknown) =>
+      toast.error(
+        getErrorMessage(mutationError, "Could not record recovery attempt."),
+      ),
   });
 
   const confirmMutation = useMutation({
-    mutationFn: ({ obligationId, paymentId }: { obligationId: string; paymentId: string }) =>
-      incentivesApi.confirmRecoveryPayment(obligationId, paymentId),
+    mutationFn: ({
+      obligationId,
+      paymentId,
+    }: {
+      obligationId: string;
+      paymentId: string;
+    }) => incentivesApi.confirmRecoveryPayment(obligationId, paymentId),
     onSuccess: (result) => {
       setActiveAttempt(result.payment);
       applyRecoveryResult(result);
       toast.success("Actual recovery confirmed; outstanding balance updated.");
       invalidateRecoveryData();
     },
-    onError: (mutationError: unknown) => toast.error(getErrorMessage(mutationError, "Could not confirm recovery.")),
+    onError: (mutationError: unknown) =>
+      toast.error(
+        getErrorMessage(mutationError, "Could not confirm recovery."),
+      ),
   });
 
   const failMutation = useMutation({
-    mutationFn: ({ obligationId, paymentId, reason }: { obligationId: string; paymentId: string; reason: string }) =>
-      incentivesApi.failRecoveryPayment(obligationId, paymentId, reason),
+    mutationFn: ({
+      obligationId,
+      paymentId,
+      reason,
+    }: {
+      obligationId: string;
+      paymentId: string;
+      reason: string;
+    }) => incentivesApi.failRecoveryPayment(obligationId, paymentId, reason),
     onSuccess: (result) => {
       setActiveAttempt(result.payment);
       applyRecoveryResult(result, result.payment.amountInPaise);
-      toast.success("Failed attempt recorded; reserved amount is available for retry.");
+      toast.success(
+        "Failed attempt recorded; reserved amount is available for retry.",
+      );
       invalidateRecoveryData();
     },
-    onError: (mutationError: unknown) => toast.error(getErrorMessage(mutationError, "Could not record failed recovery.")),
+    onError: (mutationError: unknown) =>
+      toast.error(
+        getErrorMessage(mutationError, "Could not record failed recovery."),
+      ),
   });
 
   const reverseMutation = useMutation({
-    mutationFn: ({ obligationId, paymentId, reason }: { obligationId: string; paymentId: string; reason: string }) =>
-      incentivesApi.reverseRecoveryPayment(obligationId, paymentId, reason),
+    mutationFn: ({
+      obligationId,
+      paymentId,
+      reason,
+    }: {
+      obligationId: string;
+      paymentId: string;
+      reason: string;
+    }) => incentivesApi.reverseRecoveryPayment(obligationId, paymentId, reason),
     onSuccess: (result) => {
       setActiveAttempt(result.payment);
       applyRecoveryResult(result, result.payment.amountInPaise);
-      toast.success("Recovery reversal recorded; outstanding balance restored.");
+      toast.success(
+        "Recovery reversal recorded; outstanding balance restored.",
+      );
       invalidateRecoveryData();
     },
-    onError: (mutationError: unknown) => toast.error(getErrorMessage(mutationError, "Could not reverse recovery.")),
+    onError: (mutationError: unknown) =>
+      toast.error(
+        getErrorMessage(mutationError, "Could not reverse recovery."),
+      ),
   });
 
   const isActionPending =
-    recordMutation.isPending || confirmMutation.isPending || failMutation.isPending || reverseMutation.isPending;
+    recordMutation.isPending ||
+    confirmMutation.isPending ||
+    failMutation.isPending ||
+    reverseMutation.isPending;
 
   const getStatusBadge = (status: IncentiveRecoveryObligation["status"]) => {
     switch (status) {
       case "pending":
         return (
-          <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 flex items-center gap-1 font-medium">
+          <Badge
+            variant="outline"
+            className="bg-red-50 text-red-700 border-red-200 flex items-center gap-1 font-medium"
+          >
             <AlertCircle className="w-3 h-3" /> Open
           </Badge>
         );
       case "partially_recovered":
         return (
-          <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 flex items-center gap-1 font-medium">
+          <Badge
+            variant="outline"
+            className="bg-blue-50 text-blue-700 border-blue-200 flex items-center gap-1 font-medium"
+          >
             <RotateCcw className="w-3 h-3" /> Partial
           </Badge>
         );
       case "recovered":
         return (
-          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 flex items-center gap-1 font-medium">
+          <Badge
+            variant="outline"
+            className="bg-emerald-50 text-emerald-700 border-emerald-200 flex items-center gap-1 font-medium"
+          >
             <CheckCircle2 className="w-3 h-3" /> Recovered
           </Badge>
         );
       case "written_off":
         return (
-          <Badge variant="outline" className="bg-muted text-muted-foreground border-border flex items-center gap-1 font-medium">
+          <Badge
+            variant="outline"
+            className="bg-muted text-muted-foreground border-border flex items-center gap-1 font-medium"
+          >
             Written off
           </Badge>
         );
@@ -244,10 +323,16 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60 text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
             <ShieldAlert className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-            <span>Recovery requires a confirmed paid commission and authorized manual receipt confirmation.</span>
+            <span>
+              Recovery requires a confirmed paid commission and authorized
+              manual receipt confirmation.
+            </span>
           </div>
           {canSettle && !hasActiveBranch && (
-            <p role="status" className="text-xs text-amber-700 dark:text-amber-400 font-medium">
+            <p
+              role="status"
+              className="text-xs text-amber-700 dark:text-amber-400 font-medium"
+            >
               Select a specific branch to record or confirm a recovery payment.
             </p>
           )}
@@ -260,7 +345,9 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
           <CardContent className="p-12 flex justify-center items-center">
             <div className="flex flex-col items-center gap-3">
               <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-              <p className="text-sm text-muted-foreground font-medium">Loading recovery obligations...</p>
+              <p className="text-sm text-muted-foreground font-medium">
+                Loading recovery obligations...
+              </p>
             </div>
           </CardContent>
         </Card>
@@ -295,7 +382,9 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
                   <th className="py-3.5 px-4 text-right">Clawback Total</th>
                   <th className="py-3.5 px-4 text-right">Recovered</th>
                   <th className="py-3.5 px-4 text-right">Reserved</th>
-                  <th className="py-3.5 px-4 text-right">Collectible / Outstanding</th>
+                  <th className="py-3.5 px-4 text-right">
+                    Collectible / Outstanding
+                  </th>
                   <th className="py-3.5 px-4">Invoice / Event Ref</th>
                   <th className="py-3.5 px-4">Latest Attempt</th>
                   <th className="py-3.5 px-4 text-right">Action</th>
@@ -303,13 +392,19 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
               </thead>
               <tbody className="divide-y divide-border bg-card">
                 {data.data.map((obligation: IncentiveRecoveryObligation) => (
-                  <tr key={obligation.id || obligation._id} className="hover:bg-muted/40 transition-colors">
+                  <tr
+                    key={obligation.id || obligation._id}
+                    className="hover:bg-muted/40 transition-colors"
+                  >
                     <td className="py-3 px-4 text-muted-foreground whitespace-nowrap">
-                      {new Date(obligation.createdAt).toLocaleDateString("en-IN", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      })}
+                      {new Date(obligation.createdAt).toLocaleDateString(
+                        "en-IN",
+                        {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        },
+                      )}
                     </td>
                     <td className="py-3 px-4 font-medium text-foreground whitespace-nowrap">
                       {getStaffName(obligation.staffId)}
@@ -327,21 +422,35 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
                       {formatRupees(obligation.totalReservedInPaise)}
                     </td>
                     <td className="py-3 px-4 text-right font-semibold text-foreground whitespace-nowrap">
-                      <div>{formatRupees(obligation.collectibleAvailableInPaise || 0)} collectible</div>
+                      <div>
+                        {formatRupees(
+                          obligation.collectibleAvailableInPaise || 0,
+                        )}{" "}
+                        collectible
+                      </div>
                       <div className="text-[10px] font-normal text-muted-foreground">
-                        {formatRupees(obligation.remainingAvailableInPaise)} outstanding
+                        {formatRupees(obligation.remainingAvailableInPaise)}{" "}
+                        outstanding
                       </div>
                     </td>
                     <td className="py-3 px-4 text-xs font-mono text-muted-foreground whitespace-nowrap">
                       {typeof obligation.clawbackLedgerId === "object" &&
                       obligation.clawbackLedgerId !== null ? (
                         obligation.clawbackLedgerId.invoiceId ? (
-                          <span title={`Invoice: ${obligation.clawbackLedgerId.invoiceId}`}>
-                            Inv: {obligation.clawbackLedgerId.invoiceId.slice(-8)}
+                          <span
+                            title={`Invoice: ${obligation.clawbackLedgerId.invoiceId}`}
+                          >
+                            Inv:{" "}
+                            {obligation.clawbackLedgerId.invoiceId.slice(-8)}
                           </span>
                         ) : (
-                          <span title={`Event: ${obligation.clawbackLedgerId.settlementEventId}`}>
-                            Evt: {obligation.clawbackLedgerId.settlementEventId.slice(-8)}
+                          <span
+                            title={`Event: ${obligation.clawbackLedgerId.settlementEventId}`}
+                          >
+                            Evt:{" "}
+                            {obligation.clawbackLedgerId.settlementEventId.slice(
+                              -8,
+                            )}
                           </span>
                         )
                       ) : (
@@ -356,11 +465,14 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
                           <Badge
                             variant="outline"
                             className={
-                              obligation.paymentHistory[0].status === "confirmed"
+                              obligation.paymentHistory[0].status ===
+                              "confirmed"
                                 ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                                : obligation.paymentHistory[0].status === "recorded"
+                                : obligation.paymentHistory[0].status ===
+                                    "recorded"
                                   ? "border-amber-200 bg-amber-50 text-amber-800"
-                                  : obligation.paymentHistory[0].status === "failed"
+                                  : obligation.paymentHistory[0].status ===
+                                      "failed"
                                     ? "border-red-200 bg-red-50 text-red-700"
                                     : "border-border bg-muted text-muted-foreground"
                             }
@@ -368,11 +480,16 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
                             {obligation.paymentHistory[0].status}
                           </Badge>
                           <div className="mt-1 text-[10px] text-muted-foreground">
-                            {formatRupees(obligation.paymentHistory[0].amountInPaise)} · {obligation.paymentHistory[0].paymentReference}
+                            {formatRupees(
+                              obligation.paymentHistory[0].amountInPaise,
+                            )}{" "}
+                            · {obligation.paymentHistory[0].paymentReference}
                           </div>
                         </div>
                       ) : (
-                        <span className="text-muted-foreground">No attempts</span>
+                        <span className="text-muted-foreground">
+                          No attempts
+                        </span>
                       )}
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
@@ -381,22 +498,29 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
                           size="sm"
                           variant="outline"
                           className="border-border bg-card text-foreground hover:bg-accent hover:text-accent-foreground"
-                          disabled={!hasActiveBranch || isActionPending || (
-                            (obligation.collectibleAvailableInPaise || 0) <= 0
-                            && obligation.paymentHistory?.[0]?.status !== "recorded"
-                          )}
+                          disabled={
+                            !hasActiveBranch ||
+                            isActionPending ||
+                            ((obligation.collectibleAvailableInPaise || 0) <=
+                              0 &&
+                              obligation.paymentHistory?.[0]?.status !==
+                                "recorded")
+                          }
                           title={
                             !hasActiveBranch
                               ? "Select a specific branch before recording or confirming a recovery payment."
-                              : (obligation.collectibleAvailableInPaise || 0) <= 0
-                              ? "Requires a paid, unreversed payroll commission balance"
-                              : "Record or confirm a manual recovery payment"
+                              : (obligation.collectibleAvailableInPaise || 0) <=
+                                  0
+                                ? "Requires a paid, unreversed payroll commission balance"
+                                : "Record or confirm a manual recovery payment"
                           }
                           onClick={() => {
                             setSelectedObligation(obligation);
-                            const latestAttempt = obligation.paymentHistory?.[0] || null;
+                            const latestAttempt =
+                              obligation.paymentHistory?.[0] || null;
                             setActiveAttempt(
-                              latestAttempt?.status === "recorded" || latestAttempt?.status === "failed"
+                              latestAttempt?.status === "recorded" ||
+                                latestAttempt?.status === "failed"
                                 ? latestAttempt
                                 : null,
                             );
@@ -430,6 +554,7 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
                 totalItems={data.meta.total}
                 itemLabel="obligations"
                 pageSize={limit}
+                pageSizeOptions={[10, 20, 25, 50, 100]}
                 onPageSizeChange={(newLimit) => {
                   setLimit(newLimit);
                   setPage(1);
@@ -457,34 +582,46 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({ 
         }}
         onAttemptChange={setActiveAttempt}
         onRecord={(payload) => {
-          if (!selectedObligation) throw new Error("Select a recovery obligation first.");
-          return recordMutation.mutateAsync({
-            obligationId: selectedObligation._id,
-            payload,
-          }).then((result) => result.payment);
+          if (!selectedObligation)
+            throw new Error("Select a recovery obligation first.");
+          return recordMutation
+            .mutateAsync({
+              obligationId: selectedObligation._id,
+              payload,
+            })
+            .then((result) => result.payment);
         }}
         onConfirm={(paymentId) => {
-          if (!selectedObligation) throw new Error("Select a recovery obligation first.");
-          return confirmMutation.mutateAsync({
-            obligationId: selectedObligation._id,
-            paymentId,
-          }).then((result) => result.payment);
+          if (!selectedObligation)
+            throw new Error("Select a recovery obligation first.");
+          return confirmMutation
+            .mutateAsync({
+              obligationId: selectedObligation._id,
+              paymentId,
+            })
+            .then((result) => result.payment);
         }}
         onFail={(paymentId, reason) => {
-          if (!selectedObligation) throw new Error("Select a recovery obligation first.");
-          return failMutation.mutateAsync({
-            obligationId: selectedObligation._id,
-            paymentId,
-            reason,
-          }).then((result) => result.payment);
+          if (!selectedObligation)
+            throw new Error("Select a recovery obligation first.");
+          return failMutation
+            .mutateAsync({
+              obligationId: selectedObligation._id,
+              paymentId,
+              reason,
+            })
+            .then((result) => result.payment);
         }}
         onReverse={(paymentId, reason) => {
-          if (!selectedObligation) throw new Error("Select a recovery obligation first.");
-          return reverseMutation.mutateAsync({
-            obligationId: selectedObligation._id,
-            paymentId,
-            reason,
-          }).then((result) => result.payment);
+          if (!selectedObligation)
+            throw new Error("Select a recovery obligation first.");
+          return reverseMutation
+            .mutateAsync({
+              obligationId: selectedObligation._id,
+              paymentId,
+              reason,
+            })
+            .then((result) => result.payment);
         }}
       />
     </div>

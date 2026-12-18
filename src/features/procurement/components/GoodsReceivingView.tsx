@@ -47,9 +47,9 @@ export default function GoodsReceivingView({
   const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(
     initialSelectedPO || null,
   );
-  const [prevInitialPO, setPrevInitialPO] = useState<PurchaseOrder | null | undefined>(
-    initialSelectedPO,
-  );
+  const [prevInitialPO, setPrevInitialPO] = useState<
+    PurchaseOrder | null | undefined
+  >(initialSelectedPO);
   if (initialSelectedPO !== prevInitialPO) {
     setPrevInitialPO(initialSelectedPO);
     if (initialSelectedPO) {
@@ -302,6 +302,7 @@ export default function GoodsReceivingView({
                 totalItems={eligibleOrdersData.meta.total}
                 onPageChange={setOrdersPage}
                 pageSize={ordersLimit}
+                pageSizeOptions={[10, 20, 25, 50, 100]}
                 onPageSizeChange={(newSize) => {
                   setOrdersLimit(newSize);
                   setOrdersPage(1);
@@ -560,6 +561,7 @@ export default function GoodsReceivingView({
               totalItems={receiptsData.meta.total}
               onPageChange={setReceiptsPage}
               pageSize={receiptsLimit}
+              pageSizeOptions={[10, 20, 25, 50, 100]}
               onPageSizeChange={(newSize) => {
                 setReceiptsLimit(newSize);
                 setReceiptsPage(1);

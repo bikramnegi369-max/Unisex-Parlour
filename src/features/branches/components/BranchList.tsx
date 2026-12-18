@@ -9,6 +9,7 @@ import { hasPermission } from "@/lib/permissions";
 import { useBranches } from "../hooks/useBranches";
 import { DataTable } from "@/components/ui/data-table/DataTable";
 import { Button } from "@/components/ui/button";
+import { Pagination } from "@/components/ui/pagination";
 import { PageHeaderBanner } from "@/components/ui/page-header-banner";
 import { SyncButton } from "@/components/ui/sync-button";
 import { EntityActionMenu } from "@/components/entity/EntityActionMenu";
@@ -26,7 +27,19 @@ export function BranchList() {
   const canUpdate = hasPermission(user, "branches.update");
   const canDelete = hasPermission(user, "branches.delete");
 
-  const { branches, isLoading, isError, refetch, isRefetching } = useBranches();
+  const {
+    branches,
+    isLoading,
+    isError,
+    refetch,
+    isRefetching,
+    branchPage,
+    setBranchPage,
+    branchPageSize,
+    setBranchPageSize,
+    totalBranches,
+    totalBranchPages,
+  } = useBranches();
 
   // Modals state
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -196,6 +209,26 @@ export function BranchList() {
           />
         }
       />
+
+      {/* Production-grade pagination (server-side via shared Pagination component).
+           Page size is frontend-controlled like all other modules. */}
+      {totalBranches > 0 && (
+        <div className="pt-2">
+          <Pagination
+            currentPage={branchPage}
+            totalPages={totalBranchPages}
+            totalItems={totalBranches}
+            onPageChange={setBranchPage}
+            pageSize={branchPageSize}
+            pageSizeOptions={[10, 20, 50, 100]}
+            onPageSizeChange={(newPageSize) => {
+              setBranchPageSize(newPageSize);
+              setBranchPage(1);
+            }}
+            itemLabel="branches"
+          />
+        </div>
+      )}
 
       {/* Modals */}
       <BranchFormModal

@@ -15,6 +15,20 @@ vi.mock("@/components/layout/PermissionGate", () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
+vi.mock("@/features/auth/hooks/useAuth", () => ({
+  useAuth: () => ({
+    isAuthenticated: true,
+    user: {
+      id: "u1",
+      role: "admin",
+      organizationId: "org-1",
+      permissions: ["logs.view", "notifications.templates.view", "notifications.automations.manage"],
+      branchAccess: [],
+      hasOrgWideAccess: true,
+    },
+  }),
+}));
+
 describe("NotificationsWorkspace", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -38,6 +52,13 @@ describe("NotificationsWorkspace", () => {
         },
       ],
       pagination: { page: 1, limit: 20, total: 1 },
+    });
+
+    vi.spyOn(notificationsApi, "getInbox").mockResolvedValue({
+      success: true,
+      data: [],
+      unreadCount: 0,
+      pagination: { page: 1, limit: 20, total: 0 },
     });
 
     const qc = new QueryClient({

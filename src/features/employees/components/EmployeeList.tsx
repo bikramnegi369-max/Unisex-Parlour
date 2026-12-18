@@ -6,7 +6,13 @@ import { toast } from "sonner";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { hasPermission } from "@/lib/permissions";
-import { useEmployees, useDeleteEmployee, useRestoreEmployee, useCreateEmployee, useUpdateEmployee } from "../hooks/useEmployees";
+import {
+  useEmployees,
+  useDeleteEmployee,
+  useRestoreEmployee,
+  useCreateEmployee,
+  useUpdateEmployee,
+} from "../hooks/useEmployees";
 import EmployeeTable from "./EmployeeTable";
 import EmployeeDeleteDialog from "./EmployeeDeleteDialog";
 import EmployeeReactivateDialog from "./EmployeeReactivateDialog";
@@ -27,7 +33,8 @@ export default function EmployeeList() {
   const pathname = usePathname();
 
   const { user } = useAuth();
-  const { isAllBranchesSelected, currentBranch, currentBranchId } = useBranchContext();
+  const { isAllBranchesSelected, currentBranch, currentBranchId } =
+    useBranchContext();
 
   const canCreate = hasPermission(user, "employees.create");
 
@@ -66,8 +73,11 @@ export default function EmployeeList() {
   const [activeEmployee, setActiveEmployee] = useState<Employee | null>(null);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isReactivateOpen, setIsReactivateOpen] = useState(false);
-  const [employeeToDelete, setEmployeeToDelete] = useState<Employee | null>(null);
-  const [employeeToReactivate, setEmployeeToReactivate] = useState<Employee | null>(null);
+  const [employeeToDelete, setEmployeeToDelete] = useState<Employee | null>(
+    null,
+  );
+  const [employeeToReactivate, setEmployeeToReactivate] =
+    useState<Employee | null>(null);
 
   const createMutation = useCreateEmployee();
   const updateMutation = useUpdateEmployee();
@@ -75,9 +85,12 @@ export default function EmployeeList() {
   const reactivateMutation = useRestoreEmployee();
 
   // Memoized callbacks for EmployeeTable to prevent re-render loops
-  const handleView = useCallback((emp: Employee) => {
-    router.push(`/employees/${emp.id}`);
-  }, [router]);
+  const handleView = useCallback(
+    (emp: Employee) => {
+      router.push(`/employees/${emp.id}`);
+    },
+    [router],
+  );
 
   const handleEdit = useCallback((emp: Employee) => {
     setActiveEmployee(emp);
@@ -190,7 +203,7 @@ export default function EmployeeList() {
         onError: (err: Error) => {
           toast.error(err.message || "Failed to update employee.");
         },
-      }
+      },
     );
   };
 
@@ -238,13 +251,20 @@ export default function EmployeeList() {
   };
 
   const getFriendlyErrorMessage = (err: unknown) => {
-    if (!err) return "An unexpected error occurred while retrieving employee records.";
-    
+    if (!err)
+      return "An unexpected error occurred while retrieving employee records.";
+
     const errObj = err as Record<string, unknown> | null;
     const responseObj = errObj?.response as Record<string, unknown> | null;
-    const status = (responseObj?.status as number | undefined) || (errObj?.status as number | undefined);
-    const message = (responseObj?.data as Record<string, unknown> | null)?.message as string | undefined
-      || (errObj?.message as string | undefined) || "";
+    const status =
+      (responseObj?.status as number | undefined) ||
+      (errObj?.status as number | undefined);
+    const message =
+      ((responseObj?.data as Record<string, unknown> | null)?.message as
+        | string
+        | undefined) ||
+      (errObj?.message as string | undefined) ||
+      "";
 
     if (status === 401) {
       return "Your session has expired. Please log in again to continue.";
@@ -255,13 +275,23 @@ export default function EmployeeList() {
     if (status === 404) {
       return "The requested directory resource could not be found.";
     }
-    if ((status !== undefined && status >= 500) || message.includes("500") || message.toLowerCase().includes("request failed")) {
+    if (
+      (status !== undefined && status >= 500) ||
+      message.includes("500") ||
+      message.toLowerCase().includes("request failed")
+    ) {
       return "We are experiencing temporary server difficulties. Please try again in a few moments.";
     }
-    if (message.toLowerCase().includes("network error") || (typeof navigator !== "undefined" && !navigator.onLine)) {
+    if (
+      message.toLowerCase().includes("network error") ||
+      (typeof navigator !== "undefined" && !navigator.onLine)
+    ) {
       return "Connection failed. Please check your network connection and try again.";
     }
-    return message || "An unexpected error occurred while retrieving employee records.";
+    return (
+      message ||
+      "An unexpected error occurred while retrieving employee records."
+    );
   };
 
   if (isError) {
@@ -300,7 +330,11 @@ export default function EmployeeList() {
         sort={sort}
         onSortChange={handleSortChange}
         onClearFilters={handleClearFilters}
-        activeScopeName={isAllBranchesSelected ? "All Branches (Consolidated)" : currentBranch?.name || ""}
+        activeScopeName={
+          isAllBranchesSelected
+            ? "All Branches (Consolidated)"
+            : currentBranch?.name || ""
+        }
         isRefetching={isRefetching}
         totalResults={pagination?.total}
       />
@@ -360,7 +394,7 @@ export default function EmployeeList() {
             onReactivate={handleReactivate}
             isLoading={isRefetching}
           />
-          
+
           {/* Pagination Controls */}
           {pagination && (
             <Pagination
@@ -369,6 +403,7 @@ export default function EmployeeList() {
               totalItems={pagination.total}
               onPageChange={handlePageChange}
               pageSize={limit}
+              pageSizeOptions={[10, 20, 25, 50, 100]}
               onPageSizeChange={handlePageSizeChange}
               itemLabel="employees"
             />
@@ -404,7 +439,11 @@ export default function EmployeeList() {
       )}
 
       {/* Create Dialog */}
-      <Dialog isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} title="Register New Employee">
+      <Dialog
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        title="Register New Employee"
+      >
         <EmployeeForm
           onSubmit={handleCreateSubmit}
           isSubmitting={createMutation.isPending}
@@ -416,7 +455,11 @@ export default function EmployeeList() {
 
       {/* Edit Dialog */}
       {isEditOpen && activeEmployee && (
-        <Dialog isOpen={isEditOpen} onClose={() => setIsEditOpen(false)} title="Update Employee Details">
+        <Dialog
+          isOpen={isEditOpen}
+          onClose={() => setIsEditOpen(false)}
+          title="Update Employee Details"
+        >
           <EmployeeForm
             initialEmployee={activeEmployee}
             onSubmit={handleEditSubmit}

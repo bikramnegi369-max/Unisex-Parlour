@@ -35,10 +35,11 @@ import PermissionGate from "@/components/layout/PermissionGate";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import {
-  useInfiniteNotificationInbox,
+  useNotificationInbox,
   useMarkInboxItemRead,
   useMarkAllInboxRead,
   useNotificationsList,
@@ -149,8 +150,15 @@ export function NotificationsWorkspace() {
   const [newAutoCron, setNewAutoCron] = useState("0 9 * * *");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  // Inbox pagination state
+  const [inboxPage, setInboxPage] = useState(1);
+  const [inboxPageSize, setInboxPageSize] = useState(10);
+
   // Queries
-  const inboxQuery = useInfiniteNotificationInbox(20, activeTab === "inbox");
+  const inboxQuery = useNotificationInbox(
+    { page: inboxPage, limit: inboxPageSize },
+    activeTab === "inbox",
+  );
   const markOneRead = useMarkInboxItemRead();
   const markAllRead = useMarkAllInboxRead();
   const logsQuery = useNotificationsList({
@@ -385,18 +393,10 @@ export function NotificationsWorkspace() {
       {/* TAB 0: MY INBOX */}
       {activeTab === "inbox" &&
         (() => {
-          const pages = inboxQuery.data?.pages ?? [];
-          const seen = new Set<string>();
-          const items: (typeof pages)[number]["data"] = [];
-          for (const p of pages) {
-            for (const item of p.data ?? []) {
-              if (!seen.has(item._id)) {
-                seen.add(item._id);
-                items.push(item);
-              }
-            }
-          }
-          const unreadCount = pages[0]?.unreadCount ?? 0;
+          const items = inboxQuery.data?.data ?? [];
+          const unreadCount = inboxQuery.data?.unreadCount ?? 0;
+          const totalItems = inboxQuery.data?.pagination?.total ?? 0;
+          const totalPages = Math.max(1, Math.ceil(totalItems / inboxPageSize));
 
           return (
             <Card>
@@ -495,18 +495,21 @@ export function NotificationsWorkspace() {
                   </div>
                 )}
 
-                {inboxQuery.hasNextPage && (
-                  <div className="pt-2 text-center">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={inboxQuery.isFetchingNextPage}
-                      onClick={() => inboxQuery.fetchNextPage()}
-                    >
-                      {inboxQuery.isFetchingNextPage
-                        ? "Loading..."
-                        : "Load more"}
-                    </Button>
+                {totalItems > 0 && (
+                  <div className="pt-2">
+                    <Pagination
+                      currentPage={inboxPage}
+                      totalPages={totalPages}
+                      totalItems={totalItems}
+                      onPageChange={setInboxPage}
+                      pageSize={inboxPageSize}
+                      pageSizeOptions={[10, 20, 50, 100]}
+                      onPageSizeChange={(newPageSize) => {
+                        setInboxPageSize(newPageSize);
+                        setInboxPage(1);
+                      }}
+                      itemLabel="notifications"
+                    />
                   </div>
                 )}
               </CardContent>

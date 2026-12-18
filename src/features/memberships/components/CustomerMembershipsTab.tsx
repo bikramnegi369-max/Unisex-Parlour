@@ -475,6 +475,7 @@ export function CustomerMembershipsTab({
           totalItems={data.total}
           onPageChange={setPage}
           pageSize={limit}
+          pageSizeOptions={[10, 20, 25, 50, 100]}
           onPageSizeChange={(newLimit) => {
             setLimit(newLimit);
             setPage(1);

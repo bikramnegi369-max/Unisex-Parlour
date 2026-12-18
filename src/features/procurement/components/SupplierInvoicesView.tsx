@@ -571,6 +571,7 @@ export default function SupplierInvoicesView() {
               totalItems={invoicesData.meta.total}
               onPageChange={setInvoicesPage}
               pageSize={invoicesLimit}
+              pageSizeOptions={[10, 20, 25, 50, 100]}
               onPageSizeChange={(newSize) => {
                 setInvoicesLimit(newSize);
                 setInvoicesPage(1);
@@ -661,6 +662,7 @@ export default function SupplierInvoicesView() {
               totalItems={paymentsData.meta.total}
               onPageChange={setPaymentsPage}
               pageSize={paymentsLimit}
+              pageSizeOptions={[10, 20, 25, 50, 100]}
               onPageSizeChange={(newSize) => {
                 setPaymentsLimit(newSize);
                 setPaymentsPage(1);

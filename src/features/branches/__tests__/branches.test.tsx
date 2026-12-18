@@ -115,14 +115,14 @@ describe("Branches Feature Module", () => {
               },
             ],
           },
-          meta: null,
+          meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
         },
       };
 
       vi.mocked(apiClient.get).mockResolvedValueOnce(mockResponse);
 
       const result = await getBranches();
-      expect(apiClient.get).toHaveBeenCalledWith("/branches");
+      expect(apiClient.get).toHaveBeenCalledWith("/branches", { params: {} });
       expect(result.organization.name).toBe("Main Salon Org");
       expect(result.branches).toHaveLength(1);
     });
@@ -441,7 +441,7 @@ describe("Branches Feature Module", () => {
         permissions: ["appointments.view", "billing.create"],
         hasOrgWideAccess: false,
         branchAccess: [
-          { branchId: "b-stylist-1", isActive: true } as unknown as { response?: unknown; isAxiosError?: boolean; branchId: string; isActive: boolean },
+          { branchId: "b-stylist-1", branchName: "Stylist Studio", isActive: true } as unknown as { response?: unknown; isAxiosError?: boolean; branchId: string; branchName?: string; isActive: boolean },
         ],
       };
 
