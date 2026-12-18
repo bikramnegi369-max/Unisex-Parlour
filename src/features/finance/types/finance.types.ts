@@ -43,11 +43,17 @@ export interface DayClosure {
   discrepancy: Discrepancy;
   reconciliationResult: "balanced" | "discrepant";
   status: "open" | "submitted" | "correction_required" | "approved" | "reopened";
-  submittedBy: { id: string; name: string; email: string };
-  submittedAt: string;
+  submittedBy?: { id?: string; _id?: string; name?: string; email?: string } | null;
+  submittedAt?: string | null;
   approvedBy?: { id: string; name: string; email: string } | null;
   approvedAt?: string | null;
   managerNotes?: string;
+  opening?: {
+    openedBy?: { id?: string; _id?: string; name?: string; email?: string } | null;
+    openedAt?: string | null;
+    expectedOpeningCashPaise?: number;
+    physicalOpeningCashPaise?: number;
+  };
   revisionHistory?: Array<{
     revisionNumber: number;
     revisionType: "submitted_correction" | "approved_reopen";
@@ -378,7 +384,7 @@ export interface CashRegisterDayClosure {
   branchId: string;
   businessDate: string;
   status: CashRegisterClosureStatus;
-  reconciliationResult?: "balanced" | "short" | "excess";
+  reconciliationResult?: "balanced" | "discrepant";
   opening?: CashRegisterOpeningData;
   cashRegisterSummary?: CashRegisterSummaryData;
   carryForwardDrift?: CarryForwardDriftData;
@@ -404,6 +410,14 @@ export interface CashRegisterDayClosure {
     upi: number;
     other: number;
     total: number;
+  };
+  discrepancy?: {
+    cashDelta: number;
+    cardDelta: number;
+    upiDelta: number;
+    otherDelta: number;
+    totalDelta: number;
+    reason: string;
   };
   discrepancyReason?: string;
   managerNotes?: string;

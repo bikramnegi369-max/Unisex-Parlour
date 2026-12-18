@@ -38,8 +38,11 @@ import {
   Calculator,
   CheckCircle2,
   Clock,
+  CreditCard,
   Lock,
   RotateCcw,
+  Smartphone,
+  WalletCards,
 } from "lucide-react";
 
 type CloseFormValues = z.infer<typeof cashRegisterCloseSchema>;
@@ -108,6 +111,9 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
   });
 
   const physicalCashInput = useWatch({ control, name: "physicalCash" });
+  const physicalCardInput = useWatch({ control, name: "physicalCard" });
+  const physicalUpiInput = useWatch({ control, name: "physicalUpi" });
+  const physicalOtherInput = useWatch({ control, name: "physicalOther" });
 
   useEffect(() => {
     setValue("businessDate", businessDate);
@@ -217,12 +223,46 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
   const parsedPhysicalCashPaise = parseRupeesInputToPaise(physicalCashInput || "", {
     minPaise: 0,
   });
+  const parsedPhysicalCardPaise = parseRupeesInputToPaise(physicalCardInput || "", {
+    minPaise: 0,
+  });
+  const parsedPhysicalUpiPaise = parseRupeesInputToPaise(physicalUpiInput || "", {
+    minPaise: 0,
+  });
+  const parsedPhysicalOtherPaise = parseRupeesInputToPaise(physicalOtherInput || "", {
+    minPaise: 0,
+  });
   const closingDiscrepancyPaise =
     parsedPhysicalCashPaise !== null
       ? parsedPhysicalCashPaise - expectedClosingCashPaise
       : 0;
+  const cardDiscrepancyPaise =
+    parsedPhysicalCardPaise === null
+      ? 0
+      : parsedPhysicalCardPaise - statusData.liveTotalsPaise.cardPaise;
+  const upiDiscrepancyPaise =
+    parsedPhysicalUpiPaise === null
+      ? 0
+      : parsedPhysicalUpiPaise - statusData.liveTotalsPaise.upiPaise;
+  const otherDiscrepancyPaise =
+    parsedPhysicalOtherPaise === null
+      ? 0
+      : parsedPhysicalOtherPaise - statusData.liveTotalsPaise.otherPaise;
   const hasClosingDiscrepancy =
-    parsedPhysicalCashPaise !== null && closingDiscrepancyPaise !== 0;
+    parsedPhysicalCashPaise !== null &&
+    parsedPhysicalCardPaise !== null &&
+    parsedPhysicalUpiPaise !== null &&
+    parsedPhysicalOtherPaise !== null &&
+    (closingDiscrepancyPaise !== 0 ||
+      cardDiscrepancyPaise !== 0 ||
+      upiDiscrepancyPaise !== 0 ||
+      otherDiscrepancyPaise !== 0);
+  const tenderDiscrepancies = [
+    { label: "Drawer cash", deltaPaise: closingDiscrepancyPaise },
+    { label: "Card", deltaPaise: cardDiscrepancyPaise },
+    { label: "UPI", deltaPaise: upiDiscrepancyPaise },
+    { label: "Other", deltaPaise: otherDiscrepancyPaise },
+  ].filter((tender) => tender.deltaPaise !== 0);
 
   const isEditable =
     closure.status === "open" ||
@@ -252,8 +292,14 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
       return;
     }
 
-    if (cashPaise !== expectedClosingCashPaise && !values.discrepancyReason?.trim()) {
-      toast.error("Please provide a reason for the closing cash discrepancy.");
+    const hasTenderDiscrepancy =
+      cashPaise !== expectedClosingCashPaise ||
+      cardPaise !== statusData.liveTotalsPaise.cardPaise ||
+      upiPaise !== statusData.liveTotalsPaise.upiPaise ||
+      otherPaise !== statusData.liveTotalsPaise.otherPaise;
+
+    if (hasTenderDiscrepancy && !values.discrepancyReason?.trim()) {
+      toast.error("Please provide a reason for the cash or tender discrepancy.");
       return;
     }
 
@@ -271,12 +317,13 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
       },
       {
         onSuccess: (submittedClosure) => {
-          const paiseToInput = (paise: number) => (paise / 100).toFixed(2);
-          setValue("physicalCash", paiseToInput(submittedClosure.physicalCounts?.cash || 0));
-          setValue("physicalCard", paiseToInput(submittedClosure.physicalCounts?.card || 0));
-          setValue("physicalUpi", paiseToInput(submittedClosure.physicalCounts?.upi || 0));
-          setValue("physicalOther", paiseToInput(submittedClosure.physicalCounts?.other || 0));
-          setValue("discrepancyReason", submittedClosure.discrepancyReason || "");
+          // The closure response stores display amounts in INR; the request uses paise.
+          const rupeesToInput = (rupees: number) => Number(rupees || 0).toFixed(2);
+          setValue("physicalCash", rupeesToInput(submittedClosure.physicalCounts?.cash || 0));
+          setValue("physicalCard", rupeesToInput(submittedClosure.physicalCounts?.card || 0));
+          setValue("physicalUpi", rupeesToInput(submittedClosure.physicalCounts?.upi || 0));
+          setValue("physicalOther", rupeesToInput(submittedClosure.physicalCounts?.other || 0));
+          setValue("discrepancyReason", submittedClosure.discrepancy?.reason || "");
           toast.success("Daily Cash Register closing submitted for manager review.");
           setIdempotencyKey(
             typeof crypto !== "undefined" && crypto.randomUUID
@@ -513,14 +560,29 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
               </div>
 
               {hasClosingDiscrepancy && (
-                <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50/60 p-3 dark:border-amber-900 dark:bg-amber-950/20">
-                  <p className="text-xs font-medium text-amber-900 dark:text-amber-200">
-                    Closing Cash Discrepancy:{" "}
-                    <span className="font-bold">
-                      {closingDiscrepancyPaise > 0 ? "+" : ""}
-                      {formatPaiseCurrency(closingDiscrepancyPaise)}
-                    </span>
-                  </p>
+                <div className="space-y-3 rounded-lg border border-amber-300 bg-amber-50/60 p-4 dark:border-amber-900 dark:bg-amber-950/20">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" />
+                    <div>
+                      <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                        Reconciliation discrepancy detected
+                      </p>
+                      <p className="text-xs text-amber-800 dark:text-amber-300">
+                        Add a reason before submitting. The affected payment method{tenderDiscrepancies.length === 1 ? " is" : "s are"} shown below.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {tenderDiscrepancies.map((tender) => (
+                      <span
+                        key={tender.label}
+                        className="rounded-md border border-amber-300 bg-background/70 px-2.5 py-1 text-xs font-medium text-amber-950 dark:border-amber-800 dark:bg-background/10 dark:text-amber-100"
+                      >
+                        {tender.label}: {tender.deltaPaise < 0 ? "Short " : "Over "}
+                        {formatPaiseCurrency(Math.abs(tender.deltaPaise))}
+                      </span>
+                    ))}
+                  </div>
                   <label
                     htmlFor="discrepancyReason"
                     className="text-xs font-medium text-foreground block"
@@ -530,53 +592,56 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
                   <Textarea
                     id="discrepancyReason"
                     rows={2}
-                    placeholder="Explain why physical drawer cash differs from expected..."
+                    placeholder="Explain why the counted cash or tender total differs from the system..."
                     {...register("discrepancyReason")}
                   />
                 </div>
               )}
 
-              <div className="rounded-lg border border-border/80 bg-muted/20 p-4 space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Non-Cash Tender Reconciliation (Separate from Drawer Cash)
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="space-y-1">
-                    <label htmlFor="physicalCard" className="text-xs font-medium text-foreground">
-                      Card Settlement (System:{" "}
-                      {formatPaiseCurrency(statusData.liveTotalsPaise.cardPaise)})
-                    </label>
-                    <Input
-                      id="physicalCard"
-                      type="text"
-                      inputMode="decimal"
-                      {...register("physicalCard")}
-                    />
+              <div className="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="rounded-lg bg-primary/10 p-2 text-primary">
+                    <WalletCards className="h-4 w-4" />
                   </div>
-                  <div className="space-y-1">
-                    <label htmlFor="physicalUpi" className="text-xs font-medium text-foreground">
-                      UPI Settlement (System:{" "}
-                      {formatPaiseCurrency(statusData.liveTotalsPaise.upiPaise)})
-                    </label>
-                    <Input
-                      id="physicalUpi"
-                      type="text"
-                      inputMode="decimal"
-                      {...register("physicalUpi")}
-                    />
+                  <div>
+                    <h4 className="text-sm font-semibold text-foreground">Non-Cash Tender Reconciliation</h4>
+                    <p className="text-xs text-muted-foreground">
+                      Enter the settlement amount shown by each payment provider. These amounts do not affect drawer cash.
+                    </p>
                   </div>
-                  <div className="space-y-1">
-                    <label htmlFor="physicalOther" className="text-xs font-medium text-foreground">
-                      Other Tender (System:{" "}
-                      {formatPaiseCurrency(statusData.liveTotalsPaise.otherPaise)})
-                    </label>
-                    <Input
-                      id="physicalOther"
-                      type="text"
-                      inputMode="decimal"
-                      {...register("physicalOther")}
-                    />
-                  </div>
+                </div>
+                <div className="grid gap-3 lg:grid-cols-3">
+                  {[
+                    { id: "physicalCard", name: "Card", hint: "Card terminal settlement", expected: statusData.liveTotalsPaise.cardPaise, delta: cardDiscrepancyPaise, icon: CreditCard },
+                    { id: "physicalUpi", name: "UPI", hint: "UPI provider settlement", expected: statusData.liveTotalsPaise.upiPaise, delta: upiDiscrepancyPaise, icon: Smartphone },
+                    { id: "physicalOther", name: "Other", hint: "Voucher or other tender", expected: statusData.liveTotalsPaise.otherPaise, delta: otherDiscrepancyPaise, icon: WalletCards },
+                  ].map(({ id, name, hint, expected, delta, icon: Icon }) => {
+                    const hasVariance = delta !== 0;
+                    const fieldError = errors[id as "physicalCard" | "physicalUpi" | "physicalOther"];
+                    return (
+                      <div key={id} className={`rounded-lg border p-4 transition-colors ${hasVariance ? "border-amber-300 bg-amber-50/40 dark:border-amber-900 dark:bg-amber-950/10" : "border-border bg-muted/20"}`}>
+                        <div className="mb-3 flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Icon className="h-4 w-4 text-primary" />
+                            <div>
+                              <p className="text-sm font-semibold text-foreground">{name}</p>
+                              <p className="text-[11px] text-muted-foreground">{hint}</p>
+                            </div>
+                          </div>
+                          <span className="text-xs font-medium text-muted-foreground">Expected {formatPaiseCurrency(expected)}</span>
+                        </div>
+                        <label htmlFor={id} className="text-xs font-medium text-foreground">Counted / settled amount (INR)</label>
+                        <Input id={id} type="text" inputMode="decimal" className="mt-1.5 bg-background" {...register(id as "physicalCard" | "physicalUpi" | "physicalOther")} />
+                        {fieldError ? (
+                          <p className="mt-2 text-xs font-medium text-destructive">{fieldError.message}</p>
+                        ) : (
+                          <p className={`mt-2 text-xs font-medium ${hasVariance ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-400"}`}>
+                            {hasVariance ? `${delta < 0 ? "Short" : "Over"} ${formatPaiseCurrency(Math.abs(delta))}` : "Matches expected amount"}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 

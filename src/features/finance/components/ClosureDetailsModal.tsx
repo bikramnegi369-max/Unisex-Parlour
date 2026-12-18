@@ -8,7 +8,7 @@ import {
 } from "../hooks/useCashRegister";
 import { DayClosure } from "../types/finance.types";
 import { FINANCE_CONFIG } from "../config/finance.config";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrency, formatInBranchTimezone } from "@/lib/formatters";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -47,6 +47,15 @@ export function canApproveClosure(closure: DayClosure): boolean {
   return closure.status === "submitted";
 }
 
+function formatAuditTimestamp(value?: string | null, branchTimezone?: string): string {
+  return formatInBranchTimezone(
+    value,
+    branchTimezone || "Asia/Kolkata",
+    { year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: true },
+    "Not recorded"
+  );
+}
+
 export default function ClosureDetailsModal({
   closure,
   isOpen,
@@ -82,6 +91,7 @@ export default function ClosureDetailsModal({
   const approveMutation = useApproveDayClosure();
 
   const isApproved = closure.status === "approved";
+  const hasSubmission = Boolean(closure.submittedAt);
   const correctionReason = getLatestCorrectionReason(closure);
   const isSubmitted = canApproveClosure(closure);
   const statusLabel =
@@ -159,12 +169,19 @@ export default function ClosureDetailsModal({
           <div className="flex items-center gap-2">
             <span
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${
-                isBalanced
-                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
-                  : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
+                !hasSubmission
+                  ? "bg-muted text-muted-foreground border border-border"
+                  : isBalanced
+                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                    : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
               }`}
             >
-              {isBalanced ? (
+              {!hasSubmission ? (
+                <>
+                  <Clock className="h-3.5 w-3.5" />
+                  Awaiting End-of-Day Count
+                </>
+              ) : isBalanced ? (
                 <>
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   Exact Match (Balanced)
@@ -194,6 +211,7 @@ export default function ClosureDetailsModal({
         </div>
 
         {/* Tender-by-tender Reconciliation Table */}
+        {hasSubmission ? (
         <div className="border border-border rounded-xl overflow-hidden bg-card">
           <div className="bg-muted/40 px-4 py-2 border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Tender-by-Tender Breakdown
@@ -267,6 +285,15 @@ export default function ClosureDetailsModal({
             </table>
           </div>
         </div>
+        ) : (
+          <div className="rounded-xl border border-dashed border-border bg-muted/20 p-6 text-center">
+            <Clock className="mx-auto h-5 w-5 text-muted-foreground" />
+            <p className="mt-2 text-sm font-semibold text-foreground">No closing count has been submitted</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Tender totals, differences, and cashier sign-off will appear after the end-of-day closing is submitted.
+            </p>
+          </div>
+        )}
 
         {/* Cashier Discrepancy Justification */}
         {closure.discrepancy?.reason && (
@@ -291,24 +318,30 @@ export default function ClosureDetailsModal({
 
         {/* Audit Sign-Off Details */}
         <div className="bg-muted/20 border border-border rounded-xl p-4 space-y-2 text-xs">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="flex items-center gap-1.5">
-              <User className="h-3.5 w-3.5" />
-              <span>Submitted By:</span>
-            </span>
-            <span className="font-medium text-foreground">
-              {closure.submittedBy?.name || "Cashier"} ({closure.submittedBy?.email || ""})
-            </span>
-          </div>
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5" />
-              <span>Submitted At:</span>
-            </span>
-            <span className="font-mono text-foreground">
-              {new Date(closure.submittedAt).toLocaleString()}
-            </span>
-          </div>
+          {hasSubmission ? (
+            <>
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span className="flex items-center gap-1.5"><User className="h-3.5 w-3.5" /><span>Submitted By:</span></span>
+                <span className="font-medium text-foreground">{closure.submittedBy?.name || "Unknown user"}{closure.submittedBy?.email ? ` (${closure.submittedBy.email})` : ""}</span>
+              </div>
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" /><span>Submitted At:</span></span>
+                <span className="font-mono text-foreground">{formatAuditTimestamp(closure.submittedAt, closure.branchTimezone)}</span>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Register opening audit</p>
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span className="flex items-center gap-1.5"><User className="h-3.5 w-3.5" /><span>Opened By:</span></span>
+                <span className="font-medium text-foreground">{closure.opening?.openedBy?.name || "Unknown user"}{closure.opening?.openedBy?.email ? ` (${closure.opening.openedBy.email})` : ""}</span>
+              </div>
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" /><span>Opened At:</span></span>
+                <span className="font-mono text-foreground">{formatAuditTimestamp(closure.opening?.openedAt, closure.branchTimezone)}</span>
+              </div>
+            </>
+          )}
 
           {isApproved && (
             <>
@@ -327,7 +360,7 @@ export default function ClosureDetailsModal({
                   <span>Approved At:</span>
                 </span>
                 <span className="font-mono text-foreground">
-                  {closure.approvedAt ? new Date(closure.approvedAt).toLocaleString() : "—"}
+                  {formatAuditTimestamp(closure.approvedAt, closure.branchTimezone)}
                 </span>
               </div>
               {closure.managerNotes && (
@@ -341,7 +374,7 @@ export default function ClosureDetailsModal({
         </div>
 
         {/* Manager Sign-Off Section */}
-        {!isApproved && canApprove && isSubmitted && (
+        {!isApproved && canApprove && isSubmitted && !isSelfSubmitted && (
           <div className="p-4 bg-blue-500/5 border border-blue-500/20 rounded-xl space-y-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-blue-900 dark:text-blue-200">
               <Lock className="h-4 w-4 text-blue-600 dark:text-blue-400" />
@@ -386,13 +419,6 @@ export default function ClosureDetailsModal({
               </div>
             )}
 
-            {isSelfSubmitted && (
-              <div className="text-xs text-amber-800 dark:text-amber-200 bg-amber-500/10 p-2.5 rounded-lg">
-                Self-approval is not permitted. Another authorized manager must approve this
-                closure.
-              </div>
-            )}
-
             <div className="flex flex-wrap justify-end gap-2 pt-2">
               {closure.status === "submitted" && (
                 <Button
@@ -431,12 +457,21 @@ export default function ClosureDetailsModal({
                 variant="default"
                 size="sm"
                 onClick={handleApprove}
-                disabled={approveMutation.isPending || isSelfSubmitted}
+                disabled={approveMutation.isPending}
                 className="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs"
               >
                 {approveMutation.isPending ? "Locking Closure..." : "Approve & Lock Register"}
               </Button>
             </div>
+          </div>
+        )}
+
+        {!isApproved && canApprove && isSubmitted && isSelfSubmitted && (
+          <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
+            <p className="font-semibold">Approval assigned to another manager</p>
+            <p className="mt-1 text-xs">
+              You submitted this closure, so you cannot approve it. Another authorized manager must approve it or return it for correction.
+            </p>
           </div>
         )}
 
