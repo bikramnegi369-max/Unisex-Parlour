@@ -17,7 +17,7 @@ import {
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { hasOrgWideAccess, hasBranchAccess } from "@/lib/permissions";
 import axios from "axios";
-import type { Branch } from "@/types/branch";
+import type { Branch, BranchAccess } from "@/types/branch";
 
 export function useBranches() {
   const dispatch = useAppDispatch();
@@ -60,8 +60,8 @@ export function useBranches() {
 
     if (user?.branchAccess && user.branchAccess.length > 0) {
       return user.branchAccess
-        .filter((ba) => ba.isActive)
-        .map((ba) => ({
+        .filter((ba: BranchAccess) => ba.isActive)
+        .map((ba: BranchAccess) => ({
           id: ba.branchId,
           name: ba.branchName || "Branch",
           organizationId: user.organizationId,

@@ -448,7 +448,7 @@ export function NotificationsWorkspace() {
                   </div>
                 ) : (
                   <div className="divide-y border rounded-lg">
-                    {items.map((item) => {
+                    {items.map((item: NotificationItem) => {
                       const meta = catalogByType.get(item.eventType);
                       return (
                         <div
