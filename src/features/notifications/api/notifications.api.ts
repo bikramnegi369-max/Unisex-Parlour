@@ -1,6 +1,7 @@
 import { apiClient as api } from "@/lib/api/axios";
 import type {
   NotificationItem,
+  NotificationInboxItem,
   NotificationTemplateItem,
   NotificationAutomationItem,
 } from "../types/notification.types";
@@ -97,18 +98,7 @@ export const notificationsApi = {
     const res = await api.get("/notifications/inbox", { params });
     return res.data as {
       success: boolean;
-      data: Array<{
-        _id: string;
-        notificationId: string;
-        eventType: string;
-        purpose: string;
-        channel: string;
-        branchId: string | null;
-        createdAt: string;
-        readAt: string | null;
-        isRead: boolean;
-        metadata?: Record<string, unknown>;
-      }>;
+      data: NotificationInboxItem[];
       unreadCount: number;
       pagination: {
         page: number;

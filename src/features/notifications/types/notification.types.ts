@@ -31,6 +31,19 @@ export interface NotificationItem {
   createdAt: string;
 }
 
+export interface NotificationInboxItem {
+  _id: string;
+  notificationId: string;
+  eventType: string;
+  purpose: NotificationPurpose;
+  channel: NotificationChannel;
+  branchId: string | null;
+  createdAt: string;
+  readAt: string | null;
+  isRead: boolean;
+  metadata?: Record<string, unknown>;
+}
+
 export interface NotificationTemplateItem {
   _id: string;
   organizationId?: string | null;

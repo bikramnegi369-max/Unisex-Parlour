@@ -7,6 +7,7 @@ import { formatDateTime } from "@/lib/formatters";
 import React, { useMemo, useState } from "react";
 import type {
   NotificationItem,
+  NotificationInboxItem,
   NotificationTemplateItem,
   NotificationAutomationItem,
 } from "../types/notification.types";
@@ -448,7 +449,7 @@ export function NotificationsWorkspace() {
                   </div>
                 ) : (
                   <div className="divide-y border rounded-lg">
-                    {items.map((item: NotificationItem) => {
+                    {items.map((item: NotificationInboxItem) => {
                       const meta = catalogByType.get(item.eventType);
                       return (
                         <div
