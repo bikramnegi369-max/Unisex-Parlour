@@ -43,6 +43,14 @@ export const cashRegisterOpenSchema = z.object({
   managerOverrideReason: z.string().trim().max(500).optional(),
 });
 
+export const openingCorrectionSchema = z.object({
+  correctionReason: z
+    .string()
+    .trim()
+    .min(10, "Correction reason must be at least 10 characters")
+    .max(500),
+});
+
 export const cashMovementSchema = z.object({
   type: z.enum(["transfer_to_safe", "bank_deposit", "owner_withdrawal"]),
   amount: rupeesStringSchema("Movement amount", 1),

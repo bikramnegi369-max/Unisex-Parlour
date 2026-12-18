@@ -11,22 +11,16 @@ import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Pagination } from "@/components/ui/pagination";
-import { useAuth } from "@/features/auth/hooks/useAuth";
-import { hasPermission } from "@/lib/permissions";
 import {
   CheckCircle2,
   AlertCircle,
   Eye,
   Calendar,
-  Check,
   Receipt,
 } from "lucide-react";
 import ClosureDetailsModal from "./ClosureDetailsModal";
 
 export default function ClosureHistoryTable() {
-  const { user } = useAuth();
-  const canApprove = hasPermission(user, FINANCE_CONFIG.permissions.edit);
-
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(
     FINANCE_CONFIG.defaults.pageSize,
@@ -200,6 +194,10 @@ export default function ClosureHistoryTable() {
                     const isBalanced =
                       closure.reconciliationResult === "balanced";
                     const isApproved = closure.status === "approved";
+                    const submittedByLabel =
+                      closure.status === "open"
+                        ? "Not submitted"
+                        : closure.submittedBy?.name || "Unknown user";
                       const statusLabel =
                         closure.status === "correction_required"
                           ? "Returned for Correction"
@@ -290,7 +288,7 @@ export default function ClosureHistoryTable() {
                         </td>
 
                         <td className="px-5 py-3.5 whitespace-nowrap text-muted-foreground">
-                          <div>{closure.submittedBy?.name || "Cashier"}</div>
+                          <div>{submittedByLabel}</div>
                           <div className="text-[10px]">
                             {closure.submittedAt
                               ? new Date(
@@ -318,17 +316,6 @@ export default function ClosureHistoryTable() {
                               Review
                             </Button>
 
-                            {!isApproved && canApprove && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleOpenDetails(closure)}
-                                className="h-7 px-2 text-xs text-blue-600 border-blue-200 dark:border-blue-900/50 hover:bg-blue-50"
-                              >
-                                <Check className="h-3 w-3 mr-1" />
-                                Sign-off
-                              </Button>
-                            )}
                           </div>
                         </td>
                       </tr>

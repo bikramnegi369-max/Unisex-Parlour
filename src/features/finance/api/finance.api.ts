@@ -22,6 +22,7 @@ import {
   RecordCashMovementPayload,
   ConfirmCashMovementReceiverPayload,
   CloseCashRegisterPayload,
+  CorrectOpeningCashPayload,
 } from "../types/finance.types";
 
 export const financeApi = {
@@ -272,6 +273,21 @@ export const financeApi = {
     }>(
       `/finance/day-closure/${id}/resolve-drift`,
       { resolutionNote },
+      { branchScope: "current" }
+    );
+    return res.data.data;
+  },
+
+  correctOpeningCash: async (
+    id: string,
+    payload: CorrectOpeningCashPayload
+  ) => {
+    const res = await apiClient.post<{
+      success: boolean;
+      data: CashRegisterDayClosure;
+    }>(
+      `/finance/day-closure/${id}/correct-opening`,
+      payload,
       { branchScope: "current" }
     );
     return res.data.data;

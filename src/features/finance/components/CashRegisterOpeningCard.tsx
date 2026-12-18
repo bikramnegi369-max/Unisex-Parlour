@@ -20,9 +20,11 @@ interface CashRegisterOpeningCardProps {
   businessDate: string;
   expectedOpeningCashPaise: number;
   previousApprovedClosure?: {
-    _id: string;
+    id?: string;
+    _id?: string;
     businessDate: string;
-    remainingCarryForwardCashPaise: number;
+    remainingRegisterCashPaise?: number;
+    remainingCarryForwardCashPaise?: number;
   } | null;
   unresolvedPreviousClosures: Array<{
     _id: string;

@@ -8,7 +8,11 @@ import {
 } from "../hooks/useCashRegister";
 import { DayClosure } from "../types/finance.types";
 import { FINANCE_CONFIG } from "../config/finance.config";
-import { formatCurrency, formatInBranchTimezone } from "@/lib/formatters";
+import {
+  formatCurrency,
+  formatInBranchTimezone,
+  formatPaiseCurrency,
+} from "@/lib/formatters";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -54,6 +58,28 @@ function formatAuditTimestamp(value?: string | null, branchTimezone?: string): s
     { year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: true },
     "Not recorded"
   );
+}
+
+function formatOpeningPaise(value?: number): string {
+  return typeof value === "number"
+    ? formatPaiseCurrency(value)
+    : "Not recorded";
+}
+
+function formatOpeningDifference(value?: number): string {
+  if (typeof value !== "number") return "Not recorded";
+  return value > 0
+    ? `+${formatPaiseCurrency(value)}`
+    : formatPaiseCurrency(value);
+}
+
+function getOpeningDifferenceClass(value?: number): string {
+  if (typeof value !== "number" || value === 0) {
+    return "text-muted-foreground";
+  }
+  return value > 0
+    ? "text-emerald-600 dark:text-emerald-400"
+    : "text-rose-600 dark:text-rose-400";
 }
 
 export default function ClosureDetailsModal({
@@ -210,6 +236,86 @@ export default function ClosureDetailsModal({
           </div>
         </div>
 
+        {/* Opening Reconciliation */}
+        <div className="border border-border rounded-xl overflow-hidden bg-card">
+          <div className="bg-muted/40 px-4 py-2 border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Opening Reconciliation
+          </div>
+          <div className="p-4 grid gap-4 sm:grid-cols-3">
+            <div>
+              <p className="text-xs text-muted-foreground">Expected opening cash</p>
+              <p className="mt-1 font-mono text-sm font-medium text-foreground">
+                {formatOpeningPaise(closure.opening?.expectedOpeningCashPaise)}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Actual physical opening cash</p>
+              <p className="mt-1 font-mono text-sm font-medium text-foreground">
+                {formatOpeningPaise(closure.opening?.physicalOpeningCashPaise)}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Opening difference</p>
+              <p
+                className={`mt-1 font-mono text-sm font-bold ${getOpeningDifferenceClass(
+                  closure.opening?.openingDeltaPaise
+                )}`}
+              >
+                {formatOpeningDifference(closure.opening?.openingDeltaPaise)}
+              </p>
+            </div>
+          </div>
+
+          {closure.opening?.openingDiscrepancyReason && (
+            <div className="mx-4 mb-4 bg-amber-500/10 border border-amber-500/25 rounded-xl p-3 text-xs space-y-1">
+              <span className="font-semibold text-amber-800 dark:text-amber-300 block">
+                Opening discrepancy reason:
+              </span>
+              <p className="text-amber-900 dark:text-amber-200 whitespace-pre-wrap">
+                {closure.opening.openingDiscrepancyReason}
+              </p>
+            </div>
+          )}
+
+          <div className="border-t border-border px-4 py-3 space-y-2 text-xs">
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <User className="h-3.5 w-3.5" />
+                <span>Opened by:</span>
+              </span>
+              <span className="font-medium text-foreground">
+                {closure.opening?.openedBy?.name || "Unknown user"}
+                {closure.opening?.openedBy?.email
+                  ? ` (${closure.opening.openedBy.email})`
+                  : ""}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5" />
+                <span>Opened at:</span>
+              </span>
+              <span className="font-mono text-foreground">
+                {formatAuditTimestamp(
+                  closure.opening?.openedAt,
+                  closure.branchTimezone
+                )}
+              </span>
+            </div>
+          </div>
+
+          {closure.opening?.managerOverrideReason && (
+            <div className="border-t border-border px-4 py-3 text-xs space-y-1">
+              <span className="font-semibold text-muted-foreground block">
+                Manager override reason:
+              </span>
+              <p className="text-foreground whitespace-pre-wrap">
+                {closure.opening.managerOverrideReason}
+              </p>
+            </div>
+          )}
+        </div>
+
         {/* Tender-by-tender Reconciliation Table */}
         {hasSubmission ? (
         <div className="border border-border rounded-xl overflow-hidden bg-card">
@@ -317,8 +423,9 @@ export default function ClosureDetailsModal({
         )}
 
         {/* Audit Sign-Off Details */}
+        {(hasSubmission || isApproved) && (
         <div className="bg-muted/20 border border-border rounded-xl p-4 space-y-2 text-xs">
-          {hasSubmission ? (
+          {hasSubmission && (
             <>
               <div className="flex items-center justify-between text-muted-foreground">
                 <span className="flex items-center gap-1.5"><User className="h-3.5 w-3.5" /><span>Submitted By:</span></span>
@@ -327,18 +434,6 @@ export default function ClosureDetailsModal({
               <div className="flex items-center justify-between text-muted-foreground">
                 <span className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" /><span>Submitted At:</span></span>
                 <span className="font-mono text-foreground">{formatAuditTimestamp(closure.submittedAt, closure.branchTimezone)}</span>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Register opening audit</p>
-              <div className="flex items-center justify-between text-muted-foreground">
-                <span className="flex items-center gap-1.5"><User className="h-3.5 w-3.5" /><span>Opened By:</span></span>
-                <span className="font-medium text-foreground">{closure.opening?.openedBy?.name || "Unknown user"}{closure.opening?.openedBy?.email ? ` (${closure.opening.openedBy.email})` : ""}</span>
-              </div>
-              <div className="flex items-center justify-between text-muted-foreground">
-                <span className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" /><span>Opened At:</span></span>
-                <span className="font-mono text-foreground">{formatAuditTimestamp(closure.opening?.openedAt, closure.branchTimezone)}</span>
               </div>
             </>
           )}
@@ -372,6 +467,7 @@ export default function ClosureDetailsModal({
             </>
           )}
         </div>
+        )}
 
         {/* Manager Sign-Off Section */}
         {!isApproved && canApprove && isSubmitted && !isSelfSubmitted && (

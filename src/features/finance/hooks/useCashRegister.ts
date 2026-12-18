@@ -6,6 +6,7 @@ import { financeApi } from "../api/finance.api";
 import { broadcastCrossTabInvalidation } from "@/lib/api/crossTabSync";
 import type {
   CloseCashRegisterPayload,
+  CorrectOpeningCashPayload,
   InitializeCashRegisterPayload,
   OpenCashRegisterPayload,
   RecordCashMovementPayload,
@@ -235,6 +236,21 @@ export function useResolveCarryForwardDrift() {
   return useMutation({
     mutationFn: ({ id, resolutionNote }: { id: string; resolutionNote: string }) =>
       financeApi.resolveCarryForwardDrift(id, resolutionNote),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCorrectOpeningCash() {
+  const { currentBranchId } = useBranchContext();
+  const invalidate = useInvalidateCashRegisterQueries(currentBranchId);
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: CorrectOpeningCashPayload;
+    }) => financeApi.correctOpeningCash(id, payload),
     onSuccess: invalidate,
   });
 }

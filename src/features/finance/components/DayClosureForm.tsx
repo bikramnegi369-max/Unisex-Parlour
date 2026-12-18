@@ -15,6 +15,7 @@ import {
 } from "@/lib/formatters";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -25,9 +26,12 @@ import {
   useCashRegisterMovements,
   useCashRegisterStatus,
   useCloseCashRegister,
-  useResolveCarryForwardDrift,
+  useCorrectOpeningCash,
 } from "../hooks/useCashRegister";
-import { cashRegisterCloseSchema } from "../schemas/finance.schema";
+import {
+  cashRegisterCloseSchema,
+  openingCorrectionSchema,
+} from "../schemas/finance.schema";
 import type { CashRegisterClosureStatus } from "../types/finance.types";
 import CashRegisterSetupCard from "./CashRegisterSetupCard";
 import CashRegisterOpeningCard from "./CashRegisterOpeningCard";
@@ -46,6 +50,7 @@ import {
 } from "lucide-react";
 
 type CloseFormValues = z.infer<typeof cashRegisterCloseSchema>;
+type OpeningCorrectionFormValues = z.input<typeof openingCorrectionSchema>;
 
 const STATUS_META: Record<
   CashRegisterClosureStatus,
@@ -82,7 +87,7 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
       ? crypto.randomUUID()
       : `close-${Date.now()}-${Math.random().toString(36).slice(2)}`
   );
-  const [driftNote, setDriftNote] = useState("");
+  const [showOpeningCorrection, setShowOpeningCorrection] = useState(false);
 
   const statusQuery = useCashRegisterStatus(businessDate, !isAllBranchesSelected);
   const movementsQuery = useCashRegisterMovements(
@@ -90,7 +95,7 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
     !isAllBranchesSelected && Boolean(statusQuery.data?.currentClosure)
   );
   const closeMutation = useCloseCashRegister();
-  const resolveDriftMutation = useResolveCarryForwardDrift();
+  const correctOpeningMutation = useCorrectOpeningCash();
 
   const {
     register,
@@ -109,6 +114,24 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
       discrepancyReason: "",
     },
   });
+
+  const {
+    register: registerOpeningCorrection,
+    handleSubmit: handleOpeningCorrectionSubmit,
+    reset: resetOpeningCorrection,
+    formState: { errors: openingCorrectionErrors },
+  } = useForm<OpeningCorrectionFormValues>({
+    resolver: zodResolver(openingCorrectionSchema),
+    defaultValues: {
+      correctionReason: "",
+    },
+  });
+
+  const closeOpeningCorrectionDialog = () => {
+    if (correctOpeningMutation.isPending) return;
+    setShowOpeningCorrection(false);
+    resetOpeningCorrection();
+  };
 
   const physicalCashInput = useWatch({ control, name: "physicalCash" });
   const physicalCardInput = useWatch({ control, name: "physicalCard" });
@@ -153,6 +176,20 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
 
   const statusData = statusQuery.data;
   const closure = statusData.currentClosure;
+  const correctedOpeningCashPaise =
+    statusData.previousApprovedClosure?.remainingRegisterCashPaise ??
+    statusData.previousApprovedClosure?.remainingCarryForwardCashPaise ??
+    closure?.carryForwardDrift?.revisedPreviousRemainingPaise;
+  const hasOpeningCorrectionAvailable =
+    closure?.status === "open" &&
+    canEdit &&
+    Boolean(closure?.carryForwardDrift?.hasUnresolvedDrift) &&
+    Boolean(closure?.opening?.previousClosureId) &&
+    typeof correctedOpeningCashPaise === "number" &&
+    correctedOpeningCashPaise !== closure.opening?.expectedOpeningCashPaise;
+  const branchTodayDate = getBranchTodayDate(
+    statusData.timezone || currentBranch?.timezone
+  );
 
   const dateSelector = (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
@@ -172,7 +209,13 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
           id="registerBusinessDate"
           type="date"
           value={businessDate}
-          onChange={(e) => setBusinessDate(e.target.value)}
+          max={branchTodayDate}
+          onChange={(e) => {
+            if (e.target.value && e.target.value > branchTodayDate) {
+              return;
+            }
+            setBusinessDate(e.target.value);
+          }}
           className="w-40 h-9"
         />
       </div>
@@ -342,24 +385,32 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
     );
   };
 
-  const handleResolveDrift = () => {
-    if (driftNote.trim().length < 10) {
-      toast.error("Resolution note must be at least 10 characters.");
+  const handleCorrectOpening = (values: OpeningCorrectionFormValues) => {
+    if (typeof correctedOpeningCashPaise !== "number") {
+      toast.error("The corrected opening amount is unavailable.");
       return;
     }
-    resolveDriftMutation.mutate(
-      { id: closure._id, resolutionNote: driftNote.trim() },
+
+    correctOpeningMutation.mutate(
+      {
+        id: closure._id,
+        payload: {
+          correctedOpeningCashPaise,
+          correctionReason: values.correctionReason.trim(),
+        },
+      },
       {
         onSuccess: () => {
-          toast.success("Carry-forward drift resolved.");
-          setDriftNote("");
+          toast.success("Opening cash corrected and carry-forward drift resolved.");
+          setShowOpeningCorrection(false);
+          resetOpeningCorrection();
           statusQuery.refetch();
           movementsQuery.refetch();
         },
         onError: (err: unknown) => {
           const message =
             (err as { response?: { data?: { message?: string } } })?.response?.data
-              ?.message || "Failed to resolve carry-forward drift.";
+              ?.message || "Failed to correct opening cash.";
           toast.error(message);
         },
       }
@@ -436,22 +487,15 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
             </CardHeader>
             {canEdit && (
               <CardContent className="space-y-2">
-                <Textarea
-                  rows={2}
-                  placeholder="Enter manager resolution note (min 10 characters)..."
-                  value={driftNote}
-                  onChange={(e) => setDriftNote(e.target.value)}
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={handleResolveDrift}
-                  disabled={resolveDriftMutation.isPending}
-                >
-                  {resolveDriftMutation.isPending
-                    ? "Resolving..."
-                    : "Acknowledge & Resolve Drift"}
-                </Button>
+                {hasOpeningCorrectionAvailable && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setShowOpeningCorrection(true)}
+                  >
+                    Correct Opening Cash
+                  </Button>
+                )}
               </CardContent>
             )}
           </Card>
@@ -654,6 +698,131 @@ export default function DayClosureForm({ onSuccess }: DayClosureFormProps) {
           )}
         </CardContent>
       </Card>
+
+      <Dialog
+        isOpen={showOpeningCorrection}
+        onClose={closeOpeningCorrectionDialog}
+        title="Correct Opening Cash"
+        maxWidth="2xl"
+      >
+        <form
+          onSubmit={handleOpeningCorrectionSubmit(handleCorrectOpening)}
+          className="space-y-5"
+        >
+          <div className="rounded-xl border border-border bg-muted/30 p-4">
+            <p className="text-xs text-muted-foreground">
+              Previous approved closure actual remaining cash
+            </p>
+            <p className="mt-1 font-mono text-lg font-semibold text-foreground">
+              {formatPaiseCurrency(correctedOpeningCashPaise ?? 0)}
+            </p>
+            {statusData.previousApprovedClosure?.businessDate && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Source closure: {statusData.previousApprovedClosure.businessDate}
+              </p>
+            )}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-xl border border-border p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Current opening
+              </p>
+              <div className="mt-3 space-y-3">
+                <div>
+                  <p className="text-xs text-muted-foreground">Expected opening</p>
+                  <p className="font-mono text-sm font-semibold">
+                    {formatPaiseCurrency(
+                      closure.opening?.expectedOpeningCashPaise ?? 0
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Physical opening</p>
+                  <p className="font-mono text-sm font-semibold">
+                    {formatPaiseCurrency(
+                      closure.opening?.physicalOpeningCashPaise ?? 0
+                    )}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-primary/40 bg-primary/5 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                Proposed correction
+              </p>
+              <div className="mt-3 space-y-3">
+                <div>
+                  <p className="text-xs text-muted-foreground">
+                    Corrected expected opening
+                  </p>
+                  <p className="font-mono text-sm font-semibold">
+                    {formatPaiseCurrency(correctedOpeningCashPaise ?? 0)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">
+                    Corrected physical opening
+                  </p>
+                  <p className="font-mono text-sm font-semibold">
+                    {formatPaiseCurrency(correctedOpeningCashPaise ?? 0)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">
+                    Resulting opening difference
+                  </p>
+                  <p className="font-mono text-sm font-semibold">
+                    {formatPaiseCurrency(0)}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="openingCorrectionReason"
+              className="text-sm font-medium text-foreground"
+            >
+              Correction Reason <span className="text-destructive">*</span>
+            </label>
+            <Textarea
+              id="openingCorrectionReason"
+              rows={3}
+              placeholder="Explain why the opening is being corrected..."
+              {...registerOpeningCorrection("correctionReason")}
+            />
+            {openingCorrectionErrors.correctionReason && (
+              <p className="text-xs text-destructive">
+                {openingCorrectionErrors.correctionReason.message}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={closeOpeningCorrectionDialog}
+              disabled={correctOpeningMutation.isPending}
+              className="w-full sm:w-auto"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={correctOpeningMutation.isPending}
+              className="w-full sm:w-auto"
+            >
+              {correctOpeningMutation.isPending
+                ? "Correcting..."
+                : "Confirm Opening Correction"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
     </div>
   );
 }

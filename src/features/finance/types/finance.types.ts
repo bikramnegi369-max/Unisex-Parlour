@@ -8,6 +8,11 @@ export interface SystemTotals {
   netExpected: number;
 }
 
+export interface CorrectOpeningCashPayload {
+  correctedOpeningCashPaise: number;
+  correctionReason: string;
+}
+
 export interface SystemTotalsResponse {
   businessDate: string;
   branchTimezone: string;
@@ -53,6 +58,9 @@ export interface DayClosure {
     openedAt?: string | null;
     expectedOpeningCashPaise?: number;
     physicalOpeningCashPaise?: number;
+    openingDeltaPaise?: number;
+    openingDiscrepancyReason?: string;
+    managerOverrideReason?: string;
   };
   revisionHistory?: Array<{
     revisionNumber: number;
@@ -307,6 +315,7 @@ export type CashRegisterMovementType =
 export interface CashRegisterOpeningData {
   expectedOpeningCashPaise: number;
   physicalOpeningCashPaise?: number;
+  openingDeltaPaise?: number;
   openingDiscrepancyPaise: number;
   openingDiscrepancyReason?: string;
   isInitialSetup: boolean;
@@ -314,6 +323,19 @@ export interface CashRegisterOpeningData {
   carriedForwardFromDate?: string;
   previousDayMissingOverride?: boolean;
   previousDayMissingOverrideReason?: string;
+  previousClosureId?: string;
+  correctionHistory?: Array<{
+    originalExpectedOpeningCashPaise: number;
+    originalPhysicalOpeningCashPaise: number;
+    originalOpeningDeltaPaise: number;
+    correctedExpectedOpeningCashPaise: number;
+    correctedPhysicalOpeningCashPaise: number;
+    correctedOpeningDeltaPaise: number;
+    sourceClosureId: string;
+    reason: string;
+    correctedBy?: { _id?: string; name?: string } | string;
+    correctedAt: string;
+  }>;
   openedBy?: { _id?: string; name?: string } | string;
   openedAt?: string;
 }
@@ -338,6 +360,7 @@ export interface CarryForwardDriftData {
   hasDrift: boolean;
   expectedBeforeReopenPaise?: number;
   revisedPreviousClosingPaise?: number;
+  revisedPreviousRemainingPaise?: number;
   driftPaise?: number;
   driftDeltaPaise?: number;
   status?: "none" | "pending_review" | "resolved";
@@ -438,9 +461,11 @@ export interface CashRegisterStatusResponse {
   } | null;
   expectedOpeningCashPaise: number;
   previousApprovedClosure?: {
-    _id: string;
+    _id?: string;
+    id?: string;
     businessDate: string;
-    remainingCarryForwardCashPaise: number;
+    remainingRegisterCashPaise?: number;
+    remainingCarryForwardCashPaise?: number;
   } | null;
   unresolvedPreviousClosures: Array<{
     _id: string;
