@@ -137,6 +137,12 @@ export default function AttendanceWorkspace() {
   const branchConflicts = useBranchAttendanceConflicts();
   const appointmentConflicts = useLeaveAppointmentConflicts(date);
   const providerStatus = useAttendanceProviderStatus();
+  const hasActiveETimeOfficeConfiguration = Boolean(
+    providerStatus.data?.configurations.some(
+      (configuration: ProviderStatus["configurations"][number]) =>
+        configuration.providerName === "eTimeOffice" && configuration.isActive,
+    ),
+  );
   const adjustMutation = useAdjustAttendance();
   const resolveBranchMutation = useResolveBranchAttendanceConflict();
   const resolveAppointmentMutation = useResolveLeaveAppointmentConflict();
@@ -1078,7 +1084,7 @@ export default function AttendanceWorkspace() {
                   )}
                   {providerStatus.data?.supportedProviders.includes(
                     "eTimeOffice",
-                  ) && (
+                  ) && !hasActiveETimeOfficeConfiguration && (
                     <p className="rounded-md bg-amber-50 p-3 text-xs text-amber-900">
                       eTimeOffice is not connected: official API documentation
                       and authorized account access are required. No vendor

@@ -227,17 +227,26 @@ export default function Header() {
               setShowUserMenu(false);
             }}
             className="p-2 rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground transition-colors relative cursor-pointer"
-            aria-label="Notifications"
+            aria-label={
+              unreadCount > 0
+                ? `Notifications, ${unreadCount} unread`
+                : "Notifications"
+            }
           >
             <Bell size={18} />
             {unreadCount > 0 && (
-              <span
-                className="absolute top-1.5 right-1.5 flex h-2 w-2"
-                aria-label={`${unreadCount} unread notifications`}
-              >
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
-              </span>
+              <>
+                <span
+                  className="animate-ping absolute -top-px -right-px h-4 w-4 rounded-full bg-primary opacity-75"
+                  aria-hidden="true"
+                />
+                <Badge
+                  className={`absolute -top-px -right-px z-10 h-4 w-4 items-center justify-center rounded-full bg-primary border border-primary/20 shadow-sm ${unreadCount >= 10 ? "text-[8px]" : "text-[10px]"} font-bold text-primary-foreground leading-none pointer-events-none`}
+                  aria-hidden="true"
+                >
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </Badge>
+              </>
             )}
           </button>
 
@@ -297,8 +306,7 @@ export default function Header() {
                 ) : (
                   inboxItems.map((item) => {
                     const title = getEventLabel(item.eventType);
-                    const description =
-                      "Notification update";
+                    const description = "Notification update";
                     const href = getNotificationHref(item.eventType);
                     return (
                       <button

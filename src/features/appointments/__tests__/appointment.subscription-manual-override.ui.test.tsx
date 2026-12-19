@@ -65,6 +65,8 @@ const mockAppointment: Appointment = {
   date: "2026-12-17",
   startTime: "15:00",
   endTime: "15:45",
+  createdAt: "2026-12-17T14:30:00.000Z",
+  updatedAt: "2026-12-17T14:30:00.000Z",
 };
 
 describe("Appointment SubscriptionVerificationModal — Manual Override UI", () => {
