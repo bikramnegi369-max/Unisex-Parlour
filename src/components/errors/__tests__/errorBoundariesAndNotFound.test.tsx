@@ -49,6 +49,10 @@ const createMockAuth = (user: UserSession | null, isLoading = false) =>
     isVerifyingOtp: false,
     activateChangePassword: vi.fn(),
     isActivatingChangePassword: false,
+    forgotPassword: vi.fn(),
+    isRequestingPasswordReset: false,
+    resetPassword: vi.fn(),
+    isResettingPassword: false,
   }) as ReturnType<typeof useAuth>;
 
 function renderWithQueryClient(ui: React.ReactElement) {

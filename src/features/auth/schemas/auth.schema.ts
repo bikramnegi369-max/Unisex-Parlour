@@ -42,3 +42,24 @@ export type ActivatePasswordFormValues = z.infer<typeof activatePasswordSchema>;
 // Export aliases for compatibility
 export const passwordSchema = activatePasswordSchema;
 export type PasswordFormValues = ActivatePasswordFormValues;
+
+/**
+ * Schema for Forgot Password email request form validation.
+ */
+export const forgotPasswordSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, "Email is required")
+    .email("Please enter a valid email address")
+    .transform((val) => val.toLowerCase()),
+});
+
+export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
+
+/**
+ * Schema for Reset Password form validation.
+ * Reuses the exact password policy from activatePasswordSchema.
+ */
+export const resetPasswordSchema = activatePasswordSchema;
+export type ResetPasswordFormValues = ActivatePasswordFormValues;

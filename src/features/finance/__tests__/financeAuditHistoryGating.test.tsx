@@ -63,6 +63,10 @@ const mockUserWithPerms = (permissions: PermissionType[]) => {
     isVerifyingOtp: false,
     activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
     isActivatingChangePassword: false,
+    forgotPassword: vi.fn(),
+    isRequestingPasswordReset: false,
+    resetPassword: vi.fn(),
+    isResettingPassword: false,
   });
 };
 

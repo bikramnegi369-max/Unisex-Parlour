@@ -8,6 +8,8 @@ import {
   ActivationOtpSendData,
   ActivationOtpVerifyData,
   ActivationPasswordData,
+  ForgotPasswordData,
+  ResetPasswordData,
 } from "@/features/auth/types/auth.types";
 
 export class AuthApiError extends Error {
@@ -195,6 +197,71 @@ export async function activateChangePasswordApi({
       throw new AuthApiError("Password activation failed.", status);
     }
     throw new AuthApiError("Password activation failed.", 500);
+  }
+}
+
+/**
+ * Requests a password reset email (/auth/forgot-password).
+ */
+export async function forgotPasswordApi(email: string): Promise<ForgotPasswordData> {
+  try {
+    const { data } = await apiClient.post("/auth/forgot-password", { email });
+    return data.data || data;
+  } catch (err) {
+    if (axios.isAxiosError(err)) {
+      const status = err.response?.status || 500;
+      if (status === 429) {
+        throw new AuthApiError(
+          err.response?.data?.message || "Too many requests. Please try again later.",
+          429
+        );
+      }
+      if (err.response?.data?.message) {
+        throw new AuthApiError(err.response.data.message, status);
+      }
+      throw new AuthApiError("Unable to process your request. Please try again.", status);
+    }
+    throw new AuthApiError("Unable to process your request. Please try again.", 500);
+  }
+}
+
+/**
+ * Resets user password using a one-time reset token (/auth/reset-password/:token).
+ */
+export async function resetPasswordApi({
+  token,
+  password,
+}: {
+  token: string;
+  password: string;
+}): Promise<ResetPasswordData> {
+  try {
+    const { data } = await apiClient.post(
+      `/auth/reset-password/${encodeURIComponent(token)}`,
+      { password }
+    );
+    return data.data || data;
+  } catch (err) {
+    if (axios.isAxiosError(err)) {
+      const status = err.response?.status || 500;
+      if (status === 400) {
+        throw new AuthApiError(
+          err.response?.data?.message || "This reset link is invalid or has expired.",
+          400
+        );
+      }
+      if (status === 429) {
+        throw new AuthApiError(
+          err.response?.data?.message || "Too many attempts. Please try again later.",
+          429
+        );
+      }
+      if (err.response?.data?.message) {
+        throw new AuthApiError(err.response.data.message, status);
+      }
+      throw new AuthApiError("Failed to reset password. Please try again.", status);
+    }
+    throw new AuthApiError("Failed to reset password. Please try again.", 500);
   }
 }
 

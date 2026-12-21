@@ -99,6 +99,10 @@ const createMockAuthReturn = (
   isVerifyingOtp: false,
   activateChangePassword: vi.fn(),
   isActivatingChangePassword: false,
+  forgotPassword: vi.fn(),
+  isRequestingPasswordReset: false,
+  resetPassword: vi.fn(),
+  isResettingPassword: false,
   ...overrides,
 });
 

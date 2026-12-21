@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, Suspense } from "react";
+import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -34,6 +35,7 @@ function LoginForm() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const isActivated = searchParams.get("activated") === "true";
+  const isPasswordReset = searchParams.get("reset") === "success";
 
   const {
     register,
@@ -93,6 +95,15 @@ function LoginForm() {
             </div>
           )}
 
+          {isPasswordReset && (
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-500 text-sm leading-relaxed animate-in fade-in duration-200">
+              <span>
+                Password reset successfully! Please sign in with your new
+                password.
+              </span>
+            </div>
+          )}
+
           {errorMsg && (
             <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm leading-relaxed animate-in fade-in duration-200">
               <AlertCircle className="h-5 w-5 shrink-0" />
@@ -126,12 +137,12 @@ function LoginForm() {
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 Password
               </label>
-              <a
-                href="#"
+              <Link
+                href="/forgot-password"
                 className="text-xs text-primary font-medium hover:underline"
               >
                 Forgot password?
-              </a>
+              </Link>
             </div>
             <div className="relative">
               <Input

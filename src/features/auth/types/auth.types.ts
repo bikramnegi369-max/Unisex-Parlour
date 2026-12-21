@@ -32,3 +32,15 @@ export interface ActivationPasswordData {
 }
 
 export type ActivationPasswordApiResponse = ApiResponse<ActivationPasswordData>;
+
+export interface ForgotPasswordData {
+  message: string;
+}
+
+export type ForgotPasswordApiResponse = ApiResponse<ForgotPasswordData>;
+
+export interface ResetPasswordData {
+  message: string;
+}
+
+export type ResetPasswordApiResponse = ApiResponse<ResetPasswordData>;

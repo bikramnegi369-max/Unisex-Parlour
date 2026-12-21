@@ -13,6 +13,8 @@ import {
   ActivationOtpSendData,
   ActivationOtpVerifyData,
   ActivationPasswordData,
+  ForgotPasswordData,
+  ResetPasswordData,
 } from "@/features/auth/types/auth.types";
 import {
   setActivationToken,
@@ -25,6 +27,8 @@ import {
   sendOtpApi,
   verifyOtpApi,
   activateChangePasswordApi,
+  forgotPasswordApi,
+  resetPasswordApi,
   logoutApi,
 } from "../api/auth.api";
 
@@ -127,6 +131,23 @@ export function useAuth(options: UseAuthOptions = {}) {
     },
   });
 
+  // Forgot Password Mutation
+  const forgotPasswordMutation = useMutation({
+    mutationFn: (email: string): Promise<ForgotPasswordData> =>
+      forgotPasswordApi(email),
+  });
+
+  // Reset Password Mutation
+  const resetPasswordMutation = useMutation({
+    mutationFn: ({
+      token,
+      password,
+    }: {
+      token: string;
+      password: string;
+    }): Promise<ResetPasswordData> => resetPasswordApi({ token, password }),
+  });
+
   // Logout mutation
   const logoutMutation = useMutation({
     mutationFn: logoutApi,
@@ -153,5 +174,9 @@ export function useAuth(options: UseAuthOptions = {}) {
     isVerifyingOtp: verifyOtpMutation.isPending,
     activateChangePassword: activateChangePasswordMutation.mutateAsync,
     isActivatingChangePassword: activateChangePasswordMutation.isPending,
+    forgotPassword: forgotPasswordMutation.mutateAsync,
+    isRequestingPasswordReset: forgotPasswordMutation.isPending,
+    resetPassword: resetPasswordMutation.mutateAsync,
+    isResettingPassword: resetPasswordMutation.isPending,
   };
 }

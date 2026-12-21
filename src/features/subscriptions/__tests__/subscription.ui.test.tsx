@@ -41,6 +41,10 @@ vi.mock("@/features/auth/hooks/useAuth", () => ({
     isVerifyingOtp: false,
     activateChangePassword: vi.fn(),
     isActivatingChangePassword: false,
+    forgotPassword: vi.fn(),
+    isRequestingPasswordReset: false,
+    resetPassword: vi.fn(),
+    isResettingPassword: false,
   })),
 }));
 
@@ -127,6 +131,10 @@ describe("SubscriptionList UI Banner Refresh Functionality", () => {
       isVerifyingOtp: false,
       activateChangePassword: vi.fn(),
       isActivatingChangePassword: false,
+    forgotPassword: vi.fn(),
+    isRequestingPasswordReset: false,
+    resetPassword: vi.fn(),
+    isResettingPassword: false,
     });
 
     vi.mocked(subApiModule.getSubscriptions).mockResolvedValue(

@@ -132,6 +132,10 @@ describe("CustomerSubscriptionsTab - Production Grade Role Filtering", () => {
       isVerifyingOtp: false,
       activateChangePassword: vi.fn(),
       isActivatingChangePassword: false,
+      forgotPassword: vi.fn(),
+      isRequestingPasswordReset: false,
+      resetPassword: vi.fn(),
+      isResettingPassword: false,
     });
 
     vi.spyOn(subHooks, "useSubscriptions").mockReturnValue({

@@ -103,6 +103,10 @@ describe("Roles Feature UI & RBAC Authorization", () => {
       isVerifyingOtp: false,
       activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
       isActivatingChangePassword: false,
+      forgotPassword: vi.fn(),
+      isRequestingPasswordReset: false,
+      resetPassword: vi.fn(),
+      isResettingPassword: false,
     });
 
     render(
@@ -133,6 +137,10 @@ describe("Roles Feature UI & RBAC Authorization", () => {
       isVerifyingOtp: false,
       activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
       isActivatingChangePassword: false,
+      forgotPassword: vi.fn(),
+      isRequestingPasswordReset: false,
+      resetPassword: vi.fn(),
+      isResettingPassword: false,
     });
 
     render(
@@ -169,6 +177,10 @@ describe("Roles Feature UI & RBAC Authorization", () => {
       isVerifyingOtp: false,
       activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
       isActivatingChangePassword: false,
+      forgotPassword: vi.fn(),
+      isRequestingPasswordReset: false,
+      resetPassword: vi.fn(),
+      isResettingPassword: false,
     });
 
     render(
@@ -199,6 +211,10 @@ describe("Roles Feature UI & RBAC Authorization", () => {
       isVerifyingOtp: false,
       activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
       isActivatingChangePassword: false,
+      forgotPassword: vi.fn(),
+      isRequestingPasswordReset: false,
+      resetPassword: vi.fn(),
+      isResettingPassword: false,
     });
 
     render(
@@ -247,6 +263,10 @@ describe("Roles Feature UI & RBAC Authorization", () => {
       isVerifyingOtp: false,
       activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
       isActivatingChangePassword: false,
+      forgotPassword: vi.fn(),
+      isRequestingPasswordReset: false,
+      resetPassword: vi.fn(),
+      isResettingPassword: false,
     });
 
     render(
@@ -283,6 +303,10 @@ describe("Roles Feature UI & RBAC Authorization", () => {
       isVerifyingOtp: false,
       activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
       isActivatingChangePassword: false,
+      forgotPassword: vi.fn(),
+      isRequestingPasswordReset: false,
+      resetPassword: vi.fn(),
+      isResettingPassword: false,
     });
 
     render(
@@ -312,6 +336,10 @@ describe("Roles Feature UI & RBAC Authorization", () => {
       isVerifyingOtp: false,
       activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
       isActivatingChangePassword: false,
+      forgotPassword: vi.fn(),
+      isRequestingPasswordReset: false,
+      resetPassword: vi.fn(),
+      isResettingPassword: false,
     });
 
     render(
@@ -342,6 +370,10 @@ describe("Roles Feature UI & RBAC Authorization", () => {
       isVerifyingOtp: false,
       activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
       isActivatingChangePassword: false,
+      forgotPassword: vi.fn(),
+      isRequestingPasswordReset: false,
+      resetPassword: vi.fn(),
+      isResettingPassword: false,
     });
 
     render(
@@ -371,6 +403,10 @@ describe("Roles Feature UI & RBAC Authorization", () => {
       isVerifyingOtp: false,
       activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
       isActivatingChangePassword: false,
+      forgotPassword: vi.fn(),
+      isRequestingPasswordReset: false,
+      resetPassword: vi.fn(),
+      isResettingPassword: false,
     });
 
     render(
@@ -414,6 +450,10 @@ describe("Roles Feature UI & RBAC Authorization", () => {
       isVerifyingOtp: false,
       activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
       isActivatingChangePassword: false,
+      forgotPassword: vi.fn(),
+      isRequestingPasswordReset: false,
+      resetPassword: vi.fn(),
+      isResettingPassword: false,
     });
 
     vi.spyOn(rolesApiModule, "updateRolePermissions").mockRejectedValueOnce({
@@ -471,6 +511,10 @@ describe("Roles Feature UI & RBAC Authorization", () => {
       isVerifyingOtp: false,
       activateChangePassword: vi.fn() as ReturnType<typeof useAuth>["activateChangePassword"],
       isActivatingChangePassword: false,
+      forgotPassword: vi.fn(),
+      isRequestingPasswordReset: false,
+      resetPassword: vi.fn(),
+      isResettingPassword: false,
     });
 
     vi.spyOn(rolesApiModule, "updateRolePermissions").mockRejectedValueOnce({
