@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { CalendarOff, Plus, Trash2 } from "lucide-react";
+import { CalendarOff, Pencil, Plus, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,23 @@ import {
   useCreateLeavePolicy,
   useDeactivateLeavePolicy,
   useLeavePolicies,
+  useUpdateLeavePolicy,
 } from "../hooks/useSettings";
+import type { LeavePolicyDTO } from "../types/settings.types";
+
+const DEFAULT_FORM_VALUES: CreateLeavePolicyFormValues = {
+  code: "",
+  name: "",
+  isPaid: true,
+  annualEntitlement: 12,
+  carryForwardLimit: 0,
+  allowHalfDay: true,
+  excludeHolidays: true,
+  excludeWeeklyOffs: true,
+  excessBehavior: "reject",
+  allowNegativeBalance: false,
+  negativeBalancePayrollTreatment: "unpaid_deduction",
+};
 
 export function LeavePoliciesPanel() {
   const { user } = useAuth();
@@ -31,9 +47,11 @@ export function LeavePoliciesPanel() {
   const canEdit = hasPermission(user, "settings.update");
   const { data, isLoading, isError } = useLeavePolicies(currentBranchId);
   const createMutation = useCreateLeavePolicy();
+  const updateMutation = useUpdateLeavePolicy();
   const deactivateMutation = useDeactivateLeavePolicy();
 
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingPolicy, setEditingPolicy] = useState<LeavePolicyDTO | null>(null);
   const [deactivateTargetId, setDeactivateTargetId] = useState<string | null>(null);
 
   const {
@@ -45,19 +63,7 @@ export function LeavePoliciesPanel() {
     formState: { errors },
   } = useForm<CreateLeavePolicyFormValues>({
     resolver: zodResolver(createLeavePolicySchema),
-    defaultValues: {
-      code: "",
-      name: "",
-      isPaid: true,
-      annualEntitlement: 12,
-      carryForwardLimit: 0,
-      allowHalfDay: true,
-      excludeHolidays: true,
-      excludeWeeklyOffs: true,
-      excessBehavior: "reject",
-      allowNegativeBalance: false,
-      negativeBalancePayrollTreatment: "unpaid_deduction",
-    },
+    defaultValues: DEFAULT_FORM_VALUES,
   });
 
   const isPaid = useWatch({ control, name: "isPaid" });
@@ -66,19 +72,81 @@ export function LeavePoliciesPanel() {
   const excludeWeeklyOffs = useWatch({ control, name: "excludeWeeklyOffs" });
   const allowNegativeBalance = useWatch({ control, name: "allowNegativeBalance" });
 
+  const openCreateDialog = () => {
+    setEditingPolicy(null);
+    reset(DEFAULT_FORM_VALUES);
+    setIsDialogOpen(true);
+  };
+
+  const openEditDialog = (policy: LeavePolicyDTO) => {
+    setEditingPolicy(policy);
+    reset({
+      code: policy.code,
+      name: policy.name,
+      description: policy.description ?? null,
+      isPaid: Boolean(policy.isPaid),
+      annualEntitlement: policy.annualEntitlement,
+      carryForwardLimit: policy.carryForwardLimit ?? 0,
+      allowHalfDay: Boolean(policy.allowHalfDay),
+      excludeHolidays: Boolean(policy.excludeHolidays),
+      excludeWeeklyOffs: Boolean(policy.excludeWeeklyOffs),
+      excessBehavior: policy.excessBehavior,
+      allowNegativeBalance: Boolean(policy.allowNegativeBalance),
+      negativeBalancePayrollTreatment:
+        policy.negativeBalancePayrollTreatment === "carry_forward_debt" ||
+        policy.negativeBalancePayrollTreatment === "none"
+          ? policy.negativeBalancePayrollTreatment
+          : "unpaid_deduction",
+    });
+    setIsDialogOpen(true);
+  };
+
+  const closeDialog = () => {
+    setIsDialogOpen(false);
+    setEditingPolicy(null);
+  };
+
   const onSubmit = async (values: CreateLeavePolicyFormValues) => {
     try {
-      await createMutation.mutateAsync({
-        ...values,
-        branchId: null,
-      });
-      toast.success(`Leave policy '${values.code.toUpperCase()}' created`);
-      setIsCreateOpen(false);
-      reset();
+      if (editingPolicy) {
+        const mutablePayload = {
+          name: values.name,
+          description: values.description,
+          isPaid: values.isPaid,
+          annualEntitlement: values.annualEntitlement,
+          carryForwardLimit: values.carryForwardLimit,
+          allowHalfDay: values.allowHalfDay,
+          excludeHolidays: values.excludeHolidays,
+          excludeWeeklyOffs: values.excludeWeeklyOffs,
+          excessBehavior: values.excessBehavior,
+          allowNegativeBalance: values.allowNegativeBalance,
+          negativeBalancePayrollTreatment: values.negativeBalancePayrollTreatment,
+        };
+        await updateMutation.mutateAsync({
+          id: editingPolicy.id,
+          payload: mutablePayload,
+        });
+        toast.success(`Leave policy '${editingPolicy.code}' updated`);
+      } else {
+        await createMutation.mutateAsync({
+          ...values,
+          branchId: null,
+        });
+        toast.success(`Leave policy '${values.code.toUpperCase()}' created`);
+      }
+      closeDialog();
+      reset(DEFAULT_FORM_VALUES);
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to create leave policy"));
+      toast.error(
+        getErrorMessage(
+          err,
+          editingPolicy ? "Failed to update leave policy" : "Failed to create leave policy",
+        ),
+      );
     }
   };
+
+  const isSaving = createMutation.isPending || updateMutation.isPending;
 
   const handleConfirmDeactivate = async () => {
     if (!deactivateTargetId) return;
@@ -111,7 +179,7 @@ export function LeavePoliciesPanel() {
           </p>
         </div>
         {canEdit && (
-          <Button onClick={() => setIsCreateOpen(true)}>
+          <Button onClick={openCreateDialog}>
             <Plus className="h-4 w-4 mr-2" />
             New Leave Policy
           </Button>
@@ -145,14 +213,24 @@ export function LeavePoliciesPanel() {
                   </p>
                 </div>
                 {canEdit && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setDeactivateTargetId(policy.id)}
-                    aria-label={`Deactivate ${policy.name}`}
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => openEditDialog(policy)}
+                      aria-label={`Edit ${policy.name}`}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setDeactivateTargetId(policy.id)}
+                      aria-label={`Deactivate ${policy.name}`}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
                 )}
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -165,14 +243,28 @@ export function LeavePoliciesPanel() {
         </div>
       )}
 
-      <Dialog isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} title="Create Leave Policy">
+      <Dialog
+        isOpen={isDialogOpen}
+        onClose={closeDialog}
+        title={editingPolicy ? `Edit Leave Policy (${editingPolicy.code})` : "Create Leave Policy"}
+      >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label htmlFor="lp-code" className="text-xs font-medium">
                 Policy Code <span className="text-destructive">*</span>
               </label>
-              <Input id="lp-code" {...register("code")} placeholder="e.g. CASUAL" />
+              <Input
+                id="lp-code"
+                {...register("code")}
+                disabled={Boolean(editingPolicy)}
+                placeholder="e.g. CASUAL"
+              />
+              {editingPolicy && (
+                <p className="text-[11px] text-muted-foreground">
+                  Code cannot be changed after creation.
+                </p>
+              )}
               {errors.code && <p className="text-xs text-destructive">{errors.code.message}</p>}
             </div>
             <div className="space-y-1.5">
@@ -224,7 +316,8 @@ export function LeavePoliciesPanel() {
                 className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm disabled:opacity-50"
               >
                 <option value="unpaid_deduction">Unpaid Deduction</option>
-                <option value="carry_deficit">Carry Deficit</option>
+                <option value="carry_forward_debt">Carry Forward Debt</option>
+                <option value="none">None</option>
               </select>
             </div>
           </div>
@@ -277,11 +370,17 @@ export function LeavePoliciesPanel() {
           </div>
 
           <div className="flex justify-end gap-2 pt-3 border-t border-border">
-            <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>
+            <Button type="button" variant="outline" onClick={closeDialog}>
               Cancel
             </Button>
-            <Button type="submit" disabled={createMutation.isPending}>
-              {createMutation.isPending ? "Creating..." : "Create Policy"}
+            <Button type="submit" disabled={isSaving}>
+              {isSaving
+                ? editingPolicy
+                  ? "Saving..."
+                  : "Creating..."
+                : editingPolicy
+                  ? "Save Changes"
+                  : "Create Policy"}
             </Button>
           </div>
         </form>

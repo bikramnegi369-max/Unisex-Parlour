@@ -70,3 +70,10 @@ export const createLeavePolicySchema = z.object({
 });
 
 export type CreateLeavePolicyFormValues = z.infer<typeof createLeavePolicySchema>;
+
+export const updateLeavePolicySchema = createLeavePolicySchema.omit({
+  branchId: true,
+  code: true,
+});
+
+export type UpdateLeavePolicyFormValues = z.infer<typeof updateLeavePolicySchema>;

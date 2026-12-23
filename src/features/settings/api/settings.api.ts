@@ -14,6 +14,7 @@ import type {
 import type {
   CreateHolidayFormValues,
   CreateLeavePolicyFormValues,
+  UpdateLeavePolicyFormValues,
 } from "../schemas/settings.schema";
 
 interface ApiEnvelope<T> {
@@ -122,6 +123,18 @@ export async function createLeavePolicy(
 ): Promise<LeavePolicyDTO> {
   const { data } = await apiClient.post<ApiEnvelope<LeavePolicyDTO>>(
     "/settings/leave-policies",
+    payload,
+    { branchScope: "organization" },
+  );
+  return data.data;
+}
+
+export async function updateLeavePolicy(
+  id: string,
+  payload: UpdateLeavePolicyFormValues,
+): Promise<LeavePolicyDTO> {
+  const { data } = await apiClient.put<ApiEnvelope<LeavePolicyDTO>>(
+    `/settings/leave-policies/${id}`,
     payload,
     { branchScope: "organization" },
   );

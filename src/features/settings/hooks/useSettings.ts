@@ -19,12 +19,14 @@ import {
   listLeavePolicies,
   requestExport,
   updateBranchSettings,
+  updateLeavePolicy,
   updateOrganizationSettings,
 } from "../api/settings.api";
 import type { ExportDomain, ExportFormat } from "../types/settings.types";
 import type {
   CreateHolidayFormValues,
   CreateLeavePolicyFormValues,
+  UpdateLeavePolicyFormValues,
 } from "../schemas/settings.schema";
 
 export function useOrganizationSettings(enabled = true) {
@@ -117,6 +119,22 @@ export function useCreateLeavePolicy() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: CreateLeavePolicyFormValues) => createLeavePolicy(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["settings-leave-policies"] });
+    },
+  });
+}
+
+export function useUpdateLeavePolicy() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: UpdateLeavePolicyFormValues;
+    }) => updateLeavePolicy(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["settings-leave-policies"] });
     },
