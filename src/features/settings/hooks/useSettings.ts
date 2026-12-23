@@ -18,7 +18,9 @@ import {
   listHolidays,
   listLeavePolicies,
   requestExport,
+  resolveCalendarRange,
   updateBranchSettings,
+  updateHoliday,
   updateLeavePolicy,
   updateOrganizationSettings,
 } from "../api/settings.api";
@@ -92,6 +94,25 @@ export function useCreateHoliday() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["settings-holidays"] });
       queryClient.invalidateQueries({ queryKey: ["settings-effective"] });
+      queryClient.invalidateQueries({ queryKey: ["settings-calendar-resolve"] });
+    },
+  });
+}
+
+export function useUpdateHoliday() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: Partial<Omit<CreateHolidayFormValues, "branchId">>;
+    }) => updateHoliday(id, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["settings-holidays"] });
+      queryClient.invalidateQueries({ queryKey: ["settings-effective"] });
+      queryClient.invalidateQueries({ queryKey: ["settings-calendar-resolve"] });
     },
   });
 }
@@ -103,7 +124,45 @@ export function useDeleteHoliday() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["settings-holidays"] });
       queryClient.invalidateQueries({ queryKey: ["settings-effective"] });
+      queryClient.invalidateQueries({ queryKey: ["settings-calendar-resolve"] });
     },
+  });
+}
+
+export function useResolvedCalendarDay(
+  branchId: string | null | undefined,
+  date: string | null | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ["settings-calendar-resolve", branchId ?? null, date ?? null],
+    queryFn: async () => {
+      const res = await resolveCalendarRange(branchId!, date!, date!);
+      return res.days?.[0] ?? null;
+    },
+    enabled: Boolean(enabled && branchId && date),
+    staleTime: 60_000,
+  });
+}
+
+export function useResolvedCalendarRange(
+  branchId: string | null | undefined,
+  startDate: string | null | undefined,
+  endDate: string | null | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: [
+      "settings-calendar-resolve",
+      branchId ?? null,
+      startDate ?? null,
+      endDate ?? null,
+    ],
+    queryFn: () => resolveCalendarRange(branchId!, startDate!, endDate!),
+    enabled: Boolean(
+      enabled && branchId && startDate && endDate && startDate <= endDate,
+    ),
+    staleTime: 60_000,
   });
 }
 

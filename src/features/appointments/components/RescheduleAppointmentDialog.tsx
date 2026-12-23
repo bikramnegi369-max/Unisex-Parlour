@@ -9,9 +9,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { rescheduleAppointmentSchema, type RescheduleAppointmentSchemaType } from "../schemas/appointment.schema";
 import { toast } from "sonner";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, CalendarCheck2, CalendarOff } from "lucide-react";
 import type { Appointment } from "../types/appointment.types";
 import { useStaffAvailability } from "../hooks/useStaffAvailability";
+import { useResolvedCalendarDay } from "@/features/settings/hooks/useSettings";
 import {
   REASON_LABELS,
   type AvailabilityReasonCode,
@@ -53,6 +54,13 @@ export function RescheduleAppointmentDialog({
 
   const watchedDate = useWatch({ control, name: "date" });
   const watchedStartTime = useWatch({ control, name: "startTime" });
+
+  const { data: calendarDay } = useResolvedCalendarDay(
+    appointment?.branchId,
+    watchedDate,
+    Boolean(isOpen && appointment?.branchId && watchedDate),
+  );
+  const isBranchClosedDay = Boolean(calendarDay && !calendarDay.isWorkingDay);
 
   const { data: slotAvailabilityData } = useStaffAvailability(
     {
@@ -183,6 +191,47 @@ export function RescheduleAppointmentDialog({
           </div>
           <input type="hidden" {...register("branchId")} />
 
+          {calendarDay && !calendarDay.isWorkingDay && (
+            <div
+              role="alert"
+              className="p-2.5 bg-destructive/10 border border-destructive/30 rounded-lg flex items-start gap-2 text-xs text-destructive"
+            >
+              <CalendarOff className="h-4 w-4 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-semibold">
+                  Branch Closed
+                  {calendarDay.event?.name ? ` — ${calendarDay.event.name}` : ""}:{" "}
+                </span>
+                {calendarDay.status === "branch_closure"
+                  ? "This branch is closed for this date."
+                  : calendarDay.status === "holiday"
+                    ? `Holiday${calendarDay.isPaid ? " (Paid)" : ""}. Appointments cannot be rescheduled here.`
+                    : "Weekly off day. Please choose a working day."}
+              </div>
+            </div>
+          )}
+
+          {calendarDay && calendarDay.status === "special_working_day" && (
+            <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/30 rounded-lg flex items-start gap-2 text-xs text-emerald-700 dark:text-emerald-400">
+              <CalendarCheck2 className="h-4 w-4 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-semibold">
+                  Special Working Day
+                  {calendarDay.event?.name ? ` — ${calendarDay.event.name}` : ""}
+                </span>
+                {calendarDay.operatingHoursOverride?.isOpen &&
+                  calendarDay.operatingHoursOverride.openTime &&
+                  calendarDay.operatingHoursOverride.closeTime && (
+                    <span>
+                      {" "}
+                      ({calendarDay.operatingHoursOverride.openTime}–
+                      {calendarDay.operatingHoursOverride.closeTime})
+                    </span>
+                  )}
+              </div>
+            </div>
+          )}
+
           {liveStaffEval && liveStaffEval.status === "requires_review" && (
             <div className="p-2.5 bg-amber-500/10 border border-amber-500/30 rounded-lg flex items-start gap-2 text-xs text-amber-700 dark:text-amber-400">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
@@ -242,7 +291,16 @@ export function RescheduleAppointmentDialog({
             <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={isLoading}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={isLoading}>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={isLoading || isBranchClosedDay}
+              title={
+                isBranchClosedDay
+                  ? "Branch is closed on the selected date"
+                  : undefined
+              }
+            >
               {isLoading ? "Rescheduling..." : "Confirm Reschedule"}
             </Button>
           </div>

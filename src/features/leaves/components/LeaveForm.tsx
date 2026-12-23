@@ -19,10 +19,16 @@ import { useEmployees } from "@/features/employees/hooks/useEmployees";
 import type { Employee } from "@/features/employees/types/employee.types";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useBranchContext } from "@/hooks/useBranchContext";
-import { useLeavePolicies } from "@/features/settings/hooks/useSettings";
+import {
+  useLeavePolicies,
+  useResolvedCalendarRange,
+} from "@/features/settings/hooks/useSettings";
+import { useLeaveBalances } from "../hooks/useLeaveBalances";
+import type { LeaveBalanceItemDTO } from "../api/leaveBalances.api";
+import type { ResolvedCalendarDayDTO } from "@/features/settings/api/settings.api";
 import { hasPermission } from "@/lib/permissions";
 import { mapBackendValidationErrors } from "@/lib/api/errors";
-import { Loader2 } from "lucide-react";
+import { CalendarOff, Loader2 } from "lucide-react";
 
 interface LeaveFormProps {
   initialLeave?: Leave;
@@ -97,6 +103,40 @@ export default function LeaveForm({
   });
 
   const selectedLeaveType = useWatch({ control, name: "leaveType" });
+  const watchedStaffId = useWatch({ control, name: "staffId" });
+  const watchedStartDate = useWatch({ control, name: "startDate" });
+  const watchedEndDate = useWatch({ control, name: "endDate" });
+
+  const resolvedBranchId =
+    currentBranchId && currentBranchId !== "all" ? currentBranchId : null;
+  const balanceStaffId = isEditMode
+    ? initialLeave?.staffId || null
+    : watchedStaffId || null;
+  const balanceYear = watchedStartDate
+    ? Number(watchedStartDate.slice(0, 4)) || new Date().getFullYear()
+    : new Date().getFullYear();
+
+  const { data: staffBalanceData } = useLeaveBalances(
+    balanceStaffId,
+    balanceYear,
+    resolvedBranchId,
+    Boolean(balanceStaffId),
+  );
+
+  const { data: calendarRange } = useResolvedCalendarRange(
+    resolvedBranchId,
+    watchedStartDate,
+    watchedEndDate,
+    Boolean(resolvedBranchId && watchedStartDate && watchedEndDate),
+  );
+
+  const nonWorkingDays = useMemo(
+    () =>
+      (calendarRange?.days ?? []).filter(
+        (d: ResolvedCalendarDayDTO) => !d.isWorkingDay,
+      ),
+    [calendarRange],
+  );
 
   useEffect(() => {
     reset(defaultValues);
@@ -232,13 +272,33 @@ export default function LeaveForm({
                 p.name.toLowerCase() === (selectedLeaveType || "").toLowerCase(),
             );
             if (!matched) return null;
+            const matchedBalance = (staffBalanceData?.balances ?? []).find(
+              (b: LeaveBalanceItemDTO) =>
+                b.policyCode.toUpperCase() === matched.code.toUpperCase(),
+            );
             return (
-              <p className="mt-1.5 text-xs text-muted-foreground">
-                {matched.isPaid ? "Paid" : "Unpaid"} • {matched.annualEntitlement} days/yr •{" "}
-                {matched.allowHalfDay ? "Half-day allowed" : "Full-day only"}
-                {matched.excludeHolidays ? " • Holidays excluded" : ""}
-                {matched.excludeWeeklyOffs ? " • Weekly offs excluded" : ""}
-              </p>
+              <div className="mt-1.5 space-y-1">
+                <p className="text-xs text-muted-foreground">
+                  {matched.isPaid ? "Paid" : "Unpaid"} •{" "}
+                  {matched.annualEntitlement} days/yr •{" "}
+                  {matched.allowHalfDay ? "Half-day allowed" : "Full-day only"}
+                  {matched.excludeHolidays ? " • Holidays excluded" : ""}
+                  {matched.excludeWeeklyOffs ? " • Weekly offs excluded" : ""}
+                </p>
+                {matchedBalance && matched.isPaid && (
+                  <p
+                    className={`text-xs font-medium ${
+                      matchedBalance.availableBalance <= 0
+                        ? "text-destructive"
+                        : "text-emerald-700 dark:text-emerald-400"
+                    }`}
+                  >
+                    Balance ({balanceYear}): {matchedBalance.availableBalance}{" "}
+                    day(s) left · {matchedBalance.takenDays} taken
+                    {matchedBalance.isProjected ? " (projected)" : ""}
+                  </p>
+                )}
+              </div>
             );
           })()}
           {errors.leaveType && (
@@ -299,6 +359,30 @@ export default function LeaveForm({
             )}
           </div>
         </div>
+
+        {nonWorkingDays.length > 0 && (
+          <div
+            role="status"
+            className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2"
+          >
+            <CalendarOff className="h-4 w-4 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-semibold">
+                {nonWorkingDays.length} non-working day
+                {nonWorkingDays.length > 1 ? "s" : ""} in selected range:{" "}
+              </span>
+              {nonWorkingDays
+                .map((d: ResolvedCalendarDayDTO) =>
+                  d.event?.name
+                    ? `${d.date} (${d.event.name}${d.isPaid ? ", Paid" : ""})`
+                    : `${d.date} (${d.status.replace(/_/g, " ")})`,
+                )
+                .join(", ")}
+              . Branch closures and policy-excluded holidays/weekly offs are not
+              deducted from leave balance.
+            </div>
+          </div>
+        )}
 
         <div>
           <label

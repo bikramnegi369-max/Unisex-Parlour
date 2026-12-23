@@ -38,6 +38,7 @@ import { EmployeeOverview } from "./EmployeeOverview";
 import { EmployeePayrollTab } from "./EmployeePayrollTab";
 import { EmployeeIncentivesTab } from "./EmployeeIncentivesTab";
 import EmployeeAttendanceTab from "./EmployeeAttendanceTab";
+import EmployeeLeavesTab from "./EmployeeLeavesTab";
 import { EmployeeRosterTab } from "./EmployeeRosterTab";
 import {
   EntityProfileLayout,
@@ -71,6 +72,7 @@ import {
   Award,
   Fingerprint,
   Clock,
+  CalendarDays,
 } from "lucide-react";
 import UserSelector from "./UserSelector";
 import { useUser } from "@/features/users/hooks/useUser";
@@ -404,6 +406,11 @@ export default function EmployeeDetailsPage({
         id: "roster",
         label: "Roster & Shifts",
         icon: <Clock size={15} />,
+      },
+      {
+        id: "leaves",
+        label: "Leaves & Balances",
+        icon: <CalendarDays size={15} />,
       },
       {
         id: "account",
@@ -1131,6 +1138,13 @@ export default function EmployeeDetailsPage({
         {activeTab === "roster" && employee && (
           <EmployeeRosterTab
             employeeId={employee.id || employee._id || employeeId}
+          />
+        )}
+
+        {activeTab === "leaves" && employee && (
+          <EmployeeLeavesTab
+            employeeId={employee.id || employee._id || employeeId}
+            employeeName={employee.name}
           />
         )}
       </EntityProfileLayout>

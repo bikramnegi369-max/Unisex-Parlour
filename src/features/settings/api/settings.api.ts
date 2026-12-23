@@ -99,6 +99,18 @@ export async function createHoliday(
   return data.data;
 }
 
+export async function updateHoliday(
+  id: string,
+  payload: Partial<Omit<CreateHolidayFormValues, "branchId">>,
+): Promise<HolidayMutationResult> {
+  const { data } = await apiClient.put<ApiEnvelope<HolidayMutationResult>>(
+    `/settings/holidays/${id}`,
+    payload,
+    { branchScope: "organization" },
+  );
+  return data.data;
+}
+
 export async function deleteHoliday(id: string): Promise<HolidayCalendarDTO> {
   const { data } = await apiClient.delete<ApiEnvelope<HolidayCalendarDTO>>(
     `/settings/holidays/${id}`,
@@ -183,6 +195,56 @@ export async function getBackupStatus(): Promise<BackupStatusDTO> {
   const { data } = await apiClient.get<ApiEnvelope<BackupStatusDTO>>(
     "/settings/backups/status",
     { branchScope: "organization" },
+  );
+  return data.data;
+}
+
+export interface ResolvedCalendarDayDTO {
+  date: string;
+  status:
+    | "working_day"
+    | "weekly_off"
+    | "holiday"
+    | "branch_closure"
+    | "special_working_day";
+  isWorkingDay: boolean;
+  isPaid: boolean;
+  source: string;
+  event: {
+    id: string | null;
+    name: string;
+    eventType: string;
+    branchId: string | null;
+    description: string | null;
+    isPaid: boolean;
+  } | null;
+  operatingHoursOverride: {
+    isOpen: boolean;
+    openTime: string | null;
+    closeTime: string | null;
+  } | null;
+}
+
+export interface ResolvedCalendarRangeDTO {
+  organizationId: string;
+  branchId: string | null;
+  timezone: string;
+  startDate: string;
+  endDate: string;
+  days: ResolvedCalendarDayDTO[];
+}
+
+export async function resolveCalendarRange(
+  branchId: string,
+  startDate: string,
+  endDate: string,
+): Promise<ResolvedCalendarRangeDTO> {
+  const { data } = await apiClient.get<ApiEnvelope<ResolvedCalendarRangeDTO>>(
+    "/settings/calendar/resolve",
+    {
+      params: { branchId, startDate, endDate },
+      branchScope: { type: "branch", branchId },
+    },
   );
   return data.data;
 }

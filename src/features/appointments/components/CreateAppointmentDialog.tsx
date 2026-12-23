@@ -67,6 +67,7 @@ import type {
 import type { ActiveMembershipBenefitItem } from "@/features/memberships/types/membership.types";
 import type { Leave } from "@/features/leaves/types/leaves.types";
 import { useStaffAvailability } from "../hooks/useStaffAvailability";
+import { useResolvedCalendarDay } from "@/features/settings/hooks/useSettings";
 import {
   REASON_LABELS,
   type AvailabilityStatus,
@@ -894,6 +895,15 @@ export function CreateAppointmentDialog({
 
   // True if user is in "All Branches" mode and has not picked a branch yet
   const isBranchSelectionRequired = isAllBranchesSelected && !selectedBranchId;
+
+  const { data: selectedCalendarDay } = useResolvedCalendarDay(
+    effectiveBranchId,
+    selectedDate,
+    Boolean(isOpen && effectiveBranchId && selectedDate),
+  );
+  const isBranchClosedDay = Boolean(
+    selectedCalendarDay && !selectedCalendarDay.isWorkingDay,
+  );
 
   const selectedServices = useMemo(
     () => watchedServices || [],
@@ -3294,6 +3304,61 @@ export function CreateAppointmentDialog({
                     {errors.date.message}
                   </span>
                 )}
+                {selectedCalendarDay && !selectedCalendarDay.isWorkingDay && (
+                  <div
+                    role="alert"
+                    className="p-2 bg-destructive/10 border border-destructive/30 rounded-lg flex items-start gap-2 text-[11px] text-destructive"
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-semibold">
+                        Branch Closed
+                        {selectedCalendarDay.event?.name
+                          ? ` — ${selectedCalendarDay.event.name}`
+                          : ""}
+                        :{" "}
+                      </span>
+                      {selectedCalendarDay.status === "branch_closure"
+                        ? "This branch is closed on this date."
+                        : selectedCalendarDay.status === "holiday"
+                          ? `Holiday${selectedCalendarDay.isPaid ? " (Paid)" : ""}. Appointments cannot be booked on this date.`
+                          : "Weekly off day. Please select a working day."}
+                    </div>
+                  </div>
+                )}
+                {selectedCalendarDay &&
+                  selectedCalendarDay.status === "special_working_day" && (
+                    <div className="p-2 bg-emerald-500/10 border border-emerald-500/30 rounded-lg flex items-start gap-2 text-[11px] text-emerald-700 dark:text-emerald-400">
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-semibold">
+                          Special Working Day
+                          {selectedCalendarDay.event?.name
+                            ? ` — ${selectedCalendarDay.event.name}`
+                            : ""}
+                        </span>
+                        {selectedCalendarDay.operatingHoursOverride?.isOpen &&
+                          selectedCalendarDay.operatingHoursOverride.openTime &&
+                          selectedCalendarDay.operatingHoursOverride
+                            .closeTime && (
+                            <span>
+                              {" "}
+                              (
+                              {
+                                selectedCalendarDay.operatingHoursOverride
+                                  .openTime
+                              }
+                              –
+                              {
+                                selectedCalendarDay.operatingHoursOverride
+                                  .closeTime
+                              }
+                              )
+                            </span>
+                          )}
+                      </div>
+                    </div>
+                  )}
               </div>
 
               {/* Time Selection */}
@@ -3821,7 +3886,13 @@ export function CreateAppointmentDialog({
                       isLoading ||
                       selectedServices.length === 0 ||
                       isOvernightSpill ||
-                      hasIncompatibleServices
+                      hasIncompatibleServices ||
+                      isBranchClosedDay
+                    }
+                    title={
+                      isBranchClosedDay
+                        ? "Branch is closed on the selected date"
+                        : undefined
                     }
                     className="text-xs h-8 px-4 gap-1.5 font-bold"
                   >

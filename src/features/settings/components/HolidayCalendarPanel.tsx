@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { AlertTriangle, Calendar, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Calendar, Pencil, Plus, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,8 +18,17 @@ import { useBranchContext } from "@/hooks/useBranchContext";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { hasPermission } from "@/lib/permissions";
 import { createHolidaySchema, type CreateHolidayFormValues } from "../schemas/settings.schema";
-import { useCreateHoliday, useDeleteHoliday, useHolidays } from "../hooks/useSettings";
-import type { CalendarEventType, HolidayMutationResult } from "../types/settings.types";
+import {
+  useCreateHoliday,
+  useDeleteHoliday,
+  useHolidays,
+  useUpdateHoliday,
+} from "../hooks/useSettings";
+import type {
+  CalendarEventType,
+  HolidayCalendarDTO,
+  HolidayMutationResult,
+} from "../types/settings.types";
 
 const EVENT_TYPE_META: Record<
   CalendarEventType,
@@ -38,9 +47,11 @@ export function HolidayCalendarPanel() {
   const canEdit = hasPermission(user, "settings.update");
   const { data, isLoading, isError } = useHolidays(currentBranchId);
   const createMutation = useCreateHoliday();
+  const updateMutation = useUpdateHoliday();
   const deleteMutation = useDeleteHoliday();
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editingHoliday, setEditingHoliday] = useState<HolidayCalendarDTO | null>(null);
   const [conflictSummary, setConflictSummary] = useState<HolidayMutationResult["conflicts"] | null>(
     null
   );
@@ -64,8 +75,61 @@ export function HolidayCalendarPanel() {
     },
   });
 
+  const openCreateDialog = () => {
+    setEditingHoliday(null);
+    reset({
+      eventType: "public_holiday",
+      date: "",
+      endDate: null,
+      name: "",
+      description: "",
+      isPaid: false,
+      branchId: currentBranchId || null,
+    });
+    setIsCreateOpen(true);
+  };
+
+  const openEditDialog = (item: HolidayCalendarDTO) => {
+    setEditingHoliday(item);
+    reset({
+      eventType: item.eventType as CalendarEventType,
+      date: item.date,
+      endDate: item.endDate && item.endDate !== item.date ? item.endDate : null,
+      name: item.name,
+      description: item.description || "",
+      isPaid: Boolean(item.isPaid),
+      branchId: item.branchId || null,
+    });
+    setIsCreateOpen(true);
+  };
+
+  const closeFormDialog = () => {
+    setIsCreateOpen(false);
+    setEditingHoliday(null);
+  };
+
   const onSubmit = async (values: CreateHolidayFormValues) => {
     try {
+      if (editingHoliday) {
+        const result = await updateMutation.mutateAsync({
+          id: editingHoliday.id,
+          payload: {
+            eventType: values.eventType,
+            date: values.date,
+            endDate: values.endDate || null,
+            name: values.name,
+            description: values.description || "",
+            isPaid: Boolean(values.isPaid),
+          },
+        });
+        toast.success(`Calendar entry '${result.holiday.name}' updated`);
+        closeFormDialog();
+        if (result.conflicts.count > 0) {
+          setConflictSummary(result.conflicts);
+        }
+        return;
+      }
+
       const result = await createMutation.mutateAsync({
         ...values,
         branchId:
@@ -75,13 +139,20 @@ export function HolidayCalendarPanel() {
         endDate: values.endDate || null,
       });
       toast.success(`Calendar entry '${result.holiday.name}' created`);
-      setIsCreateOpen(false);
+      closeFormDialog();
       reset();
       if (result.conflicts.count > 0) {
         setConflictSummary(result.conflicts);
       }
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to create calendar entry"));
+      toast.error(
+        getErrorMessage(
+          err,
+          editingHoliday
+            ? "Failed to update calendar entry"
+            : "Failed to create calendar entry",
+        ),
+      );
     }
   };
 
@@ -116,7 +187,7 @@ export function HolidayCalendarPanel() {
           </p>
         </div>
         {canEdit && (
-          <Button onClick={() => setIsCreateOpen(true)}>
+          <Button onClick={openCreateDialog}>
             <Plus className="h-4 w-4 mr-2" />
             Add Calendar Event
           </Button>
@@ -163,6 +234,9 @@ export function HolidayCalendarPanel() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-sm text-foreground">{item.name}</span>
                     <Badge variant={meta.variant}>{meta.label}</Badge>
+                    <Badge variant={item.isPaid ? "success" : "outline"}>
+                      {item.isPaid ? "Paid" : "Unpaid"}
+                    </Badge>
                     <Badge variant="outline">
                       {item.branchId ? currentBranch?.name || "Branch-Specific" : "Organization-Wide"}
                     </Badge>
@@ -174,14 +248,24 @@ export function HolidayCalendarPanel() {
                   </p>
                 </div>
                 {canEdit && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setDeleteTargetId(item.id)}
-                    aria-label={`Deactivate ${item.name}`}
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => openEditDialog(item)}
+                      aria-label={`Edit ${item.name}`}
+                    >
+                      <Pencil className="h-4 w-4 text-muted-foreground" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setDeleteTargetId(item.id)}
+                      aria-label={`Deactivate ${item.name}`}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
                 )}
               </Card>
             );
@@ -189,7 +273,11 @@ export function HolidayCalendarPanel() {
         </div>
       )}
 
-      <Dialog isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} title="Add Calendar Event">
+      <Dialog
+        isOpen={isCreateOpen}
+        onClose={closeFormDialog}
+        title={editingHoliday ? "Edit Calendar Event" : "Add Calendar Event"}
+      >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
           <div className="space-y-1.5">
             <label htmlFor="cal-name" className="text-xs font-medium">
@@ -229,12 +317,33 @@ export function HolidayCalendarPanel() {
             </label>
             <Input id="cal-desc" {...register("description")} placeholder="Optional notes" />
           </div>
+          <label
+            htmlFor="cal-is-paid"
+            className="flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer select-none"
+          >
+            <input
+              id="cal-is-paid"
+              type="checkbox"
+              {...register("isPaid")}
+              className="h-4 w-4 rounded border-border accent-primary"
+            />
+            Paid holiday / paid calendar day
+          </label>
           <div className="flex justify-end gap-2 pt-3 border-t border-border">
-            <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>
+            <Button type="button" variant="outline" onClick={closeFormDialog}>
               Cancel
             </Button>
-            <Button type="submit" disabled={createMutation.isPending}>
-              {createMutation.isPending ? "Saving..." : "Create Event"}
+            <Button
+              type="submit"
+              disabled={createMutation.isPending || updateMutation.isPending}
+            >
+              {editingHoliday
+                ? updateMutation.isPending
+                  ? "Saving..."
+                  : "Save Changes"
+                : createMutation.isPending
+                  ? "Saving..."
+                  : "Create Event"}
             </Button>
           </div>
         </form>

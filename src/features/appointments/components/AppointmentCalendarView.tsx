@@ -32,7 +32,10 @@ import { formatCurrency } from "@/lib/formatters";
 import { toast } from "sonner";
 import { CalendarOff } from "lucide-react";
 import { useLeaves } from "@/features/leaves/hooks/useLeaveQueries";
-import { useBranchSettings } from "@/features/settings/hooks/useSettings";
+import {
+  useBranchSettings,
+  useResolvedCalendarDay,
+} from "@/features/settings/hooks/useSettings";
 import type { Leave } from "@/features/leaves/types/leaves.types";
 import { useCalendarStaffAvailability } from "../hooks/useStaffAvailability";
 import type { Appointment } from "../types/appointment.types";
@@ -723,6 +726,16 @@ export function AppointmentCalendarView({
 
   const selectedDateStr = format(selectedDate, "yyyy-MM-dd");
   const isTodaySelected = selectedDateStr === branchTodayStr;
+
+  const activeCalendarBranchId =
+    !isAllBranches && currentBranchId && currentBranchId !== "all"
+      ? currentBranchId
+      : null;
+  const { data: selectedCalendarDay } = useResolvedCalendarDay(
+    activeCalendarBranchId,
+    selectedDateStr,
+    Boolean(activeCalendarBranchId && selectedDateStr),
+  );
   const currentBranchMinutes = branchNowParts.hour * 60 + branchNowParts.minute;
   const showCurrentTimeLine =
     isTodaySelected &&
@@ -1195,6 +1208,53 @@ export function AppointmentCalendarView({
           })}
         </div>
       )}
+
+      {selectedCalendarDay && !selectedCalendarDay.isWorkingDay && (
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-xs text-destructive flex items-center gap-2.5"
+        >
+          <CalendarOff className="h-4 w-4 shrink-0" />
+          <div>
+            <span className="font-semibold">
+              Branch Closed on {selectedDateStr}
+              {selectedCalendarDay.event?.name
+                ? ` — ${selectedCalendarDay.event.name}`
+                : ""}
+            </span>
+            <span className="ml-1.5 opacity-90">
+              {selectedCalendarDay.status === "branch_closure"
+                ? "(Branch Closure — new bookings and reschedules are blocked)"
+                : selectedCalendarDay.status === "holiday"
+                  ? `(Holiday${selectedCalendarDay.isPaid ? " · Paid" : " · Unpaid"} — new bookings and reschedules are blocked)`
+                  : "(Weekly Off)"}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {selectedCalendarDay &&
+        selectedCalendarDay.status === "special_working_day" && (
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2.5">
+            <Clock className="h-4 w-4 shrink-0" />
+            <div>
+              <span className="font-semibold">
+                Special Working Day
+                {selectedCalendarDay.event?.name
+                  ? ` — ${selectedCalendarDay.event.name}`
+                  : ""}
+              </span>
+              {selectedCalendarDay.operatingHoursOverride?.isOpen &&
+                selectedCalendarDay.operatingHoursOverride.openTime &&
+                selectedCalendarDay.operatingHoursOverride.closeTime && (
+                  <span className="ml-1.5">
+                    ({selectedCalendarDay.operatingHoursOverride.openTime}–
+                    {selectedCalendarDay.operatingHoursOverride.closeTime})
+                  </span>
+                )}
+            </div>
+          </div>
+        )}
 
       {/* Resource Board Timetable Container */}
       <div className="bg-card border border-border rounded-xl shadow-xs overflow-hidden">
