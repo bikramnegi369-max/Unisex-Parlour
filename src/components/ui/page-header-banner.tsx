@@ -22,7 +22,7 @@ export function PageHeaderBanner({
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-2xl border border-border/60 border-l-4 border-l-primary bg-linear-to-r from-primary/8 via-primary/1 to-card p-6 md:p-8 shadow-sm transition-all duration-300 hover:shadow-md dark:from-primary/15 dark:via-card/40 dark:to-card/20",
+        "relative overflow-clip rounded-2xl border border-border/60 border-l-4 border-l-primary bg-linear-to-r from-primary/8 via-primary/1 to-card p-6 md:p-8 shadow-sm transition-all duration-300 hover:shadow-md dark:from-primary/15 dark:via-card/40 dark:to-card/20",
         className,
       )}
     >

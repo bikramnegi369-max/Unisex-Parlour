@@ -29,7 +29,8 @@ export function SectionTabs<T extends string = string>({
   ariaLabel,
   className = "",
 }: SectionTabsProps<T>) {
-  const { containerProps } = useHorizontalHoverScroll<HTMLDivElement>();
+  const { scrollRef, containerProps } =
+    useHorizontalHoverScroll<HTMLDivElement>();
 
   return (
     <div
@@ -49,11 +50,15 @@ export function SectionTabs<T extends string = string>({
               aria-pressed={isActive}
               onClick={(e) => {
                 onSelectTab(item.key);
-                e.currentTarget.scrollIntoView?.({
-                  behavior: "smooth",
-                  block: "nearest",
-                  inline: "center",
-                });
+                const container = scrollRef.current;
+                const button = e.currentTarget;
+                if (container && container.scrollWidth > container.clientWidth) {
+                  const targetLeft =
+                    button.offsetLeft -
+                    container.clientWidth / 2 +
+                    button.offsetWidth / 2;
+                  container.scrollTo({ left: targetLeft, behavior: "smooth" });
+                }
               }}
               className={`flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 ${
                 isActive
