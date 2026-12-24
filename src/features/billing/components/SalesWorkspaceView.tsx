@@ -739,31 +739,62 @@ export function SalesWorkspaceView() {
       }),
     );
 
-    // Immediately evaluate and cover eligible services in basket using this subscription's entitlements
-    if (Array.isArray(sub.entitlements) && sub.entitlements.length > 0) {
-      dispatch(
-        recalculateSubscriptionCoverage({
-          subscriptions: [
+    // Immediately evaluate and cover eligible services in basket using member-aware entitlements
+    const subMemberEntry =
+      Array.isArray(sub.members) && sub.members.length > 0 && currentCustomerId
+        ? sub.members.find((m: SubscriptionMember) => m.customerId === currentCustomerId)
+        : undefined;
+    const isSubMemberEligible =
+      (!Array.isArray(sub.members) ||
+        sub.members.length === 0 ||
+        (Boolean(subMemberEntry) &&
+          (!subMemberEntry?.status ||
+            subMemberEntry.status === "active" ||
+            subMemberEntry.status === "pending_payment"))) &&
+      (!currentBranchId ||
+        !sub.permittedBranchIds ||
+        sub.permittedBranchIds.length === 0 ||
+        sub.permittedBranchIds.includes(currentBranchId)) &&
+      (!currentBranchId ||
+        !subMemberEntry?.permittedBranchIds ||
+        subMemberEntry.permittedBranchIds.length === 0 ||
+        subMemberEntry.permittedBranchIds.includes(currentBranchId));
+
+    const subEntitlements = subMemberEntry
+      ? subMemberEntry.entitlements || []
+      : Array.isArray(sub.members) && sub.members.length > 0
+        ? []
+        : sub.entitlements || [];
+
+    const existingEligible = eligibleCustomerSubscriptions.filter(
+      (s) => s.id !== sub.id,
+    );
+    const nextSubs = [
+      ...(isSubMemberEligible && subEntitlements.length > 0
+        ? [
             {
               id: sub.id,
               subscriptionCode: sub.subscriptionCode,
-              entitlements: sub.entitlements.map((e) => ({
-                serviceId: e.serviceId,
-                remainingQuantity: e.remainingQuantity,
-              })),
+              entitlements: subEntitlements
+                .filter((e) => e.remainingQuantity > 0 && e.isRedeemable !== false)
+                .map((e) => ({
+                  serviceId: e.serviceId,
+                  remainingQuantity: e.remainingQuantity,
+                })),
             },
-            ...activeSubscriptions.map((s) => ({
-              id: s.id || s._id || "",
-              subscriptionCode: s.subscriptionCode,
-              entitlements: (s.entitlements || []).map((e) => ({
-                serviceId: e.serviceId,
-                remainingQuantity: e.remainingQuantity,
-              })),
-            })),
-          ],
-        }),
-      );
-    }
+          ]
+        : []),
+      ...existingEligible.map((s) => ({
+        id: s.id,
+        subscriptionCode: s.subscriptionCode,
+        entitlements: s.entitlements.map((e) => ({
+          serviceId: e.serviceId,
+          remainingQuantity: e.remainingQuantity,
+        })),
+      })),
+    ];
+
+    dispatch(recalculateSubscriptionCoverage({ subscriptions: nextSubs }));
 
     toast.success(`Added subscription ${sub.subscriptionCode} to basket.`);
   };
@@ -1000,18 +1031,28 @@ export function SalesWorkspaceView() {
     }
 
     try {
-      const existingSubscriptionItem = basket.subscriptionLines.find((s) =>
+      const existingSubscriptionItems = basket.subscriptionLines.filter((s) =>
         Boolean(s.subscriptionId),
       );
-      const catalogSubLines = basket.subscriptionLines
-        .filter((s) => !s.subscriptionId)
-        .map((s) => ({ planId: s.planId }));
+      const firstExistingSubscriptionItem = existingSubscriptionItems[0];
+      const allSubLines = basket.subscriptionLines.map((s) =>
+        s.subscriptionId
+          ? {
+              subscriptionId: s.subscriptionId,
+              soldByStaffId: s.soldByStaffId || undefined,
+            }
+          : {
+              planId: s.planId,
+              soldByStaffId: s.soldByStaffId || undefined,
+            },
+      );
 
       const payload = {
         branchId: currentBranchId,
         customerId: basket.customer.id,
         appointmentId: basket.appointment?.appointmentId || undefined,
-        subscriptionId: existingSubscriptionItem?.subscriptionId || undefined,
+        subscriptionId:
+          firstExistingSubscriptionItem?.subscriptionId || undefined,
         productLines: basket.productLines.map((p) => ({
           productId: p.productId,
           quantity: p.quantity,
@@ -1020,12 +1061,7 @@ export function SalesWorkspaceView() {
             ? null
             : p.appliedCustomerMembershipId || undefined,
         })),
-        subscriptionLines: catalogSubLines.map((line) => ({
-          ...line,
-          soldByStaffId:
-            basket.subscriptionLines.find((item) => item.planId === line.planId)
-              ?.soldByStaffId || undefined,
-        })),
+        subscriptionLines: allSubLines,
         membershipLines: basket.membershipLines.map((m) => ({
           membershipPlanId: m.membershipPlanId || undefined,
           customerMembershipId: m.customerMembershipId || undefined,

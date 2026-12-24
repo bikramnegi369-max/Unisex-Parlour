@@ -8,6 +8,7 @@ import reducer, {
   addSubscriptionToBasket,
   addMembershipToBasket,
   addWalkinServiceToBasket,
+  recalculateSubscriptionCoverage,
   clearSaleBasket,
   SaleBasketState,
 } from "../saleBasketSlice";
@@ -147,5 +148,59 @@ describe("saleBasketSlice Redux store", () => {
     state = reducer(state, clearSaleBasket());
     expect(state.customer).toBeNull();
     expect(state.appointmentLines).toHaveLength(0);
+  });
+
+  it("auto-applies eligible subscriptions onto unlinked appointment lines unless opted out", () => {
+    const baseState: SaleBasketState = {
+      ...initialState,
+      customer: { id: "cust-1", name: "Priya", phone: "9999999999" },
+      appointment: { appointmentId: "apt-1", appointmentCode: "APT-101" },
+      appointmentLines: [
+        {
+          appointmentId: "apt-1",
+          appointmentCode: "APT-101",
+          serviceId: "svc-hair",
+          name: "Haircut",
+          unitPrice: 500,
+          quantity: 1,
+          appliedSubscriptionId: null,
+          subscriptionOptOut: false,
+        },
+        {
+          appointmentId: "apt-1",
+          appointmentCode: "APT-101",
+          serviceId: "svc-spa",
+          name: "Spa",
+          unitPrice: 1200,
+          quantity: 1,
+          appliedSubscriptionId: null,
+          subscriptionOptOut: true,
+        },
+      ],
+    };
+
+    const next = reducer(
+      baseState,
+      recalculateSubscriptionCoverage({
+        subscriptions: [
+          {
+            id: "sub-1",
+            subscriptionCode: "SUB-001",
+            entitlements: [
+              { serviceId: "svc-hair", remainingQuantity: 2 },
+              { serviceId: "svc-spa", remainingQuantity: 2 },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(next.appointmentLines[0].isCoveredBySubscription).toBe(true);
+    expect(next.appointmentLines[0].appliedSubscriptionId).toBe("sub-1");
+    expect(next.appointmentLines[0].subscriptionCode).toBe("SUB-001");
+
+    // Explicit opt-out must remain uncovered
+    expect(next.appointmentLines[1].isCoveredBySubscription).toBe(false);
+    expect(next.appointmentLines[1].appliedSubscriptionId).toBeNull();
   });
 });

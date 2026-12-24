@@ -406,10 +406,11 @@ export const saleBasketSlice = createSlice({
         s.subscriptionCode = null;
       }
 
-      // Check appointment services: preserve authoritative appointment selection/opt-out; never auto-apply onto opted-out lines
+      // Check appointment services: preserve explicit opt-out and preferred selection;
+      // auto-apply an eligible subscription when the line is not opted out.
       for (const apt of state.appointmentLines) {
         if (!apt.serviceId) continue;
-        if (apt.subscriptionOptOut || !apt.appliedSubscriptionId) {
+        if (apt.subscriptionOptOut) {
           apt.isCoveredBySubscription = false;
           apt.appliedSubscriptionId = null;
           apt.subscriptionCode = null;
@@ -417,15 +418,21 @@ export const saleBasketSlice = createSlice({
         }
         const pool = remainingEntitlements.get(apt.serviceId);
         if (pool && pool.length > 0) {
-          const existingMatch = pool.find(
-            (item) =>
-              item.id === apt.appliedSubscriptionId && item.remaining >= apt.quantity,
-          );
-          if (existingMatch) {
+          const existingMatch =
+            apt.appliedSubscriptionId && apt.appliedSubscriptionId !== "auto"
+              ? pool.find(
+                  (item) =>
+                    item.id === apt.appliedSubscriptionId &&
+                    item.remaining >= apt.quantity,
+                )
+              : undefined;
+          const chosen =
+            existingMatch || pool.find((item) => item.remaining >= apt.quantity);
+          if (chosen) {
             apt.isCoveredBySubscription = true;
-            apt.appliedSubscriptionId = existingMatch.id;
-            apt.subscriptionCode = existingMatch.code;
-            existingMatch.remaining -= apt.quantity;
+            apt.appliedSubscriptionId = chosen.id;
+            apt.subscriptionCode = chosen.code;
+            chosen.remaining -= apt.quantity;
             continue;
           }
         }

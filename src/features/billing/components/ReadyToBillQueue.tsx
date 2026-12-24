@@ -245,7 +245,13 @@ export function ReadyToBillQueue({
           {/* Card Grid with Bounded Max-Height to Prevent Page Bloat */}
           {filteredAppointments.length === 0 ? (
             <div className="p-4 bg-muted/20 border border-border/60 rounded-xl text-center text-xs text-muted-foreground">
-              No queue tickets match &ldquo;{searchTerm}&rdquo; in this status.
+              {searchTerm.trim()
+                ? <>No appointments match &ldquo;{searchTerm.trim()}&rdquo; in this status.</>
+                : statusFilter === "completed"
+                  ? "No appointments are ready to pay yet."
+                  : statusFilter === "in_progress"
+                    ? "No appointments are currently in chair."
+                    : "No appointments in the checkout queue."}
             </div>
           ) : (
             <div className="max-h-95 overflow-y-auto pr-1">

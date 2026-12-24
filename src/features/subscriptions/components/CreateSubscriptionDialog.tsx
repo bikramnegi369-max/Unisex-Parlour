@@ -638,7 +638,9 @@ export function CreateSubscriptionDialog({
         const updated = { ...prev };
         for (const [cId, config] of Object.entries(updated)) {
           if (config.mode === "custom") {
-            const filteredCustom = config.permittedBranchIds.filter((b) => nextBranches.includes(b));
+            const filteredCustom = config.permittedBranchIds.filter((b) =>
+              nextBranches.includes(b),
+            );
             if (filteredCustom.length !== config.permittedBranchIds.length) {
               changed = true;
               updated[cId] = {
@@ -689,9 +691,11 @@ export function CreateSubscriptionDialog({
         // If mode === "inherit" or unspecified, send [] to indicate inherited subscription-level branch access per backend contract
         const memberBranches =
           branchConfig?.mode === "custom"
-            ? (data.permittedBranchIds && data.permittedBranchIds.length > 0
-                ? branchConfig.permittedBranchIds.filter((bId) => data.permittedBranchIds.includes(bId))
-                : branchConfig.permittedBranchIds)
+            ? data.permittedBranchIds && data.permittedBranchIds.length > 0
+              ? branchConfig.permittedBranchIds.filter((bId) =>
+                  data.permittedBranchIds.includes(bId),
+                )
+              : branchConfig.permittedBranchIds
             : [];
 
         return {
@@ -716,13 +720,19 @@ export function CreateSubscriptionDialog({
         entitlements: undefined,
       };
     } else {
-      // Canonical single-member payload:
-      // In accordance with canonical schema, single-member subscriptions are represented
-      // as one entry in members[] while maintaining dual-compatibility entitlements.
+      // Canonical single-member payload (also covers the case where the user enabled
+      // Multi-Member mode but forgot to keep/add extra members beyond the payer).
       const singleMemberEntitlements = (data.entitlements || []).map((e) => ({
         serviceId: e.serviceId,
         quantity: Math.max(1, Number(e.quantity) || 1),
       }));
+
+      if (isMultiMemberMode && singleMemberEntitlements.length === 0) {
+        setMemberValidationError(
+          "Please add at least one member with service entitlements, or switch to Single mode.",
+        );
+        return;
+      }
 
       finalPayload = {
         ...data,
@@ -747,11 +757,36 @@ export function CreateSubscriptionDialog({
     reset();
   };
 
+  const handleFormInvalid = () => {
+    if (isMultiMemberMode && beneficiaryCustomerIds.length === 0) {
+      setMemberValidationError(
+        "Please add at least one member with service entitlements, or switch to Single mode.",
+      );
+      return;
+    }
+    if (isMultiMemberMode && beneficiaryCustomerIds.length > 0) {
+      for (const cId of beneficiaryCustomerIds) {
+        const memEnts = memberEntitlementsMap[cId] || [];
+        if (memEnts.length === 0) {
+          const profile = customerProfiles[cId];
+          const memberLabel = profile
+            ? profile.name
+            : `Member #${cId.slice(-4)}`;
+          setMemberValidationError(
+            `Please configure at least one service entitlement for ${memberLabel}.`,
+          );
+          setActiveMemberTab(cId);
+          return;
+        }
+      }
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
     <form
-      onSubmit={handleSubmit(handleFormSubmit)}
+      onSubmit={handleSubmit(handleFormSubmit, handleFormInvalid)}
       className="space-y-6 pt-1 text-foreground"
     >
       {/* 1. HERO CONTEXT BANNER & SELLING BRANCH STATUS */}
@@ -1313,6 +1348,16 @@ export function CreateSubscriptionDialog({
                 </div>
               </div>
             )}
+
+            {memberValidationError && beneficiaryCustomerIds.length === 0 && (
+              <p
+                role="alert"
+                className="text-xs text-destructive flex items-center gap-1.5 font-medium"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                {memberValidationError}
+              </p>
+            )}
           </div>
         )}
       </div>
@@ -1390,11 +1435,15 @@ export function CreateSubscriptionDialog({
                       onClick={() => {
                         setMemberBranchAccessMap((prev) => ({
                           ...prev,
-                          [activeMemberTab]: { mode: "inherit", permittedBranchIds: [] },
+                          [activeMemberTab]: {
+                            mode: "inherit",
+                            permittedBranchIds: [],
+                          },
                         }));
                       }}
                       className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
-                        (memberBranchAccessMap[activeMemberTab]?.mode ?? "inherit") === "inherit"
+                        (memberBranchAccessMap[activeMemberTab]?.mode ??
+                          "inherit") === "inherit"
                           ? "bg-primary text-primary-foreground"
                           : "bg-muted text-muted-foreground hover:text-foreground"
                       }`}
@@ -1405,16 +1454,21 @@ export function CreateSubscriptionDialog({
                       type="button"
                       onClick={() => {
                         setMemberBranchAccessMap((prev) => {
-                          const existingCustom = prev[activeMemberTab]?.permittedBranchIds || [];
+                          const existingCustom =
+                            prev[activeMemberTab]?.permittedBranchIds || [];
                           // When switching to custom, ensure existing branch selections are strictly validated against current plan branches
                           const validCustom =
                             watchedPermittedBranches.length > 0
-                              ? existingCustom.filter((bId) => watchedPermittedBranches.includes(bId))
+                              ? existingCustom.filter((bId) =>
+                                  watchedPermittedBranches.includes(bId),
+                                )
                               : existingCustom;
                           const initialBranches =
                             validCustom.length > 0
                               ? validCustom
-                              : (watchedPermittedBranches.length > 0 ? [watchedPermittedBranches[0]] : []);
+                              : watchedPermittedBranches.length > 0
+                                ? [watchedPermittedBranches[0]]
+                                : [];
 
                           return {
                             ...prev,
@@ -1426,7 +1480,8 @@ export function CreateSubscriptionDialog({
                         });
                       }}
                       className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
-                        memberBranchAccessMap[activeMemberTab]?.mode === "custom"
+                        memberBranchAccessMap[activeMemberTab]?.mode ===
+                        "custom"
                           ? "bg-primary text-primary-foreground"
                           : "bg-muted text-muted-foreground hover:text-foreground"
                       }`}
@@ -1439,14 +1494,19 @@ export function CreateSubscriptionDialog({
                 {memberBranchAccessMap[activeMemberTab]?.mode === "custom" && (
                   <div className="pt-1.5 border-t border-border/60">
                     <span className="text-[10px] text-muted-foreground block mb-1.5">
-                      Allowed redemption branches for this beneficiary (must be within plan branches):
+                      Allowed redemption branches for this beneficiary (must be
+                      within plan branches):
                     </span>
                     <div className="flex flex-wrap gap-1.5">
                       {(watchedPermittedBranches.length > 0
-                        ? availableBranches.filter((b) => watchedPermittedBranches.includes(b.id))
+                        ? availableBranches.filter((b) =>
+                            watchedPermittedBranches.includes(b.id),
+                          )
                         : availableBranches
                       ).map((b) => {
-                        const currentCustom = memberBranchAccessMap[activeMemberTab]?.permittedBranchIds || [];
+                        const currentCustom =
+                          memberBranchAccessMap[activeMemberTab]
+                            ?.permittedBranchIds || [];
                         const isSelected = currentCustom.includes(b.id);
                         return (
                           <button
@@ -1815,7 +1875,9 @@ export function CreateSubscriptionDialog({
             )}
           </div>
           <p className="text-[11px] text-muted-foreground leading-relaxed">
-            Subscriptions are staged without auto-billing so you can combine them into a multi-item cart in the Sales Workspace or generate an invoice on demand.
+            Subscriptions are staged without auto-billing so you can combine
+            them into a multi-item cart in the Sales Workspace or generate an
+            invoice on demand.
           </p>
         </div>
 

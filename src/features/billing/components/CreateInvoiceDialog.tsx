@@ -178,12 +178,28 @@ export function CreateInvoiceDialog({
         : undefined;
 
       if (hasMembersArray && !memberEntry) continue;
+      if (
+        memberEntry?.status &&
+        memberEntry.status !== "active" &&
+        memberEntry.status !== "pending_payment"
+      ) {
+        continue;
+      }
 
       if (
         effectiveBranchId &&
         sub.permittedBranchIds &&
         sub.permittedBranchIds.length > 0 &&
         !sub.permittedBranchIds.includes(effectiveBranchId)
+      ) {
+        continue;
+      }
+
+      if (
+        effectiveBranchId &&
+        memberEntry?.permittedBranchIds &&
+        memberEntry.permittedBranchIds.length > 0 &&
+        !memberEntry.permittedBranchIds.includes(effectiveBranchId)
       ) {
         continue;
       }

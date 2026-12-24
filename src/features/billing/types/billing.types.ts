@@ -407,7 +407,7 @@ export interface CreateInvoicePayload {
     soldByStaffId?: string | null;
     appliedCustomerMembershipId?: string | null;
   }[];
-  subscriptionLines?: { planId: string; soldByStaffId?: string | null }[];
+  subscriptionLines?: { planId?: string; subscriptionId?: string; soldByStaffId?: string | null }[];
   membershipLines?: {
     membershipPlanId?: string;
     customerMembershipId?: string;
