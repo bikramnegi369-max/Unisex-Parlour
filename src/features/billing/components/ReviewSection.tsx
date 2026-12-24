@@ -102,11 +102,73 @@ export function ReviewSection({ previewData, scope }: ReviewSectionProps) {
         </section>
       )}
 
-      {previewData.customerExplanation && (
-        <p className="rounded-lg border border-sky-500/30 bg-sky-500/5 p-3 text-sm leading-relaxed text-sky-950 dark:text-sky-100">
-          {previewData.customerExplanation}
-        </p>
-      )}
+      {previewData.benefitAccounting &&
+        previewData.benefitAccounting.length > 0 && (
+          <section
+            aria-labelledby="refund-benefit-accounting-heading"
+            className="rounded-xl border bg-card p-4"
+          >
+            <div>
+              <h4
+                id="refund-benefit-accounting-heading"
+                className="text-sm font-semibold"
+              >
+                Subscription / Membership balance (before this refund)
+              </h4>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Current ledger snapshot for linked benefit plans only. Does not
+                include standalone services or retail products.
+              </p>
+            </div>
+            <ul className="mt-3 space-y-3">
+              {previewData.benefitAccounting.map((benefit) => (
+                <li
+                  key={`${benefit.lineId}-${benefit.name}`}
+                  className="rounded-lg border bg-muted/20 p-3"
+                >
+                  <p className="text-sm font-medium">{benefit.name}</p>
+                  <div className="mt-2 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                    <div>
+                      <p className="text-muted-foreground">Paid</p>
+                      <p className="mt-0.5 font-semibold">
+                        {formatCurrency(benefit.originalNetPaidPaise / 100)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Consumed</p>
+                      <p className="mt-0.5 font-semibold">
+                        {formatCurrency(benefit.lifetimeConsumedPaise / 100)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Prior / Pending</p>
+                      <p className="mt-0.5 font-semibold">
+                        {formatCurrency(
+                          (benefit.previouslySettledRefundsPaise +
+                            benefit.pendingRefundReservationsPaise) /
+                            100,
+                        )}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Remaining</p>
+                      <p className="mt-0.5 font-semibold text-primary">
+                        {formatCurrency(benefit.remainingRefundablePaise / 100)}
+                      </p>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+      {!previewData.benefitAccounting?.length &&
+        previewData.customerExplanation && (
+          <p className="rounded-lg border border-sky-500/30 bg-sky-500/5 p-3 text-sm leading-relaxed text-sky-950 dark:text-sky-100">
+            {previewData.customerExplanation}
+          </p>
+        )}
 
       {previewData.consequences.length > 0 && (
         <section

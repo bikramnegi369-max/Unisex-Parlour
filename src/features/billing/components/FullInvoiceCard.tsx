@@ -8,12 +8,18 @@ interface FullInvoiceCardProps {
   eligibleItems: RefundContextResponse["refundableItems"];
   refundableBalance: number;
   context: RefundContextResponse;
+  restockItems: Record<string, boolean>;
+  onToggleRestock: (lineId: string, checked: boolean) => void;
+  disabled?: boolean;
 }
 
 export function FullInvoiceCard({
   eligibleItems,
   refundableBalance,
   context,
+  restockItems,
+  onToggleRestock,
+  disabled = false,
 }: FullInvoiceCardProps) {
   const amountForAllItems = eligibleItems.reduce(
     (sum, item) => sum + item.maxRefundablePaise,
@@ -42,17 +48,36 @@ export function FullInvoiceCard({
           {eligibleItems.map((item) => (
             <li
               key={item.lineId}
-              className="flex items-center justify-between gap-4 px-3 py-2.5 text-sm"
+              className="space-y-2 px-3 py-2.5 text-sm"
             >
-              <span className="min-w-0">
-                <span className="block truncate font-medium">{item.name}</span>
-                <span className="text-xs capitalize text-muted-foreground">
-                  {item.lineType} · {item.remainingQuantity} remaining
+              <div className="flex items-center justify-between gap-4">
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{item.name}</span>
+                  <span className="text-xs capitalize text-muted-foreground">
+                    {item.lineType} · {item.remainingQuantity} remaining
+                  </span>
                 </span>
-              </span>
-              <span className="shrink-0 font-medium">
-                {formatCurrency(item.maxRefundablePaise / 100)}
-              </span>
+                <span className="shrink-0 font-medium">
+                  {formatCurrency(item.maxRefundablePaise / 100)}
+                </span>
+              </div>
+              {item.lineType === "product" && (
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(restockItems[item.lineId])}
+                    disabled={disabled}
+                    onChange={(event) =>
+                      onToggleRestock(item.lineId, event.target.checked)
+                    }
+                    className="h-3.5 w-3.5 rounded border-border accent-primary"
+                  />
+                  <span>
+                    Accept physical restock into branch inventory (only if
+                    returned unopened/sellable)
+                  </span>
+                </label>
+              )}
             </li>
           ))}
         </ul>

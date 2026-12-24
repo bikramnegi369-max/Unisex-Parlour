@@ -27,6 +27,8 @@ interface ScopeSectionProps {
   onScopeChange: (scope: RefundScope) => void;
   selectedItems: Record<string, number>;
   setSelectedItems: Dispatch<SetStateAction<Record<string, number>>>;
+  restockItems: Record<string, boolean>;
+  onToggleRestock: (lineId: string, checked: boolean) => void;
   customAmount: string;
   setCustomAmount: (value: string) => void;
   amountError?: string;
@@ -84,6 +86,8 @@ export function ScopeSection({
   onScopeChange,
   selectedItems,
   setSelectedItems,
+  restockItems,
+  onToggleRestock,
   customAmount,
   setCustomAmount,
   amountError,
@@ -199,6 +203,9 @@ export function ScopeSection({
           eligibleItems={eligibleItems}
           refundableBalance={refundableBalance}
           context={context}
+          restockItems={restockItems}
+          onToggleRestock={onToggleRestock}
+          disabled={disabled}
         />
       )}
 
@@ -207,6 +214,8 @@ export function ScopeSection({
           eligibleItems={eligibleItems}
           selectedItems={selectedItems}
           setSelectedItems={setSelectedItems}
+          restockItems={restockItems}
+          onToggleRestock={onToggleRestock}
           refundableBalance={refundableBalance}
           disabled={disabled}
         />

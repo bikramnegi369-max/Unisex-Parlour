@@ -114,6 +114,7 @@ function RefundDialogContent({
   const [step, setStep] = useState<RefundStep>("scope");
   const [scope, setScope] = useState<RefundScope>("full");
   const [selectedItems, setSelectedItems] = useState<Record<string, number>>({});
+  const [restockItems, setRestockItems] = useState<Record<string, boolean>>({});
   const [customAmount, setCustomAmount] = useState("");
   const [refundMethod, setRefundMethod] = useState<PaymentMethod>("cash");
   const [reason, setReason] = useState("");
@@ -170,19 +171,29 @@ function RefundDialogContent({
         ? eligibleItems.map((item) => ({
             lineId: item.lineId,
             quantity: item.remainingQuantity,
+            ...(item.lineType === "product"
+              ? { acceptPhysicalRestock: Boolean(restockItems[item.lineId]) }
+              : {}),
           }))
         : Object.entries(selectedItems)
             .filter(([, quantity]) => quantity > 0)
-            .map(([lineId, quantity]) => ({
-              lineId,
-              quantity: Math.trunc(quantity),
-            }));
+            .map(([lineId, quantity]) => {
+              const item = eligibleItems.find((entry) => entry.lineId === lineId);
+              return {
+                lineId,
+                quantity: Math.trunc(quantity),
+                ...(item?.lineType === "product"
+                  ? { acceptPhysicalRestock: Boolean(restockItems[lineId]) }
+                  : {}),
+              };
+            });
 
     return { refundMode: "item_linked", items, ...branch };
   }, [
     branchId,
     eligibleItems,
     requestedAmountPaise,
+    restockItems,
     scope,
     selectedItems,
   ]);
@@ -271,6 +282,11 @@ function RefundDialogContent({
   ) => {
     invalidatePreview();
     setSelectedItems(update);
+  };
+
+  const updateRestockItem = (lineId: string, checked: boolean) => {
+    invalidatePreview();
+    setRestockItems((current) => ({ ...current, [lineId]: checked }));
   };
 
   const updateCustomAmount = (value: string) => {
@@ -429,6 +445,7 @@ function RefundDialogContent({
     invalidatePreview();
     setScope(context?.reconciliationRequired ? "amount" : "full");
     setSelectedItems({});
+    setRestockItems({});
     setCustomAmount("");
     setReason("");
     setStep("scope");
@@ -453,9 +470,9 @@ function RefundDialogContent({
           : "Issue a refund"
       }
       maxWidth="3xl"
-      className="overflow-hidden"
+      className="flex max-h-[90vh] flex-col overflow-hidden overflow-y-hidden"
     >
-      <div className="-mx-6 -mb-6 flex max-h-[78vh] flex-col">
+      <div className="-mx-6 -mb-6 flex max-h-[calc(90vh-4.5rem)] min-h-0 flex-1 flex-col overflow-hidden">
         <div className="shrink-0 border-y bg-muted/20 px-6 py-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <ol
@@ -593,6 +610,8 @@ function RefundDialogContent({
                   onScopeChange={updateScope}
                   selectedItems={selectedItems}
                   setSelectedItems={updateSelectedItems}
+                  restockItems={restockItems}
+                  onToggleRestock={updateRestockItem}
                   customAmount={customAmount}
                   setCustomAmount={updateCustomAmount}
                   amountError={customAmountError}

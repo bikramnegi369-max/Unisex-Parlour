@@ -10,6 +10,8 @@ interface ItemSelectionCardProps {
   eligibleItems: RefundContextResponse["refundableItems"];
   selectedItems: Record<string, number>;
   setSelectedItems: Dispatch<SetStateAction<Record<string, number>>>;
+  restockItems: Record<string, boolean>;
+  onToggleRestock: (lineId: string, checked: boolean) => void;
   refundableBalance: number;
   disabled?: boolean;
 }
@@ -18,6 +20,8 @@ export function ItemSelectionCard({
   eligibleItems,
   selectedItems,
   setSelectedItems,
+  restockItems,
+  onToggleRestock,
   refundableBalance,
   disabled = false,
 }: ItemSelectionCardProps) {
@@ -89,44 +93,63 @@ export function ItemSelectionCard({
             return (
               <li
                 key={item.lineId}
-                className="flex items-center justify-between gap-4 rounded-lg border p-3"
+                className="space-y-2 rounded-lg border p-3"
               >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{item.name}</p>
-                  <p className="mt-1 text-xs capitalize text-muted-foreground">
-                    {item.lineType} · {item.remainingQuantity} remaining ·{" "}
-                    {formatCurrency(item.maxRefundablePaise / 100)} maximum
-                  </p>
+                <div className="flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{item.name}</p>
+                    <p className="mt-1 text-xs capitalize text-muted-foreground">
+                      {item.lineType} · {item.remainingQuantity} remaining ·{" "}
+                      {formatCurrency(item.maxRefundablePaise / 100)} maximum
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <label
+                      htmlFor={`refund-quantity-${item.lineId}`}
+                      className="sr-only"
+                    >
+                      Quantity to refund for {item.name}
+                    </label>
+                    <Input
+                      id={`refund-quantity-${item.lineId}`}
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={item.remainingQuantity}
+                      step={1}
+                      value={quantity}
+                      disabled={disabled}
+                      onChange={(event) =>
+                        updateQuantity(
+                          item.lineId,
+                          event.target.value,
+                          item.remainingQuantity,
+                        )
+                      }
+                      className="h-9 w-20 text-right"
+                    />
+                    <span className="w-24 text-right text-xs font-medium">
+                      {formatCurrency(selectedLineAmount / 100)}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-3">
-                  <label
-                    htmlFor={`refund-quantity-${item.lineId}`}
-                    className="sr-only"
-                  >
-                    Quantity to refund for {item.name}
+                {item.lineType === "product" && quantity > 0 && (
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(restockItems[item.lineId])}
+                      disabled={disabled}
+                      onChange={(event) =>
+                        onToggleRestock(item.lineId, event.target.checked)
+                      }
+                      className="h-3.5 w-3.5 rounded border-border accent-primary"
+                    />
+                    <span>
+                      Accept physical restock into branch inventory (only if
+                      returned unopened/sellable)
+                    </span>
                   </label>
-                  <Input
-                    id={`refund-quantity-${item.lineId}`}
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={item.remainingQuantity}
-                    step={1}
-                    value={quantity}
-                    disabled={disabled}
-                    onChange={(event) =>
-                      updateQuantity(
-                        item.lineId,
-                        event.target.value,
-                        item.remainingQuantity,
-                      )
-                    }
-                    className="h-9 w-20 text-right"
-                  />
-                  <span className="w-24 text-right text-xs font-medium">
-                    {formatCurrency(selectedLineAmount / 100)}
-                  </span>
-                </div>
+                )}
               </li>
             );
           })}
