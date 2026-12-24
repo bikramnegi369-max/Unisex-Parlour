@@ -167,12 +167,12 @@ function renderStructuredValue(value: unknown, key: string): React.ReactNode {
         {entries.map(([k, v]) => (
           <div
             key={k}
-            className="flex items-center justify-between gap-2 rounded-lg bg-muted/40 border border-border/50 px-2.5 py-1.5"
+            className="flex flex-col sm:flex-row sm:items-start justify-between gap-1 sm:gap-2 rounded-lg bg-muted/40 border border-border/50 px-2.5 py-1.5 min-w-0 overflow-hidden"
           >
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-[11px] text-muted-foreground shrink-0">
               {humanizeKey(k)}
             </span>
-            <span className="text-[11px] font-semibold text-foreground whitespace-nowrap">
+            <span className="text-[11px] font-semibold text-foreground break-all min-w-0 sm:text-right">
               {formatReadableValue(v, k)}
             </span>
           </div>

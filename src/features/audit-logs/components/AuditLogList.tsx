@@ -248,7 +248,7 @@ export function AuditLogList() {
         <div className="space-y-4">
           <AuditLogTable
             logs={logs}
-            isLoading={isLoading}
+            isLoading={isLoading || isFetching}
             onViewDetails={(log) => setSelectedLog(log)}
             getBranchName={(id?: string) => (id ? getBranchName(id) : "—")}
             isAllBranches={isAllBranchesSelected}
