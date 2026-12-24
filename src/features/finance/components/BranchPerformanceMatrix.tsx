@@ -13,11 +13,11 @@ import { ErrorState } from "@/components/ui/error-state";
 import {
   Building2,
   Calendar,
-  RotateCcw,
   AlertTriangle,
   CheckCircle2,
   Filter,
 } from "lucide-react";
+import { RefreshButton } from "./RefreshButton";
 
 export default function BranchPerformanceMatrix() {
   const { selectBranch, isAllBranchesSelected, currentBranch } =
@@ -175,15 +175,11 @@ export default function BranchPerformanceMatrix() {
                 : currentBranch?.name}
             </strong>
           </span>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => refetch()}
-            className="h-8 text-xs"
-          >
-            <RotateCcw className="h-3.5 w-3.5 mr-1" />
-            Refresh
-          </Button>
+          <RefreshButton
+            onRefresh={() => refetch()}
+            successMessage="Branch performance refreshed"
+            errorMessage="Failed to refresh branch performance"
+          />
         </div>
       </div>
 

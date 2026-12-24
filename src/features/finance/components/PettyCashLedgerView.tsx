@@ -14,9 +14,9 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Plus,
-  RotateCcw,
   Building2,
 } from "lucide-react";
+import { RefreshButton } from "./RefreshButton";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { hasPermission } from "@/lib/permissions";
 
@@ -68,18 +68,12 @@ export default function PettyCashLedgerView() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              refetchBalance();
-              refetchTx();
-            }}
+          <RefreshButton
+            onRefresh={() => Promise.all([refetchBalance(), refetchTx()])}
+            successMessage="Petty cash ledger refreshed"
+            errorMessage="Failed to refresh petty cash ledger"
             className="text-xs h-9"
-          >
-            <RotateCcw className="h-3.5 w-3.5 mr-1" />
-            Refresh
-          </Button>
+          />
 
           {canCreate && (
             <Button

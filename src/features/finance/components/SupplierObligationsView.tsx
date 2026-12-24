@@ -73,26 +73,18 @@ export default function SupplierObligationsView() {
         </div>
       </div>
 
-      {/* Accounting Discrepancy & Double-Counting Safeguard Notice */}
+      {/* Plain-Language Double-Counting Notice */}
       <div className="bg-primary/5 border border-primary/20 rounded-2xl p-4 text-xs text-foreground flex items-start gap-3">
         <Info className="h-5 w-5 text-primary shrink-0 mt-0.5" />
         <div className="space-y-1">
           <span className="font-bold text-foreground">
-            Procurement Double-Counting Safeguard
+            How Supplier Bills Affect Your Profit
           </span>
           <p className="text-muted-foreground text-xs leading-relaxed">
-            In our P&amp;L and Operating Profit calculations, inventory
-            purchases (
-            <code className="font-mono text-primary">
-              sourceType: &quot;procurement_invoice&quot;
-            </code>{" "}
-            for stock/supplies) are strictly excluded from Operating Expense
-            overhead. They are tracked here as{" "}
-            <strong>Accounts Payable liabilities</strong> until cash settlement
-            via <code className="font-mono text-primary">SupplierPayment</code>,
-            preventing double counting of inventory assets as operating costs.
-            Legitimate non-stock procurement operational expenses (cleaning,
-            plumbing, salon repairs) remain correctly recognized in Operating
+            Stock and supply purchases from vendors are tracked here as unpaid
+            bills—not counted as day-to-day operating expenses—so they aren&apos;t
+            counted twice in your profit report. Everyday non-stock costs like
+            cleaning, plumbing, or salon repairs still show up under Operating
             Expenses.
           </p>
         </div>
@@ -169,9 +161,8 @@ export default function SupplierObligationsView() {
 
           <div className="space-y-3 text-xs text-muted-foreground">
             <p>
-              When supplier invoices are settled, the payments are recorded as{" "}
-              <code className="font-mono text-foreground">SupplierPayment</code>{" "}
-              records.
+              When supplier bills are paid, those payments are logged as
+              supplier payment records.
             </p>
             <p>
               These records immediately surface in the{" "}

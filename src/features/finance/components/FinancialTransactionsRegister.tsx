@@ -17,10 +17,10 @@ import {
   ArrowLeftRight,
   Search,
   Calendar,
-  RotateCcw,
   Eye,
   FileText,
 } from "lucide-react";
+import { RefreshButton } from "./RefreshButton";
 import { useDebounce } from "@/hooks/useDebounce";
 
 export default function FinancialTransactionsRegister() {
@@ -107,15 +107,11 @@ export default function FinancialTransactionsRegister() {
               />
             </div>
 
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => refetch()}
-              className="h-8 text-xs"
-            >
-              <RotateCcw className="h-3.5 w-3.5 mr-1" />
-              Refresh
-            </Button>
+            <RefreshButton
+              onRefresh={() => refetch()}
+              successMessage="Transactions register refreshed"
+              errorMessage="Failed to refresh transactions"
+            />
           </div>
         </div>
 

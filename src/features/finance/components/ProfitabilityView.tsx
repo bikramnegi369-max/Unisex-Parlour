@@ -5,6 +5,7 @@ import { useOperatingProfit } from "../hooks";
 import { formatCurrency } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import BranchPerformanceMatrix from "./BranchPerformanceMatrix";
+import { getPlainCostCoverageNotice } from "../utils/costCoverageCopy";
 import {
   TrendingUp,
   Calendar,
@@ -88,19 +89,24 @@ export default function ProfitabilityView() {
         </div>
       </div>
 
-      {/* Mandatory Accounting Disclosure Notice */}
-      <div className="bg-amber-500/10 border border-amber-500/25 rounded-2xl p-4 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3">
-        <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-        <div className="space-y-1">
-          <span className="font-bold">
-            Statement of Operating Results (After Stock Consumption / COGS)
-          </span>
-          <p className="text-muted-foreground text-xs leading-relaxed">
-            {report?.costCoverageNotice ||
-              "Operating Result reflects Net Invoiced Revenue minus Stock Consumption (COGS), Approved Operating Expenses, and Finalized Gross Payroll."}
-          </p>
-        </div>
-      </div>
+      {/* Plain-Language Product Cost Coverage Notice */}
+      {(() => {
+        const notice = getPlainCostCoverageNotice(report);
+        return (
+          <div className="bg-amber-500/10 border border-amber-500/25 rounded-2xl p-4 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3">
+            <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <span className="font-bold">
+                {notice?.title || "Profit Summary (After Product Costs)"}
+              </span>
+              <p className="text-muted-foreground text-xs leading-relaxed">
+                {notice?.description ||
+                  "Your operating profit equals Net Revenue minus product costs, approved operating expenses, and finalized staff payroll."}
+              </p>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* KPI Headline Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

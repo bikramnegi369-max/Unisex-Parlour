@@ -95,6 +95,15 @@ export interface OperatingProfitReport {
     timezone: string;
   };
   costCoverageNotice?: string;
+  isCogsFullyValued?: boolean;
+  inventoryCost?: {
+    cogs: number;
+    cogsPaise: number;
+    valuedConsumptionUnits: number;
+    unvaluedConsumptionUnits: number;
+    unvaluedMovementsCount: number;
+    isFullyValued: boolean;
+  };
   grossRevenue: number;
   refunds: number;
   netRevenue: number;

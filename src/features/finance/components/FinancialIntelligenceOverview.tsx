@@ -5,7 +5,8 @@ import { useOperatingProfit } from "../hooks";
 import { formatCurrency } from "@/lib/formatters";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { RefreshButton } from "./RefreshButton";
+import { getPlainCostCoverageNotice } from "../utils/costCoverageCopy";
 import {
   CircleDollarSign,
   ArrowDownRight,
@@ -88,29 +89,31 @@ export default function FinancialIntelligenceOverview() {
                 : currentBranch?.name}
             </strong>
           </span>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => refetch()}
-            className="text-xs h-8"
-          >
-            Refresh Intel
-          </Button>
+          <RefreshButton
+            onRefresh={() => refetch()}
+            label="Refresh Intel"
+            successMessage="Financial overview refreshed"
+            errorMessage="Failed to refresh financial overview"
+          />
         </div>
       </div>
 
-      {/* Mandatory Accounting Cost Coverage Disclosure */}
-      {report?.costCoverageNotice && (
-        <div className="bg-amber-500/10 border border-amber-500/25 rounded-2xl p-4 flex items-start gap-3 text-xs text-amber-900 dark:text-amber-200">
-          <Info className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-          <div className="space-y-0.5">
-            <span className="font-bold">Accounting Disclosure: Cost Coverage Limitation</span>
-            <p className="text-amber-800 dark:text-amber-300">
-              {report.costCoverageNotice}
-            </p>
+      {/* Plain-Language Product Cost Coverage Notice */}
+      {(() => {
+        const notice = getPlainCostCoverageNotice(report);
+        if (!notice) return null;
+        return (
+          <div className="bg-amber-500/10 border border-amber-500/25 rounded-2xl p-4 flex items-start gap-3 text-xs text-amber-900 dark:text-amber-200">
+            <Info className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <span className="font-bold">{notice.title}</span>
+              <p className="text-amber-800 dark:text-amber-300">
+                {notice.description}
+              </p>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Primary Financial Intelligence Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

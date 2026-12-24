@@ -5,16 +5,15 @@ import { useOperatingProfit } from "../hooks";
 import { formatCurrency } from "@/lib/formatters";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/error-state";
+import { RefreshButton } from "./RefreshButton";
 import {
   CreditCard,
   Banknote,
   Smartphone,
   Layers,
   Calendar,
-  RotateCcw,
   Sparkles,
   Info,
 } from "lucide-react";
@@ -104,10 +103,11 @@ export default function RevenueCollectionsView() {
                 : currentBranch?.name}
             </strong>
           </span>
-          <Button variant="ghost" size="sm" onClick={() => refetch()} className="h-8 text-xs">
-            <RotateCcw className="h-3.5 w-3.5 mr-1" />
-            Refresh
-          </Button>
+          <RefreshButton
+            onRefresh={() => refetch()}
+            successMessage="Revenue & collections refreshed"
+            errorMessage="Failed to refresh revenue data"
+          />
         </div>
       </div>
 
@@ -147,13 +147,13 @@ export default function RevenueCollectionsView() {
 
         <div className="p-5 rounded-2xl bg-card border border-border shadow-xs space-y-1">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-            Actual Cash Collected
+            Total Collected (All Methods)
           </span>
           <div className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
             {formatCurrency(collections.totalCollected)}
           </div>
           <span className="text-xs text-muted-foreground">
-            Net Collections: {formatCurrency(collections.netCollections)}
+            After refunds: {formatCurrency(collections.netCollections)}
           </span>
         </div>
       </div>
