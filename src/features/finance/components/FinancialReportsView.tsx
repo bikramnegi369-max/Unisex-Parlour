@@ -7,6 +7,7 @@ import { hasPermission } from "@/lib/permissions";
 import { ReportQueryParams } from "../types/finance.types";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
+import { RefreshButton } from "./RefreshButton";
 import {
   FileSpreadsheet,
   Download,
@@ -44,7 +45,13 @@ export default function FinancialReportsView() {
 
   const { user } = useAuth();
   const canExportReports = hasPermission(user, "finance.reports.export");
-  const { data: reportData, isLoading, isError } = useFinancialReports(queryParams);
+  const {
+    data: reportData,
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+  } = useFinancialReports(queryParams);
   const { mutate: exportCsv, isPending: isExporting } = useExportFinancialReport();
 
   const handleExport = () => {
@@ -127,6 +134,12 @@ export default function FinancialReportsView() {
           </div>
 
           <div className="flex items-center gap-2">
+            <RefreshButton
+              onRefresh={() => refetch()}
+              isFetching={isFetching}
+              successMessage="Financial report refreshed"
+              errorMessage="Failed to refresh financial report. Please try again."
+            />
             {canExportReports && (
               <Button
                 onClick={handleExport}

@@ -7,6 +7,7 @@ import { useAuth } from "@/features/auth/hooks/useAuth";
 import { hasPermission } from "@/lib/permissions";
 import { formatCurrency } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
+import { RefreshButton, FinanceShimmerBar } from "./RefreshButton";
 import Link from "next/link";
 import {
   Truck,
@@ -21,9 +22,21 @@ import {
 export default function SupplierObligationsView() {
   const { user } = useAuth();
   const canViewProcurement = hasPermission(user, "procurement.orders.view");
-  const { data: alerts, isLoading: alertsLoading } = useFinancialAlerts();
-  const { data: procurementOverview, isLoading: procurementLoading } =
-    useProcurementOverview(undefined, canViewProcurement);
+  const {
+    data: alerts,
+    isLoading: alertsLoading,
+    isFetching: alertsFetching,
+    refetch: refetchAlerts,
+  } = useFinancialAlerts();
+  const {
+    data: procurementOverview,
+    isLoading: procurementLoading,
+    isFetching: procurementFetching,
+    refetch: refetchProcurement,
+  } = useProcurementOverview(undefined, canViewProcurement);
+  const isFetching = alertsFetching || procurementFetching;
+  const isBackgroundRefreshing =
+    isFetching && !alertsLoading && !procurementLoading;
 
   const supplierPayables =
     alerts?.outstandingSupplierInvoices?.totalUnpaidAmount ??
@@ -35,7 +48,8 @@ export default function SupplierObligationsView() {
     0;
 
   return (
-    <div className="space-y-6">
+    <div className="relative space-y-6" aria-busy={isFetching}>
+      <FinanceShimmerBar active={isBackgroundRefreshing} />
       {/* Header Overview Card */}
       <div className="p-5 rounded-2xl bg-card border border-border shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
@@ -58,7 +72,19 @@ export default function SupplierObligationsView() {
           </p>
         </div>
 
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
+          <RefreshButton
+            onRefresh={() =>
+              Promise.all(
+                canViewProcurement
+                  ? [refetchAlerts(), refetchProcurement()]
+                  : [refetchAlerts()],
+              )
+            }
+            isFetching={isFetching}
+            successMessage="Supplier obligations refreshed"
+            errorMessage="Failed to refresh supplier obligations. Please try again."
+          />
           {supplierPayables === 0 ? (
             <div className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-semibold bg-emerald-500/10 px-3.5 py-2 rounded-xl">
               <ShieldCheck className="h-4 w-4" />
@@ -82,10 +108,10 @@ export default function SupplierObligationsView() {
           </span>
           <p className="text-muted-foreground text-xs leading-relaxed">
             Stock and supply purchases from vendors are tracked here as unpaid
-            bills—not counted as day-to-day operating expenses—so they aren&apos;t
-            counted twice in your profit report. Everyday non-stock costs like
-            cleaning, plumbing, or salon repairs still show up under Operating
-            Expenses.
+            bills—not counted as day-to-day operating expenses—so they
+            aren&apos;t counted twice in your profit report. Everyday non-stock
+            costs like cleaning, plumbing, or salon repairs still show up under
+            Operating Expenses.
           </p>
         </div>
       </div>

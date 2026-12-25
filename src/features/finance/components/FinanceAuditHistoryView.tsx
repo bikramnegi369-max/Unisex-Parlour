@@ -5,6 +5,7 @@ import { useFinanceAuditHistory } from "../hooks";
 import { FinanceAuditItem } from "../types/finance.types";
 import { formatCurrency, formatDateTime } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
+import { RefreshButton } from "./RefreshButton";
 import { Pagination } from "@/components/ui/pagination";
 import { ErrorState } from "@/components/ui/error-state";
 import { Dialog } from "@/components/ui/dialog";
@@ -27,7 +28,7 @@ export default function FinanceAuditHistoryView() {
 
   const [inspectItem, setInspectItem] = useState<FinanceAuditItem | null>(null);
 
-  const { data, isLoading, isError, refetch } = useFinanceAuditHistory({
+  const { data, isLoading, isFetching, isError, refetch } = useFinanceAuditHistory({
     page,
     limit,
     entityType: entityType || undefined,
@@ -115,6 +116,12 @@ export default function FinanceAuditHistoryView() {
           </div>
 
           <div className="flex items-center gap-2">
+            <RefreshButton
+              onRefresh={() => refetch()}
+              isFetching={isFetching}
+              successMessage="Audit history refreshed"
+              errorMessage="Failed to refresh audit history. Please try again."
+            />
             <span className="text-xs bg-muted px-2.5 py-1 rounded-full text-muted-foreground font-mono">
               Auditor Grade
             </span>

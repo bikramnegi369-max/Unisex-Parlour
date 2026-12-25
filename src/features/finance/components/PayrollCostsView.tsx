@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useOperatingProfit, useFinancialAlerts } from "../hooks";
 import { formatCurrency } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
+import { RefreshButton, FinanceShimmerBar } from "./RefreshButton";
 import Link from "next/link";
 import {
   Users,
@@ -25,11 +26,20 @@ export default function PayrollCostsView() {
   const [startDate, setStartDate] = useState(defaultStartDate);
   const [endDate, setEndDate] = useState(defaultEndDate);
 
-  const { data: profitData, isLoading: profitLoading } = useOperatingProfit(
-    startDate,
-    endDate
-  );
-  const { data: alertsData, isLoading: alertsLoading } = useFinancialAlerts();
+  const {
+    data: profitData,
+    isLoading: profitLoading,
+    isFetching: profitFetching,
+    refetch: refetchProfit,
+  } = useOperatingProfit(startDate, endDate);
+  const {
+    data: alertsData,
+    isLoading: alertsLoading,
+    isFetching: alertsFetching,
+    refetch: refetchAlerts,
+  } = useFinancialAlerts();
+  const isFetching = profitFetching || alertsFetching;
+  const isBackgroundRefreshing = isFetching && !profitLoading && !alertsLoading;
 
   const workforce = profitData?.workforceCosts;
   const recognizedGrossPayroll = workforce?.finalizedGrossPayroll || 0;
@@ -80,8 +90,17 @@ export default function PayrollCostsView() {
           >
             Reset MTD
           </Button>
+          <RefreshButton
+            onRefresh={() => Promise.all([refetchProfit(), refetchAlerts()])}
+            isFetching={isFetching}
+            successMessage="Payroll costs refreshed"
+            errorMessage="Failed to refresh payroll costs. Please try again."
+          />
         </div>
       </div>
+
+      <div className="relative space-y-6" aria-busy={isFetching}>
+        <FinanceShimmerBar active={isBackgroundRefreshing} />
 
       {/* Accounting Discrepancy & Disclosure Notice */}
       <div className="bg-primary/5 border border-primary/20 rounded-2xl p-4 text-xs text-foreground flex items-start gap-3">
@@ -249,6 +268,7 @@ export default function PayrollCostsView() {
             </tbody>
           </table>
         </div>
+      </div>
       </div>
     </div>
   );

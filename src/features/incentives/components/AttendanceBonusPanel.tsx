@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { SyncButton } from "@/components/ui/sync-button";
 import { incentivesApi } from "../api/incentives.api";
 import type {
   AttendanceIncentiveEvaluation,
@@ -83,15 +84,31 @@ export const AttendanceBonusPanel: React.FC<AttendanceBonusPanelProps> = ({
   const canCompute = Boolean(hasBranch && staffId && schemeId && monthYear);
   const blocked = Boolean(evaluation?.blockReasons.length);
 
+  const handleRefreshSchemes = async () => {
+    const result = await refetchSchemes();
+    if (result.isError) {
+      toast.error("Failed to refresh attendance schemes. Please try again.");
+    } else {
+      toast.success("Attendance schemes refreshed");
+    }
+  };
+
   if (!canApprove) return null;
 
   return (
     <Card className="shadow-none border border-border">
-      <CardHeader className="pb-2">
+      <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2">
         <CardTitle className="flex items-center gap-2 text-sm">
           <CalendarCheck className="h-4 w-4 text-primary" />
           Biometric Attendance Incentives
         </CardTitle>
+        {hasBranch && (
+          <SyncButton
+            isSyncing={isSchemesFetching}
+            onSync={handleRefreshSchemes}
+            label="Refresh Schemes"
+          />
+        )}
       </CardHeader>
       <CardContent className="space-y-4">
         {!hasBranch ? (

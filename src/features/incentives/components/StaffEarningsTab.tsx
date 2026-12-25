@@ -2,11 +2,13 @@
 
 import React, { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
+import { SyncButton } from "@/components/ui/sync-button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Users, Search, ExternalLink, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
 import Link from "next/link";
 import { incentivesApi } from "../api/incentives.api";
 import {
@@ -62,6 +64,7 @@ export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({
   const {
     data: ledgerData,
     isLoading,
+    isFetching: isFetchingLedger,
     error,
     refetch,
   } = useQuery({
@@ -79,6 +82,7 @@ export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({
   const {
     data: recoveryData,
     isLoading: isLoadingRecovery,
+    isFetching: isFetchingRecovery,
     error: recoveryError,
     refetch: refetchRecovery,
   } = useQuery({
@@ -92,7 +96,24 @@ export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({
   const entries = ledgerData ?? EMPTY_LEDGER_ENTRIES;
   const obligations = recoveryData ?? EMPTY_RECOVERY_OBLIGATIONS;
   const isLoadingMetrics = isLoading || isLoadingRecovery;
+  const isRefreshingMetrics = isFetchingLedger || isFetchingRecovery;
   const metricsError = error || recoveryError;
+
+  const handleRefresh = async () => {
+    const [ledgerRes, recoveryRes] = await Promise.allSettled([
+      refetch(),
+      refetchRecovery(),
+    ]);
+    const ledgerFailed =
+      ledgerRes.status === "rejected" || ledgerRes.value.isError;
+    const recoveryFailed =
+      recoveryRes.status === "rejected" || recoveryRes.value.isError;
+    if (ledgerFailed || recoveryFailed) {
+      toast.error("Failed to refresh employee earnings. Please try again.");
+    } else {
+      toast.success("Employee earnings refreshed");
+    }
+  };
 
   const formatRupees = (paise: number) => {
     return new Intl.NumberFormat("en-IN", {
@@ -191,24 +212,74 @@ export const StaffEarningsTab: React.FC<StaffEarningsTabProps> = ({
           </div>
         </div>
 
-        <div className="text-xs text-muted-foreground flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-          <span>
-            {currentBranch?.name || "Selected organization scope"} · Commission
-            position is accrued less outstanding clawbacks; it is not proof of
-            payroll payment.
-          </span>
+        <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+          <div className="text-xs text-muted-foreground flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span>
+              {currentBranch?.name || "Selected organization scope"} ·
+              Commission position is accrued less outstanding clawbacks; it is
+              not proof of payroll payment.
+            </span>
+          </div>
+          <SyncButton
+            isSyncing={isRefreshingMetrics}
+            onSync={handleRefresh}
+            className="h-9 shrink-0"
+          />
         </div>
       </div>
 
       {/* Staff Grid / Table */}
-      {isLoadingMetrics ? (
-        <Card className="rounded-2xl border-border p-12 text-center shadow-2xs">
-          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-sm font-medium text-muted-foreground">
-            Calculating team performance & earnings...
-          </p>
-        </Card>
+      {isLoadingMetrics || isRefreshingMetrics ? (
+        <div className="border border-border rounded-2xl bg-card overflow-hidden shadow-2xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr className="bg-muted/50 border-b border-border text-muted-foreground font-semibold uppercase tracking-wider text-[11px]">
+                  <th className="py-3.5 px-4">Team Member</th>
+                  <th className="py-3.5 px-4 text-right">
+                    Accrued & Confirmed
+                  </th>
+                  <th className="py-3.5 px-4 text-right">
+                    Pending Service Completion
+                  </th>
+                  <th className="py-3.5 px-4 text-right">
+                    Outstanding Clawback
+                  </th>
+                  <th className="py-3.5 px-4 text-right">
+                    Net Commission Position
+                  </th>
+                  <th className="py-3.5 px-4 text-center">Profile Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={i}>
+                    <td className="py-3.5 px-4">
+                      <Skeleton className="h-4 w-36 mb-1.5" />
+                      <Skeleton className="h-3 w-24" />
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <Skeleton className="h-4 w-20 ml-auto" />
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <Skeleton className="h-4 w-16 ml-auto" />
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <Skeleton className="h-4 w-16 ml-auto" />
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <Skeleton className="h-4 w-20 ml-auto" />
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <Skeleton className="h-7 w-24 mx-auto rounded-lg" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       ) : metricsError ? (
         <ErrorState
           title="Failed to load employee earnings"

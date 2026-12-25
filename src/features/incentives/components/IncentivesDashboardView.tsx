@@ -28,6 +28,8 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { SyncButton } from "@/components/ui/sync-button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { incentivesApi } from "../api/incentives.api";
 import { SchemeStatusBadge } from "./SchemeStatusBadge";
 import { SchemeBuilderDialog } from "./SchemeBuilderDialog";
@@ -391,6 +393,48 @@ export const IncentivesDashboardView: React.FC = () => {
     }).format((paise || 0) / 100);
   };
 
+  const handleRefreshSummary = async () => {
+    const result = await refetchSummary();
+    if (result.isError) {
+      toast.error(
+        getIncentiveErrorMessage(
+          result.error,
+          "Failed to refresh incentives summary.",
+        ),
+      );
+    } else {
+      toast.success("Incentives summary refreshed");
+    }
+  };
+
+  const handleRefreshSchemes = async () => {
+    const result = await refetchSchemes();
+    if (result.isError) {
+      toast.error(
+        getIncentiveErrorMessage(
+          result.error,
+          "Failed to refresh incentive plans.",
+        ),
+      );
+    } else {
+      toast.success("Incentive plans refreshed");
+    }
+  };
+
+  const handleRefreshAssignments = async () => {
+    const result = await refetchAssignments();
+    if (result.isError) {
+      toast.error(
+        getIncentiveErrorMessage(
+          result.error,
+          "Failed to refresh plan assignments.",
+        ),
+      );
+    } else {
+      toast.success("Plan assignments refreshed");
+    }
+  };
+
   return (
     <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
       {/* Header */}
@@ -400,6 +444,12 @@ export const IncentivesDashboardView: React.FC = () => {
         icon={TrendingUp}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <SyncButton
+              isSyncing={isSummaryFetching}
+              onSync={handleRefreshSummary}
+              className="h-9"
+              label="Refresh Summary"
+            />
             <Button
               variant="outline"
               size="sm"
@@ -466,11 +516,15 @@ export const IncentivesDashboardView: React.FC = () => {
             <DollarSign className="w-4 h-4 text-emerald-600" />
           </CardHeader>
           <CardContent className="px-4 pb-3">
-            <div className="text-2xl font-bold text-foreground">
-              {isSummaryLoading || isSummaryError
-                ? "—"
-                : formatRupees(summaryMetrics?.netAccruedPaise || 0)}
-            </div>
+            {isSummaryLoading || isSummaryFetching ? (
+              <Skeleton className="h-8 w-28 my-0.5" />
+            ) : (
+              <div className="text-2xl font-bold text-foreground">
+                {isSummaryError
+                  ? "—"
+                  : formatRupees(summaryMetrics?.netAccruedPaise || 0)}
+              </div>
+            )}
             <p className="text-[11px] text-muted-foreground mt-0.5">
               Accruals minus returns & clawbacks
             </p>
@@ -486,11 +540,15 @@ export const IncentivesDashboardView: React.FC = () => {
             <AlertTriangle className="w-4 h-4 text-amber-500" />
           </CardHeader>
           <CardContent className="px-4 pb-3">
-            <div className="text-2xl font-bold text-amber-600">
-              {isSummaryLoading || isSummaryError
-                ? "—"
-                : summaryMetrics?.pendingFulfillmentCount || 0}
-            </div>
+            {isSummaryLoading || isSummaryFetching ? (
+              <Skeleton className="h-8 w-16 my-0.5" />
+            ) : (
+              <div className="text-2xl font-bold text-amber-600">
+                {isSummaryError
+                  ? "—"
+                  : summaryMetrics?.pendingFulfillmentCount || 0}
+              </div>
+            )}
             <p className="text-[11px] text-muted-foreground mt-0.5">
               Settled invoices awaiting service completion
             </p>
@@ -506,11 +564,15 @@ export const IncentivesDashboardView: React.FC = () => {
             <RotateCcw className="w-4 h-4 text-red-500" />
           </CardHeader>
           <CardContent className="px-4 pb-3">
-            <div className="text-2xl font-bold text-red-600">
-              {isSummaryLoading || isSummaryError
-                ? "—"
-                : formatRupees(summaryMetrics?.outstandingRecoveryPaise || 0)}
-            </div>
+            {isSummaryLoading || isSummaryFetching ? (
+              <Skeleton className="h-8 w-24 my-0.5" />
+            ) : (
+              <div className="text-2xl font-bold text-red-600">
+                {isSummaryError
+                  ? "—"
+                  : formatRupees(summaryMetrics?.outstandingRecoveryPaise || 0)}
+              </div>
+            )}
             <p className="text-[11px] text-muted-foreground mt-0.5">
               Clawbacks pending recovery in future payouts
             </p>
@@ -526,20 +588,24 @@ export const IncentivesDashboardView: React.FC = () => {
             <Layers className="w-4 h-4 text-blue-500" />
           </CardHeader>
           <CardContent className="px-4 pb-3">
-            <div className="text-2xl font-bold text-foreground">
-              {isSummaryLoading || isSummaryError
-                ? "—"
-                : summaryMetrics?.schemes?.active || 0}{" "}
-              <span className="text-xs font-normal text-muted-foreground">
-                {isSummaryLoading || isSummaryError
-                  ? ""
-                  : `active / ${(summaryMetrics?.schemes?.draft || 0) + (summaryMetrics?.schemes?.active || 0) + (summaryMetrics?.schemes?.paused || 0)} total`}
-              </span>
-            </div>
+            {isSummaryLoading || isSummaryFetching ? (
+              <Skeleton className="h-8 w-24 my-0.5" />
+            ) : (
+              <div className="text-2xl font-bold text-foreground">
+                {isSummaryError ? "—" : summaryMetrics?.schemes?.active || 0}{" "}
+                <span className="text-xs font-normal text-muted-foreground">
+                  {isSummaryError
+                    ? ""
+                    : `active / ${(summaryMetrics?.schemes?.draft || 0) + (summaryMetrics?.schemes?.active || 0) + (summaryMetrics?.schemes?.paused || 0)} total`}
+                </span>
+              </div>
+            )}
             <p className="text-[11px] text-muted-foreground mt-0.5">
-              {isSummaryLoading || isSummaryError
-                ? "Scheme summary unavailable"
-                : `${summaryMetrics?.schemes?.draft || 0} draft • ${summaryMetrics?.schemes?.paused || 0} paused`}
+              {isSummaryLoading || isSummaryFetching
+                ? "Refreshing summary..."
+                : isSummaryError
+                  ? "Scheme summary unavailable"
+                  : `${summaryMetrics?.schemes?.draft || 0} draft • ${summaryMetrics?.schemes?.paused || 0} paused`}
             </p>
           </CardContent>
         </Card>
@@ -616,6 +682,12 @@ export const IncentivesDashboardView: React.FC = () => {
                   <option value="HYBRID">Hybrid</option>
                 </Select>
               </div>
+
+              <SyncButton
+                isSyncing={isSchemesFetching}
+                onSync={handleRefreshSchemes}
+                className="h-9 shrink-0"
+              />
             </div>
           </div>
 
@@ -669,6 +741,28 @@ export const IncentivesDashboardView: React.FC = () => {
                         Loading incentive schemes...
                       </td>
                     </tr>
+                  ) : isSchemesLoading || isSchemesFetching ? (
+                    Array.from({ length: 5 }).map((_, i) => (
+                      <tr key={i}>
+                        <td className="py-3 px-4">
+                          <Skeleton className="h-4 w-36 mb-1" />
+                          <Skeleton className="h-3 w-20" />
+                        </td>
+                        <td className="py-3 px-4">
+                          <Skeleton className="h-4 w-28 mb-1" />
+                          <Skeleton className="h-3 w-24" />
+                        </td>
+                        <td className="py-3 px-4">
+                          <Skeleton className="h-4 w-24" />
+                        </td>
+                        <td className="py-3 px-4">
+                          <Skeleton className="h-5 w-16 rounded-full" />
+                        </td>
+                        <td className="py-3 px-4">
+                          <Skeleton className="h-8 w-16 ml-auto rounded-md" />
+                        </td>
+                      </tr>
+                    ))
                   ) : schemes.length === 0 ? (
                     <tr>
                       <td
@@ -794,6 +888,22 @@ export const IncentivesDashboardView: React.FC = () => {
                 <Plus className="w-3.5 h-3.5" /> Assign Scheme
               </Button>
             )}
+            <div className="flex items-center gap-2 shrink-0 ml-4">
+              <SyncButton
+                isSyncing={isAssignmentsFetching}
+                onSync={handleRefreshAssignments}
+                className="h-8"
+              />
+              {canManage && (
+                <Button
+                  size="sm"
+                  onClick={() => setIsAssignmentOpen(true)}
+                  className="h-8 gap-1 text-xs shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Assign Scheme
+                </Button>
+              )}
+            </div>
           </div>
 
           <div className="border rounded-xl bg-card overflow-hidden shadow-none">
@@ -846,6 +956,30 @@ export const IncentivesDashboardView: React.FC = () => {
                         Loading scope assignments...
                       </td>
                     </tr>
+                  ) : isAssignmentsLoading || isAssignmentsFetching ? (
+                    Array.from({ length: 5 }).map((_, i) => (
+                      <tr key={i}>
+                        <td className="py-3 px-4">
+                          <Skeleton className="h-4 w-32 mb-1" />
+                          <Skeleton className="h-3 w-20" />
+                        </td>
+                        <td className="py-3 px-4">
+                          <Skeleton className="h-5 w-16 rounded-full" />
+                        </td>
+                        <td className="py-3 px-4">
+                          <Skeleton className="h-4 w-28" />
+                        </td>
+                        <td className="py-3 px-4">
+                          <Skeleton className="h-4 w-32" />
+                        </td>
+                        <td className="py-3 px-4">
+                          <Skeleton className="h-4 w-8" />
+                        </td>
+                        <td className="py-3 px-4">
+                          <Skeleton className="h-5 w-16 rounded-full" />
+                        </td>
+                      </tr>
+                    ))
                   ) : (assignmentsData?.data || []).length === 0 ? (
                     <tr>
                       <td

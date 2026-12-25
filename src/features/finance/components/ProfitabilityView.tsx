@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useOperatingProfit } from "../hooks";
 import { formatCurrency } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
+import { RefreshButton, FinanceShimmerBar } from "./RefreshButton";
 import BranchPerformanceMatrix from "./BranchPerformanceMatrix";
 import { getPlainCostCoverageNotice } from "../utils/costCoverageCopy";
 import {
@@ -28,7 +29,13 @@ export default function ProfitabilityView() {
   const [startDate, setStartDate] = useState(defaultStartDate);
   const [endDate, setEndDate] = useState(defaultEndDate);
 
-  const { data: report, isLoading } = useOperatingProfit(startDate, endDate);
+  const {
+    data: report,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useOperatingProfit(startDate, endDate);
+  const isBackgroundRefreshing = isFetching && !isLoading;
 
   const netRevenue = report?.netRevenue || 0;
   const grossRevenue = report?.grossRevenue || 0;
@@ -86,8 +93,17 @@ export default function ProfitabilityView() {
           >
             Reset MTD
           </Button>
+          <RefreshButton
+            onRefresh={() => refetch()}
+            isFetching={isFetching}
+            successMessage="Profitability report refreshed"
+            errorMessage="Failed to refresh profitability report. Please try again."
+          />
         </div>
       </div>
+
+      <div className="relative space-y-6" aria-busy={isFetching}>
+        <FinanceShimmerBar active={isBackgroundRefreshing} />
 
       {/* Plain-Language Product Cost Coverage Notice */}
       {(() => {
@@ -323,6 +339,7 @@ export default function ProfitabilityView() {
           </h3>
         </div>
         <BranchPerformanceMatrix />
+      </div>
       </div>
     </div>
   );

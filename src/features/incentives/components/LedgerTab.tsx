@@ -11,6 +11,9 @@ import { Select } from "@/components/ui/select";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
+import { SyncButton } from "@/components/ui/sync-button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "sonner";
 import { FulfillmentBadge } from "./FulfillmentBadge";
 import {
   IncentiveLedgerEntry,
@@ -47,6 +50,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
   const {
     data: ledgerData,
     isLoading,
+    isFetching,
     error,
     refetch,
   } = useQuery({
@@ -74,6 +78,15 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
           fulfillmentStatus !== "all" ? fulfillmentStatus : undefined,
       }),
   });
+
+  const handleRefresh = async () => {
+    const result = await refetch();
+    if (result.isError) {
+      toast.error("Failed to refresh earnings history. Please try again.");
+    } else {
+      toast.success("Earnings history refreshed");
+    }
+  };
 
   const entries = ledgerData?.data || [];
   const meta = ledgerData?.meta || {
@@ -172,6 +185,12 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
             <option value="cancelled">Cancelled</option>
           </Select>
         </div>
+
+        <SyncButton
+          isSyncing={isFetching}
+          onSync={handleRefresh}
+          className="h-8.5 ml-auto shrink-0"
+        />
       </div>
 
       {/* Ledger Table */}
@@ -201,15 +220,24 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border text-foreground">
-                {isLoading ? (
-                  <tr>
-                    <td
-                      colSpan={7}
-                      className="py-12 text-center text-muted-foreground"
-                    >
-                      Loading append-only incentive ledger...
-                    </td>
-                  </tr>
+                {isLoading || isFetching ? (
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <tr key={i}>
+                      <td className="py-3 px-4"><Skeleton className="h-4 w-28" /></td>
+                      <td className="py-3 px-4"><Skeleton className="h-4 w-24" /></td>
+                      <td className="py-3 px-4">
+                        <Skeleton className="h-4 w-28 mb-1" />
+                        <Skeleton className="h-3 w-20" />
+                      </td>
+                      <td className="py-3 px-4">
+                        <Skeleton className="h-4 w-24 mb-1" />
+                        <Skeleton className="h-3 w-16" />
+                      </td>
+                      <td className="py-3 px-4"><Skeleton className="h-4 w-16" /></td>
+                      <td className="py-3 px-4"><Skeleton className="h-4 w-20 ml-auto" /></td>
+                      <td className="py-3 px-4"><Skeleton className="h-5 w-20 mx-auto rounded-full" /></td>
+                    </tr>
+                  ))
                 ) : entries.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-12">

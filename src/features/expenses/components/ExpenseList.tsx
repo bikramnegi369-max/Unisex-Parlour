@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { PageHeaderBanner } from "@/components/ui/page-header-banner";
+import { RefreshButton, FinanceShimmerBar } from "@/features/finance/components/RefreshButton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Pagination } from "@/components/ui/pagination";
@@ -67,12 +68,23 @@ export default function ExpenseList({
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   // Modular Server-State Queries via Canonical Hooks
-  const { data: summary } = useExpenseSummary(startDate, endDate);
-  const { data: pettyCashBalance } = usePettyCashBalance();
+  const {
+    data: summary,
+    isLoading: summaryLoading,
+    isFetching: summaryFetching,
+    refetch: refetchSummary,
+  } = useExpenseSummary(startDate, endDate);
+  const {
+    data: pettyCashBalance,
+    isLoading: pettyCashLoading,
+    isFetching: pettyCashFetching,
+    refetch: refetchPettyCash,
+  } = usePettyCashBalance();
 
   const {
     data: expenseData,
     isLoading,
+    isFetching: expensesFetching,
     isError,
     refetch,
   } = useExpenses({
@@ -292,35 +304,54 @@ export default function ExpenseList({
           </Select>
         </div>
 
-        {(searchInput ||
-          categoryFilter ||
-          paymentMethodFilter ||
-          approvalStatusFilter ||
-          sourceTypeFilter ||
-          startDate ||
-          endDate) && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setSearchInput("");
-              setCategoryFilter("");
-              setPaymentMethodFilter("");
-              setApprovalStatusFilter("");
-              setSourceTypeFilter("");
-              setStartDate("");
-              setEndDate("");
-              setPage(1);
-            }}
-            className="text-xs text-muted-foreground hover:text-foreground h-9"
-          >
-            Reset Filters
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {(searchInput ||
+            categoryFilter ||
+            paymentMethodFilter ||
+            approvalStatusFilter ||
+            sourceTypeFilter ||
+            startDate ||
+            endDate) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearchInput("");
+                setCategoryFilter("");
+                setPaymentMethodFilter("");
+                setApprovalStatusFilter("");
+                setSourceTypeFilter("");
+                setStartDate("");
+                setEndDate("");
+                setPage(1);
+              }}
+              className="text-xs text-muted-foreground hover:text-foreground h-9"
+            >
+              Reset Filters
+            </Button>
+          )}
+          <RefreshButton
+            onRefresh={() =>
+              Promise.all([refetch(), refetchSummary(), refetchPettyCash()])
+            }
+            isFetching={expensesFetching || summaryFetching || pettyCashFetching}
+            successMessage="Expenses refreshed"
+            errorMessage="Failed to refresh expenses. Please try again."
+            className="h-9"
+          />
+        </div>
       </div>
 
       {/* Main Expense Table */}
-      <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
+      <div className="relative bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
+        <FinanceShimmerBar
+          active={
+            (expensesFetching || summaryFetching || pettyCashFetching) &&
+            !isLoading &&
+            !summaryLoading &&
+            !pettyCashLoading
+          }
+        />
         {isError ? (
           <ErrorState
             title="Failed to Load Expenses"

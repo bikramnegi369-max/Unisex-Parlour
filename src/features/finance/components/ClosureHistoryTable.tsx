@@ -6,6 +6,7 @@ import { DayClosure } from "../types/finance.types";
 import { FINANCE_CONFIG } from "../config/finance.config";
 import { formatCurrency } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
+import { RefreshButton } from "./RefreshButton";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -36,7 +37,7 @@ export default function ClosureHistoryTable() {
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
   // Canonical Query Hook
-  const { data, isLoading, isError, refetch } = useDayClosures({
+  const { data, isLoading, isFetching, isError, refetch } = useDayClosures({
     page,
     limit: pageSize,
     startDate: startDate || undefined,
@@ -123,22 +124,30 @@ export default function ClosureHistoryTable() {
           </Select>
         </div>
 
-        {(startDate || endDate || status || reconciliationResult) && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setStartDate("");
-              setEndDate("");
-              setStatus("");
-              setReconciliationResult("");
-              setPage(1);
-            }}
-            className="text-xs text-muted-foreground hover:text-foreground h-9"
-          >
-            Reset Filters
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {(startDate || endDate || status || reconciliationResult) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setStartDate("");
+                setEndDate("");
+                setStatus("");
+                setReconciliationResult("");
+                setPage(1);
+              }}
+              className="text-xs text-muted-foreground hover:text-foreground h-9"
+            >
+              Reset Filters
+            </Button>
+          )}
+          <RefreshButton
+            onRefresh={() => refetch()}
+            isFetching={isFetching}
+            successMessage="Closure history refreshed"
+            errorMessage="Failed to refresh closure history. Please try again."
+          />
+        </div>
       </div>
 
       {/* Closures Table Card */}

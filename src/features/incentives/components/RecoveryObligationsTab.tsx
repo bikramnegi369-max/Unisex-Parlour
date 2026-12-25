@@ -2,12 +2,14 @@
 
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
+import { SyncButton } from "@/components/ui/sync-button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   AlertCircle,
   RotateCcw,
@@ -47,7 +49,7 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({
     useState<IncentiveRecoveryPaymentAttempt | null>(null);
   const [limit, setLimit] = useState(10);
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: [
       "incentives",
       "recovery-obligations",
@@ -67,6 +69,15 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({
         status: selectedStatus || undefined,
       }),
   });
+
+  const handleRefresh = async () => {
+    const result = await refetch();
+    if (result.isError) {
+      toast.error("Failed to refresh recovery obligations. Please try again.");
+    } else {
+      toast.success("Recovery obligations refreshed");
+    }
+  };
 
   const invalidateRecoveryData = () => {
     queryClient.invalidateQueries({
@@ -318,6 +329,12 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({
               Reset Filters
             </Button>
           )}
+
+          <SyncButton
+            isSyncing={isFetching}
+            onSync={handleRefresh}
+            className="h-9 ml-auto shrink-0"
+          />
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60 text-xs text-muted-foreground">
@@ -340,16 +357,64 @@ export const RecoveryObligationsTab: React.FC<RecoveryObligationsTabProps> = ({
       </div>
 
       {/* Main Table / Content */}
-      {isLoading ? (
-        <Card className="rounded-xl border-border">
-          <CardContent className="p-12 flex justify-center items-center">
-            <div className="flex flex-col items-center gap-3">
-              <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-              <p className="text-sm text-muted-foreground font-medium">
-                Loading recovery obligations...
-              </p>
-            </div>
-          </CardContent>
+      {isLoading || isFetching ? (
+        <Card className="rounded-xl border-border overflow-hidden shadow-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/50 text-xs uppercase font-semibold text-muted-foreground tracking-wider">
+                  <th className="py-3.5 px-4">Date</th>
+                  <th className="py-3.5 px-4">Staff Member</th>
+                  <th className="py-3.5 px-4">Status</th>
+                  <th className="py-3.5 px-4 text-right">Clawback Total</th>
+                  <th className="py-3.5 px-4 text-right">Recovered</th>
+                  <th className="py-3.5 px-4 text-right">Reserved</th>
+                  <th className="py-3.5 px-4 text-right">
+                    Collectible / Outstanding
+                  </th>
+                  <th className="py-3.5 px-4">Invoice / Event Ref</th>
+                  <th className="py-3.5 px-4">Latest Attempt</th>
+                  <th className="py-3.5 px-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border bg-card">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={i}>
+                    <td className="py-3 px-4">
+                      <Skeleton className="h-4 w-20" />
+                    </td>
+                    <td className="py-3 px-4">
+                      <Skeleton className="h-4 w-28" />
+                    </td>
+                    <td className="py-3 px-4">
+                      <Skeleton className="h-5 w-16 rounded-full" />
+                    </td>
+                    <td className="py-3 px-4">
+                      <Skeleton className="h-4 w-16 ml-auto" />
+                    </td>
+                    <td className="py-3 px-4">
+                      <Skeleton className="h-4 w-16 ml-auto" />
+                    </td>
+                    <td className="py-3 px-4">
+                      <Skeleton className="h-4 w-16 ml-auto" />
+                    </td>
+                    <td className="py-3 px-4">
+                      <Skeleton className="h-4 w-20 ml-auto" />
+                    </td>
+                    <td className="py-3 px-4">
+                      <Skeleton className="h-4 w-24" />
+                    </td>
+                    <td className="py-3 px-4">
+                      <Skeleton className="h-4 w-20" />
+                    </td>
+                    <td className="py-3 px-4">
+                      <Skeleton className="h-7 w-16 ml-auto rounded-lg" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Card>
       ) : error ? (
         <ErrorState
