@@ -569,6 +569,14 @@ export function AppointmentDetailsDialog({
                         {appointment.endTime || "—"} (
                         {appointment.totalDuration || 0} mins)
                       </p>
+                      {(appointment.bufferMinutes ?? 0) > 0 && (
+                        <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium">
+                          Turnaround buffer: +{appointment.bufferMinutes} mins cleanup
+                          {appointment.blockedEndAt
+                            ? ` (staff blocked until ${formatDate(appointment.blockedEndAt, "hh:mm a")})`
+                            : ""}
+                        </p>
+                      )}
                       {appointment.completedAt && (
                         <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
                           Completed:{" "}

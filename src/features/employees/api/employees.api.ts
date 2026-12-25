@@ -213,6 +213,17 @@ export interface StaffRoster {
   updatedAt?: string;
 }
 
+export type RosterSource = "custom_roster" | "branch_hours" | "unconfigured";
+
+export interface StaffRosterResponse {
+  roster: StaffRoster | null;
+  isCustomRoster: boolean;
+  source: RosterSource;
+  branchHoursConfigured: boolean;
+  effectiveWeeklySchedule: DaySchedule[];
+  branchDefaultSchedule: DaySchedule[] | null;
+}
+
 export interface UpdateStaffRosterPayload {
   branchId: string;
   weeklySchedule?: DaySchedule[];
@@ -224,14 +235,14 @@ export interface UpdateStaffRosterPayload {
 export const getStaffRoster = async (
   staffId: string,
   branchId: string
-): Promise<StaffRoster | null> => {
-  const { data } = await apiClient.get<{ success: boolean; data: StaffRoster | null }>(
-    `/staff/${staffId}/roster`,
-    {
-      params: { branchId },
-      branchScope: { type: "branch", branchId },
-    }
-  );
+): Promise<StaffRosterResponse> => {
+  const { data } = await apiClient.get<{
+    success: boolean;
+    data: StaffRosterResponse;
+  }>(`/staff/${staffId}/roster`, {
+    params: { branchId },
+    branchScope: { type: "branch", branchId },
+  });
   return data.data;
 };
 
@@ -246,5 +257,19 @@ export const updateStaffRoster = async (
       branchScope: { type: "branch", branchId: payload.branchId },
     }
   );
+  return data.data;
+};
+
+export const resetStaffRoster = async (
+  staffId: string,
+  branchId: string
+): Promise<StaffRosterResponse> => {
+  const { data } = await apiClient.delete<{
+    success: boolean;
+    data: StaffRosterResponse;
+  }>(`/staff/${staffId}/roster`, {
+    params: { branchId },
+    branchScope: { type: "branch", branchId },
+  });
   return data.data;
 };

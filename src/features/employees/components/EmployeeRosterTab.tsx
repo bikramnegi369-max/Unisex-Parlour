@@ -9,6 +9,9 @@ import {
   Save,
   Building2,
   Loader2,
+  RotateCcw,
+  Info,
+  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -17,13 +20,14 @@ import { toast } from "sonner";
 import {
   useStaffRoster,
   useUpdateStaffRoster,
+  useResetStaffRoster,
   useStaffBranches,
 } from "../hooks/useEmployees";
 import type {
   DaySchedule,
   DateOverride,
   ShiftTime,
-  StaffRoster,
+  StaffRosterResponse,
 } from "../api/employees.api";
 import type { StaffBranch } from "../types/employee.types";
 import { useAuth } from "@/features/auth/hooks/useAuth";
@@ -39,39 +43,31 @@ const DAYS_OF_WEEK = [
   { index: 0, name: "Sunday" },
 ];
 
-const DEFAULT_WEEKLY_SCHEDULE: DaySchedule[] = [
-  { dayOfWeek: 0, isWorkingDay: false, shifts: [] },
-  {
-    dayOfWeek: 1,
-    isWorkingDay: true,
-    shifts: [{ startTime: "09:00", endTime: "20:00" }],
-  },
-  {
-    dayOfWeek: 2,
-    isWorkingDay: true,
-    shifts: [{ startTime: "09:00", endTime: "20:00" }],
-  },
-  {
-    dayOfWeek: 3,
-    isWorkingDay: true,
-    shifts: [{ startTime: "09:00", endTime: "20:00" }],
-  },
-  {
-    dayOfWeek: 4,
-    isWorkingDay: true,
-    shifts: [{ startTime: "09:00", endTime: "20:00" }],
-  },
-  {
-    dayOfWeek: 5,
-    isWorkingDay: true,
-    shifts: [{ startTime: "09:00", endTime: "20:00" }],
-  },
-  {
-    dayOfWeek: 6,
-    isWorkingDay: true,
-    shifts: [{ startTime: "09:00", endTime: "20:00" }],
-  },
-];
+const EMPTY_WEEKLY_SCHEDULE: DaySchedule[] = DAYS_OF_WEEK.map(({ index }) => ({
+  dayOfWeek: index,
+  isWorkingDay: false,
+  shifts: [],
+}));
+
+function hasOverlappingOrInvalidShifts(shifts: ShiftTime[]): string | null {
+  for (const s of shifts) {
+    if (!s.startTime || !s.endTime) {
+      return "Shift start and end times are required.";
+    }
+    if (s.startTime >= s.endTime) {
+      return `Shift end time (${s.endTime}) must be after start time (${s.startTime}).`;
+    }
+  }
+  const sorted = [...shifts].sort((a, b) =>
+    a.startTime.localeCompare(b.startTime),
+  );
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i].startTime < sorted[i - 1].endTime) {
+      return `Overlapping shifts (${sorted[i - 1].startTime}–${sorted[i - 1].endTime} and ${sorted[i].startTime}–${sorted[i].endTime}).`;
+    }
+  }
+  return null;
+}
 
 interface EmployeeRosterTabProps {
   employeeId: string;
@@ -79,31 +75,42 @@ interface EmployeeRosterTabProps {
 
 // ---------------------------------------------------------------------------
 // Inner Roster Form Component
-// Using a key on rosterData?.updatedAt || effectiveBranchId completely resets
-// form state when the active branch or remote data changes, avoiding setState
-// inside useEffect and preventing cascading render cycles.
+// Keyed on branch + source + roster updatedAt so remote updates cleanly reset
+// local draft state without setState-inside-useEffect.
 // ---------------------------------------------------------------------------
 interface RosterFormEditorProps {
   employeeId: string;
   effectiveBranchId: string;
-  rosterData?: StaffRoster | null;
+  rosterResponse: StaffRosterResponse;
   canEdit: boolean;
 }
 
 function RosterFormEditor({
   employeeId,
   effectiveBranchId,
-  rosterData,
+  rosterResponse,
   canEdit,
 }: RosterFormEditorProps) {
   const updateRosterMutation = useUpdateStaffRoster();
+  const resetRosterMutation = useResetStaffRoster();
 
-  // Local state initialized cleanly from props on mount/reset
-  const [schedule, setSchedule] = useState<DaySchedule[]>(() =>
-    rosterData?.weeklySchedule && rosterData.weeklySchedule.length > 0
-      ? rosterData.weeklySchedule
-      : DEFAULT_WEEKLY_SCHEDULE,
-  );
+  const rosterData = rosterResponse.roster;
+  const branchDefaultSchedule = rosterResponse.branchDefaultSchedule;
+  const isCustomRoster = rosterResponse.isCustomRoster;
+  const hasSavedRosterDoc = Boolean(rosterData);
+
+  const initialSchedule = useMemo<DaySchedule[]>(() => {
+    if (
+      rosterResponse.effectiveWeeklySchedule &&
+      rosterResponse.effectiveWeeklySchedule.length > 0
+    ) {
+      return rosterResponse.effectiveWeeklySchedule;
+    }
+    return EMPTY_WEEKLY_SCHEDULE;
+  }, [rosterResponse.effectiveWeeklySchedule]);
+
+  const [schedule, setSchedule] = useState<DaySchedule[]>(initialSchedule);
+  const [isWeeklyDirty, setIsWeeklyDirty] = useState(false);
 
   const [overrides, setOverrides] = useState<DateOverride[]>(
     () => rosterData?.overrides || [],
@@ -121,6 +128,8 @@ function RosterFormEditor({
       : "",
   );
 
+  const [confirmingReset, setConfirmingReset] = useState(false);
+
   // Override form state
   const [newOverrideDate, setNewOverrideDate] = useState("");
   const [newOverrideIsWorking, setNewOverrideIsWorking] = useState(false);
@@ -128,7 +137,24 @@ function RosterFormEditor({
   const [newOverrideStart, setNewOverrideStart] = useState("09:00");
   const [newOverrideEnd, setNewOverrideEnd] = useState("17:00");
 
+  const getDefaultShiftsForDay = (dayIndex: number): ShiftTime[] => {
+    const branchDay = branchDefaultSchedule?.find(
+      (d) => d.dayOfWeek === dayIndex,
+    );
+    if (branchDay && branchDay.shifts.length > 0) {
+      return branchDay.shifts.map((s) => ({ ...s }));
+    }
+    const firstOpenBranchDay = branchDefaultSchedule?.find(
+      (d) => d.isWorkingDay && d.shifts.length > 0,
+    );
+    if (firstOpenBranchDay) {
+      return [{ ...firstOpenBranchDay.shifts[0] }];
+    }
+    return [{ startTime: "09:00", endTime: "17:00" }];
+  };
+
   const handleToggleWorkingDay = (dayIndex: number, isWorking: boolean) => {
+    setIsWeeklyDirty(true);
     setSchedule((prev) =>
       prev.map((day) => {
         if (day.dayOfWeek === dayIndex) {
@@ -137,7 +163,7 @@ function RosterFormEditor({
             isWorkingDay: isWorking,
             shifts:
               isWorking && day.shifts.length === 0
-                ? [{ startTime: "09:00", endTime: "20:00" }]
+                ? getDefaultShiftsForDay(dayIndex)
                 : day.shifts,
           };
         }
@@ -147,6 +173,7 @@ function RosterFormEditor({
   };
 
   const handleAddShift = (dayIndex: number) => {
+    setIsWeeklyDirty(true);
     setSchedule((prev) =>
       prev.map((day) => {
         if (day.dayOfWeek === dayIndex) {
@@ -161,6 +188,7 @@ function RosterFormEditor({
   };
 
   const handleRemoveShift = (dayIndex: number, shiftIndex: number) => {
+    setIsWeeklyDirty(true);
     setSchedule((prev) =>
       prev.map((day) => {
         if (day.dayOfWeek === dayIndex) {
@@ -182,6 +210,7 @@ function RosterFormEditor({
     field: "startTime" | "endTime",
     val: string,
   ) => {
+    setIsWeeklyDirty(true);
     setSchedule((prev) =>
       prev.map((day) => {
         if (day.dayOfWeek === dayIndex) {
@@ -200,6 +229,11 @@ function RosterFormEditor({
   const handleAddOverride = () => {
     if (!newOverrideDate) {
       toast.error("Please specify a date for the override.");
+      return;
+    }
+
+    if (newOverrideIsWorking && newOverrideStart >= newOverrideEnd) {
+      toast.error("Override end time must be after start time.");
       return;
     }
 
@@ -233,12 +267,41 @@ function RosterFormEditor({
       return;
     }
 
+    // Only validate & persist weeklySchedule when it is already custom or edited by the user.
+    // This keeps override-only saves dynamically inheriting live branch operating hours.
+    const shouldPersistWeekly = isCustomRoster || isWeeklyDirty;
+
+    if (shouldPersistWeekly) {
+      for (const day of schedule) {
+        if (day.isWorkingDay) {
+          const err = hasOverlappingOrInvalidShifts(day.shifts);
+          if (err) {
+            const label =
+              DAYS_OF_WEEK.find((d) => d.index === day.dayOfWeek)?.name ||
+              "Schedule";
+            toast.error(`${label}: ${err}`);
+            return;
+          }
+        }
+      }
+    }
+
+    for (const ov of overrides) {
+      if (ov.isWorkingDay) {
+        const err = hasOverlappingOrInvalidShifts(ov.shifts);
+        if (err) {
+          toast.error(`Override ${ov.date}: ${err}`);
+          return;
+        }
+      }
+    }
+
     try {
       await updateRosterMutation.mutateAsync({
         staffId: employeeId,
         payload: {
           branchId: effectiveBranchId,
-          weeklySchedule: schedule,
+          ...(shouldPersistWeekly ? { weeklySchedule: schedule } : {}),
           overrides,
           effectiveFrom: effectiveFrom
             ? new Date(effectiveFrom).toISOString()
@@ -246,7 +309,11 @@ function RosterFormEditor({
           effectiveTo: effectiveTo ? new Date(effectiveTo).toISOString() : null,
         },
       });
-      toast.success("Staff shift roster updated and synchronized.");
+      toast.success(
+        shouldPersistWeekly
+          ? "Custom staff shift roster saved."
+          : "Date overrides saved. Weekly schedule continues inheriting branch hours.",
+      );
     } catch (err: unknown) {
       const msg =
         err instanceof Error ? err.message : "Failed to update staff roster";
@@ -254,17 +321,104 @@ function RosterFormEditor({
     }
   };
 
+  const handleResetToBranchHours = async () => {
+    if (!effectiveBranchId) return;
+    try {
+      await resetRosterMutation.mutateAsync({
+        staffId: employeeId,
+        branchId: effectiveBranchId,
+      });
+      setConfirmingReset(false);
+      toast.success("Roster reset to inherit branch operating hours.");
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Failed to reset staff roster";
+      toast.error(msg);
+    }
+  };
+
+  const isBusy =
+    updateRosterMutation.isPending || resetRosterMutation.isPending;
+
   return (
     <>
-      <div className="flex justify-end mb-2">
+      {/* Context Banner */}
+      {rosterResponse.source === "branch_hours" && !isWeeklyDirty && (
+        <div className="bg-sky-500/10 border border-sky-500/30 rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-sky-900 dark:text-sky-200">
+          <Info className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
+          <p>
+            This employee is currently inheriting live operating hours from{" "}
+            <span className="font-semibold">Branch Settings</span>. Updating
+            branch hours automatically updates their schedule unless you edit
+            and save custom shifts below.
+          </p>
+        </div>
+      )}
+
+      {rosterResponse.source === "unconfigured" && !isWeeklyDirty && (
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+          <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <p>
+            Neither a custom roster nor branch operating hours are configured
+            for this branch. Configure default operating hours in{" "}
+            <span className="font-semibold">Settings → Branch Settings</span>{" "}
+            or set a custom schedule below.
+          </p>
+        </div>
+      )}
+
+      <div className="flex items-center justify-end gap-2 mb-2 flex-wrap">
+        {canEdit && hasSavedRosterDoc && !confirmingReset && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setConfirmingReset(true)}
+            disabled={isBusy}
+            className="h-9 gap-1.5 text-xs font-semibold"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset to Branch Hours
+          </Button>
+        )}
+        {canEdit && confirmingReset && (
+          <div className="flex items-center gap-2 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-1.5 text-xs">
+            <span className="text-rose-700 dark:text-rose-300 font-medium">
+              Remove custom roster &amp; overrides?
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              onClick={handleResetToBranchHours}
+              disabled={isBusy}
+              className="h-7 px-2.5 text-xs"
+            >
+              {resetRosterMutation.isPending ? "Resetting..." : "Confirm Reset"}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setConfirmingReset(false)}
+              disabled={isBusy}
+              className="h-7 px-2 text-xs"
+            >
+              Cancel
+            </Button>
+          </div>
+        )}
         {canEdit && (
           <Button
             onClick={handleSaveRoster}
-            disabled={updateRosterMutation.isPending}
+            disabled={isBusy}
             className="h-9 gap-1.5 text-xs font-semibold shadow-xs"
           >
             <Save className="h-3.5 w-3.5" />
-            {updateRosterMutation.isPending ? "Saving..." : "Save Roster Changes"}
+            {updateRosterMutation.isPending
+              ? "Saving..."
+              : isWeeklyDirty && !isCustomRoster
+                ? "Save Custom Roster"
+                : "Save Roster Changes"}
           </Button>
         )}
       </div>
@@ -276,7 +430,11 @@ function RosterFormEditor({
             Weekly Recurring Working Shifts
           </h3>
           <span className="text-[11px] text-muted-foreground">
-            Split shifts supported (e.g. morning + evening)
+            {isCustomRoster || isWeeklyDirty
+              ? "Custom schedule (overrides branch hours)"
+              : rosterResponse.source === "branch_hours"
+                ? "Live preview from Branch Settings"
+                : "Split shifts supported (e.g. morning + evening)"}
           </span>
         </div>
 
@@ -510,8 +668,8 @@ function RosterFormEditor({
           {/* Overrides Table */}
           {overrides.length === 0 ? (
             <p className="text-xs text-muted-foreground italic text-center py-4">
-              No date-specific overrides configured. Recurring weekly
-              schedule is active for all dates.
+              No date-specific overrides configured. Recurring weekly schedule
+              is active for all dates.
             </p>
           ) : (
             <div className="divide-y divide-border/60 border border-border/80 rounded-xl overflow-hidden">
@@ -532,18 +690,15 @@ function RosterFormEditor({
                           : "bg-rose-500/10 text-rose-700 border-rose-500/30"
                       }
                     >
-                      {override.isWorkingDay
-                        ? "Custom Shift"
-                        : "Special Off"}
+                      {override.isWorkingDay ? "Custom Shift" : "Special Off"}
                     </Badge>
-                    {override.isWorkingDay &&
-                      override.shifts.length > 0 && (
-                        <span className="text-muted-foreground font-medium">
-                          {override.shifts
-                            .map((s) => `${s.startTime} - ${s.endTime}`)
-                            .join(", ")}
-                        </span>
-                      )}
+                    {override.isWorkingDay && override.shifts.length > 0 && (
+                      <span className="text-muted-foreground font-medium">
+                        {override.shifts
+                          .map((s) => `${s.startTime} - ${s.endTime}`)
+                          .join(", ")}
+                      </span>
+                    )}
                     {override.reason && (
                       <span className="text-muted-foreground italic">
                         ({override.reason})
@@ -589,10 +744,9 @@ export function EmployeeRosterTab({ employeeId }: EmployeeRosterTabProps) {
 
   const [selectedBranchId, setSelectedBranchId] = useState<string>("");
 
-  // Use the explicitly selected branch or fall back to the calculated default
   const effectiveBranchId = selectedBranchId || defaultBranchId;
 
-  const { data: rosterData, isLoading } = useStaffRoster(
+  const { data: rosterResponse, isLoading } = useStaffRoster(
     employeeId,
     effectiveBranchId,
   );
@@ -612,35 +766,47 @@ export function EmployeeRosterTab({ employeeId }: EmployeeRosterTabProps) {
     );
   }
 
+  const effectiveScheduleKey = JSON.stringify(
+    rosterResponse?.effectiveWeeklySchedule || [],
+  );
+
   return (
     <div className="space-y-6">
       {/* Header & Branch Switcher */}
       <div className="bg-card border border-border p-5 rounded-2xl shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-base font-bold text-foreground">
-              Staff Shift Roster & Weekly Schedule
+              Staff Shift Roster &amp; Weekly Schedule
             </h2>
-            {!rosterData && (
+            {rosterResponse?.source === "branch_hours" && (
               <Badge
                 variant="outline"
-                className="text-amber-600 bg-amber-500/10 border-amber-500/30 text-xs"
+                className="text-sky-600 dark:text-sky-400 bg-sky-500/10 border-sky-500/30 text-xs"
               >
-                Default: Branch Hours
+                Inherited from Branch Hours
               </Badge>
             )}
-            {rosterData && (
+            {rosterResponse?.source === "custom_roster" && (
               <Badge
                 variant="outline"
-                className="text-emerald-600 bg-emerald-500/10 border-emerald-500/30 text-xs"
+                className="text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/30 text-xs"
               >
                 Custom Roster Configured
               </Badge>
             )}
+            {rosterResponse?.source === "unconfigured" && (
+              <Badge
+                variant="outline"
+                className="text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/30 text-xs"
+              >
+                Branch Hours Not Set
+              </Badge>
+            )}
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            Configure working hours, weekly offs, split shifts, and temporary
-            date overrides for this staff member.
+            Staff automatically inherit operating hours from Branch Settings
+            until you configure custom weekly shifts or date-specific overrides.
           </p>
         </div>
 
@@ -665,22 +831,23 @@ export function EmployeeRosterTab({ employeeId }: EmployeeRosterTabProps) {
       </div>
 
       {/* Loading indicator when fetching roster for effective branch */}
-      {isLoading ? (
+      {isLoading || !rosterResponse ? (
         <div className="p-12 text-center bg-card border border-border rounded-2xl flex flex-col items-center justify-center">
           <Loader2 className="h-8 w-8 text-primary animate-spin mb-3" />
           <p className="text-sm font-medium text-foreground">
             Loading Staff Shift Roster...
           </p>
           <p className="text-xs text-muted-foreground mt-1">
-            Fetching working hours and date overrides for the selected branch.
+            Fetching effective working hours and date overrides for the selected
+            branch.
           </p>
         </div>
       ) : (
         <RosterFormEditor
-          key={`${effectiveBranchId}-${rosterData?.updatedAt || "new"}`}
+          key={`${effectiveBranchId}-${rosterResponse.source}-${rosterResponse.roster?.updatedAt || "default"}-${effectiveScheduleKey}`}
           employeeId={employeeId}
           effectiveBranchId={effectiveBranchId}
-          rosterData={rosterData}
+          rosterResponse={rosterResponse}
           canEdit={canEdit}
         />
       )}

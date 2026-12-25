@@ -224,6 +224,12 @@ export const normalizeAppointment = (raw: Record<string, unknown>): Appointment 
     totalDuration: (raw.totalDuration as number) || undefined,
     startAt: (raw.startAt as string) || undefined,
     endAt: (raw.endAt as string) || undefined,
+    bufferMinutes:
+      typeof raw.bufferMinutes === "number" && raw.bufferMinutes > 0
+        ? raw.bufferMinutes
+        : 0,
+    blockedEndAt: (raw.blockedEndAt as string) || null,
+    bufferSource: (raw.bufferSource as string) || undefined,
     notes: (raw.notes as string) || undefined,
     cancellationReason,
     cancellation: cancellationObj,

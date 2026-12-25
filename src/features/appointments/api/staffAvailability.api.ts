@@ -17,6 +17,7 @@ export type AvailabilityReasonCode =
   | "APPROVED_LEAVE"
   | "PARTIAL_DAY_LEAVE_CONFLICT"
   | "APPOINTMENT_CONFLICT"
+  | "BUFFER_CONFLICT"
   | "CROSS_BRANCH_CONFLICT"
   | "TRAVEL_TIME_CONFLICT"
   | "ATTENDANCE_CLOCKED_OUT"
@@ -37,6 +38,7 @@ export const REASON_LABELS: Record<AvailabilityReasonCode, string> = {
   APPROVED_LEAVE: "On approved leave",
   PARTIAL_DAY_LEAVE_CONFLICT: "Partial-day leave",
   APPOINTMENT_CONFLICT: "Booked during this time",
+  BUFFER_CONFLICT: "Buffer time conflict",
   CROSS_BRANCH_CONFLICT: "Booked at another branch",
   TRAVEL_TIME_CONFLICT: "Travel buffer conflict",
   ATTENDANCE_CLOCKED_OUT: "Clocked out for the day",

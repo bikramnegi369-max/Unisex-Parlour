@@ -49,6 +49,7 @@ export function BranchSettingsPanel() {
   const updateMutation = useUpdateBranchSettings(currentBranchId);
 
   const [draftTimezone, setTimezone] = useState<string | null>(null);
+  const [draftInheritBuffer, setDraftInheritBuffer] = useState<boolean | null>(null);
   const [draftBuffer, setBufferMinutes] = useState<number | null>(null);
   const [draftHours, setHours] = useState<Record<CanonicalWeekday, DayOperatingHours> | null>(null);
   const [draftInheritWeeklyOff, setInheritWeeklyOff] = useState<boolean | null>(null);
@@ -56,7 +57,11 @@ export function BranchSettingsPanel() {
   const [draftAutoMarkAbsent, setDraftAutoMarkAbsent] = useState<boolean | null>(null);
 
   const timezone = draftTimezone ?? data?.branch.timezone ?? "Asia/Kolkata";
-  const bufferMinutes = draftBuffer ?? data?.branch.bufferMinutes ?? 0;
+  const inheritBuffer =
+    draftInheritBuffer ??
+    (data ? data.appointmentOverrides?.bufferMinutes === null : true);
+  const bufferMinutes =
+    draftBuffer ?? data?.appointmentOverrides?.bufferMinutes ?? 0;
   const hours = draftHours ?? data?.branch.operatingHours ?? DEFAULT_HOURS;
   const inheritWeeklyOff = draftInheritWeeklyOff ?? (data ? data.weeklyOffDays === null : true);
   const weeklyOffDays = draftWeeklyOffDays ?? (data?.weeklyOffDays ?? []);
@@ -105,8 +110,10 @@ export function BranchSettingsPanel() {
       await updateMutation.mutateAsync({
         branch: {
           timezone,
-          bufferMinutes: Number(bufferMinutes),
           operatingHours: hours,
+        },
+        appointmentOverrides: {
+          bufferMinutes: inheritBuffer ? null : Number(bufferMinutes),
         },
         weeklyOffDays: inheritWeeklyOff ? null : weeklyOffDays,
         attendanceOverrides: {
@@ -148,18 +155,34 @@ export function BranchSettingsPanel() {
               disabled={!canEdit || updateMutation.isPending}
             />
           </div>
-          <div className="space-y-1.5">
-            <label htmlFor="branch-buffer" className="text-xs font-medium text-foreground">
-              Appointment Buffer (mins)
-            </label>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="branch-buffer" className="text-xs font-medium text-foreground">
+                Appointment Buffer (mins)
+              </label>
+              <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
+                <Switch
+                  checked={inheritBuffer}
+                  onCheckedChange={(checked) => {
+                    setDraftInheritBuffer(checked);
+                    if (!checked && draftBuffer === null) {
+                      setBufferMinutes(data.appointmentOverrides?.bufferMinutes ?? 0);
+                    }
+                  }}
+                  disabled={!canEdit || updateMutation.isPending}
+                />
+                <span>Inherit Org</span>
+              </label>
+            </div>
             <Input
               id="branch-buffer"
               type="number"
               min={0}
               max={240}
-              value={bufferMinutes}
+              value={inheritBuffer ? "" : bufferMinutes}
+              placeholder={inheritBuffer ? "Inheriting organization default" : "0"}
               onChange={(e) => setBufferMinutes(Number(e.target.value))}
-              disabled={!canEdit || updateMutation.isPending}
+              disabled={!canEdit || updateMutation.isPending || inheritBuffer}
             />
           </div>
         </div>

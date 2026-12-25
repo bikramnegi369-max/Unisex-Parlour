@@ -12,6 +12,7 @@ import {
   linkUserAccount,
   unlinkUserAccount,
   updateStaffRoster,
+  resetStaffRoster,
   type UpdateStaffRosterPayload,
 } from "../api/employees.api";
 import { useBranchContext } from "@/hooks/useBranchContext";
@@ -223,6 +224,32 @@ export function useUpdateStaffRoster() {
       staffId: string;
       payload: UpdateStaffRosterPayload;
     }) => updateStaffRoster(staffId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        predicate: (query) => {
+          const key = query.queryKey[0];
+          return (
+            key === "staff-roster" ||
+            key === "staff-availability" ||
+            key === "calendar-staff-availability"
+          );
+        },
+      });
+    },
+  });
+}
+
+export function useResetStaffRoster() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      staffId,
+      branchId,
+    }: {
+      staffId: string;
+      branchId: string;
+    }) => resetStaffRoster(staffId, branchId),
     onSuccess: () => {
       queryClient.invalidateQueries({
         predicate: (query) => {

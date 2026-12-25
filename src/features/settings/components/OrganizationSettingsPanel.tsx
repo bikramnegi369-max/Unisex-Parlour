@@ -290,31 +290,80 @@ export function OrganizationSettingsPanel() {
             <label htmlFor="org-buffer" className="text-xs font-medium text-foreground">
               Appointment Buffer (mins)
             </label>
-            <Input id="org-buffer" type="number" {...register("defaults.appointmentBufferMinutes")} disabled={!canEdit || updateMutation.isPending} />
+            <Input
+              id="org-buffer"
+              type="number"
+              min={0}
+              max={240}
+              {...register("defaults.appointmentBufferMinutes", { valueAsNumber: true })}
+              disabled={!canEdit || updateMutation.isPending}
+            />
+            {errors.defaults?.appointmentBufferMinutes && (
+              <p className="text-xs text-destructive">{errors.defaults.appointmentBufferMinutes.message}</p>
+            )}
           </div>
           <div className="space-y-1.5">
             <label htmlFor="org-grace" className="text-xs font-medium text-foreground">
               Attendance Grace (mins)
             </label>
-            <Input id="org-grace" type="number" {...register("defaults.attendanceGraceMinutes")} disabled={!canEdit || updateMutation.isPending} />
+            <Input
+              id="org-grace"
+              type="number"
+              min={0}
+              max={180}
+              {...register("defaults.attendanceGraceMinutes", { valueAsNumber: true })}
+              disabled={!canEdit || updateMutation.isPending}
+            />
+            {errors.defaults?.attendanceGraceMinutes && (
+              <p className="text-xs text-destructive">{errors.defaults.attendanceGraceMinutes.message}</p>
+            )}
           </div>
           <div className="space-y-1.5">
             <label htmlFor="org-expense-threshold" className="text-xs font-medium text-foreground">
               Expense Approval Threshold
             </label>
-            <Input id="org-expense-threshold" type="number" {...register("organization.expenseApprovalThreshold")} disabled={!canEdit || updateMutation.isPending} />
+            <Input
+              id="org-expense-threshold"
+              type="number"
+              min={0}
+              {...register("organization.expenseApprovalThreshold", { valueAsNumber: true })}
+              disabled={!canEdit || updateMutation.isPending}
+            />
+            {errors.organization?.expenseApprovalThreshold && (
+              <p className="text-xs text-destructive">{errors.organization.expenseApprovalThreshold.message}</p>
+            )}
           </div>
           <div className="space-y-1.5">
             <label htmlFor="org-reminder-offset" className="text-xs font-medium text-foreground">
               Reminder Lead Time (mins)
             </label>
-            <Input id="org-reminder-offset" type="number" min={0} max={10080} {...register("defaults.reminderDefaultOffsetMinutes", { valueAsNumber: true })} disabled={!canEdit || updateMutation.isPending} />
+            <Input
+              id="org-reminder-offset"
+              type="number"
+              min={0}
+              max={10080}
+              {...register("defaults.reminderDefaultOffsetMinutes", { valueAsNumber: true })}
+              disabled={!canEdit || updateMutation.isPending}
+            />
+            {errors.defaults?.reminderDefaultOffsetMinutes && (
+              <p className="text-xs text-destructive">{errors.defaults.reminderDefaultOffsetMinutes.message}</p>
+            )}
           </div>
           <div className="space-y-1.5">
             <label htmlFor="org-export-retention" className="text-xs font-medium text-foreground">
               Export Retention (hours)
             </label>
-            <Input id="org-export-retention" type="number" min={1} max={720} {...register("defaults.exportRetentionHours", { valueAsNumber: true })} disabled={!canEdit || updateMutation.isPending} />
+            <Input
+              id="org-export-retention"
+              type="number"
+              min={1}
+              max={720}
+              {...register("defaults.exportRetentionHours", { valueAsNumber: true })}
+              disabled={!canEdit || updateMutation.isPending}
+            />
+            {errors.defaults?.exportRetentionHours && (
+              <p className="text-xs text-destructive">{errors.defaults.exportRetentionHours.message}</p>
+            )}
           </div>
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-foreground">

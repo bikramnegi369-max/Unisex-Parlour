@@ -273,7 +273,17 @@ export function useToggleProviderConfigurationStatus() {
 export function useSyncProviderNow() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (providerName: string) => syncProviderNow(providerName),
+    mutationFn: (
+      input: string | { providerName: string; fromDate?: string; toDate?: string },
+    ) => {
+      if (typeof input === "string") {
+        return syncProviderNow(input);
+      }
+      return syncProviderNow(input.providerName, {
+        fromDate: input.fromDate,
+        toDate: input.toDate,
+      });
+    },
     onSuccess: () => {
       const keys = new Set([
         "attendance-register",

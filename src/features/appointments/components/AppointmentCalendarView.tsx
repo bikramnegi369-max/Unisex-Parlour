@@ -131,6 +131,17 @@ interface PositionedEarlyReleaseSegment {
   scheduledEndTimeStr: string;
 }
 
+interface PositionedBufferSegment {
+  topPx: number;
+  heightPx: number;
+  leftPct: number;
+  widthPct: number;
+  durationMins: number;
+  startTimeStr: string;
+  endTimeStr: string;
+  isOutsideViewport: boolean;
+}
+
 interface PositionedAppointment {
   appt: Appointment;
   topPx: number;
@@ -142,6 +153,7 @@ interface PositionedAppointment {
   earlyMins?: number | null;
   overrun?: PositionedOverrunSegment | null;
   earlyRelease?: PositionedEarlyReleaseSegment | null;
+  bufferSegment?: PositionedBufferSegment | null;
   isOutsideViewport: boolean;
   isClippedTop: boolean;
   isClippedBottom: boolean;
@@ -407,6 +419,46 @@ function layoutAppointments(
       }
     }
 
+    // Turnaround buffer segment calculation:
+    // Visible only on active appointments (scheduled / in_progress) when bufferMinutes > 0.
+    // Hidden once completed/cancelled/no_show so freed slots look clear on busy calendars.
+    let positionedBufferSegment: PositionedBufferSegment | null = null;
+    const bufferMins = Number(appt.bufferMinutes ?? 0);
+    if (
+      bufferMins > 0 &&
+      (appt.status === "scheduled" || appt.status === "in_progress")
+    ) {
+      const bufferStartMin = effectiveEnd;
+      const bufferEndMin = effectiveEnd + bufferMins;
+      const bufferStartFromViewport = bufferStartMin - viewportStartHour * 60;
+      const bufferTopPx = Math.max(0, (bufferStartFromViewport / 60) * hourPx);
+      const rawBufferHeightPx = (bufferMins / 60) * hourPx;
+      const bufferHeightPx = Math.max(
+        14,
+        Math.min(rawBufferHeightPx, Math.max(0, viewportHeightPx - bufferTopPx)),
+      );
+      const isBufferOutside =
+        bufferStartMin >= viewportEndHour * 60 ||
+        bufferEndMin <= viewportStartHour * 60;
+      const formatMinToHHmm = (totalMin: number) => {
+        const clamped = ((totalMin % 1440) + 1440) % 1440;
+        const hh = String(Math.floor(clamped / 60)).padStart(2, "0");
+        const mm = String(clamped % 60).padStart(2, "0");
+        return `${hh}:${mm}`;
+      };
+
+      positionedBufferSegment = {
+        topPx: bufferTopPx,
+        heightPx: bufferHeightPx,
+        leftPct,
+        widthPct,
+        durationMins: bufferMins,
+        startTimeStr: formatMinToHHmm(bufferStartMin),
+        endTimeStr: formatMinToHHmm(bufferEndMin),
+        isOutsideViewport: isBufferOutside,
+      };
+    }
+
     positioned.push({
       appt,
       topPx,
@@ -418,6 +470,7 @@ function layoutAppointments(
       earlyMins: item.earlyMins,
       overrun: positionedOverrun,
       earlyRelease: positionedEarlyRelease,
+      bufferSegment: positionedBufferSegment,
       isOutsideViewport:
         effectiveStart >= viewportEndHour * 60 ||
         effectiveEnd <= viewportStartHour * 60,
@@ -1814,6 +1867,7 @@ export function AppointmentCalendarView({
                             lateDelayMins,
                             overrun,
                             earlyRelease,
+                            bufferSegment,
                             isOutsideViewport,
                             isClippedTop,
                             isClippedBottom,
@@ -2060,6 +2114,37 @@ export function AppointmentCalendarView({
                                     </div>
                                   )}
                                 </div>
+
+                                {/* Turnaround / Cleanup Buffer Segment */}
+                                {/* Renders attached below scheduled/in_progress cards so staff clearly see why the gap is blocked */}
+                                {bufferSegment &&
+                                  !bufferSegment.isOutsideViewport &&
+                                  !overrun && (
+                                    <div
+                                      data-testid={`appointment-buffer-${appt.id}`}
+                                      data-appointment-buffer="true"
+                                      data-no-pan="true"
+                                      onClick={(e) => e.stopPropagation()}
+                                      style={{
+                                        top: `${bufferSegment.topPx}px`,
+                                        height: `${bufferSegment.heightPx}px`,
+                                        left: `${bufferSegment.leftPct}%`,
+                                        width: `${bufferSegment.widthPct}%`,
+                                      }}
+                                      className="absolute rounded-b-md border border-dashed border-amber-500/45 bg-[repeating-linear-gradient(135deg,rgba(245,158,11,0.08),rgba(245,158,11,0.08)_5px,transparent_5px,transparent_10px)] px-1.5 py-0.5 text-[9px] text-amber-800 dark:text-amber-300 select-none overflow-hidden flex items-center gap-1 z-10 pointer-events-auto"
+                                      title={`Turnaround / cleanup buffer: ${bufferSegment.durationMins}m (${bufferSegment.startTimeStr} → ${bufferSegment.endTimeStr}). Staff available after ${bufferSegment.endTimeStr}.`}
+                                    >
+                                      <Timer className="w-2.5 h-2.5 shrink-0 opacity-80" />
+                                      <span className="font-semibold truncate">
+                                        {bufferSegment.durationMins}m buffer
+                                      </span>
+                                      {bufferSegment.heightPx >= 24 && (
+                                        <span className="opacity-75 truncate">
+                                          ({bufferSegment.startTimeStr}–{bufferSegment.endTimeStr})
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
 
                                 {/* Released Capacity Segment (Early Finish Slack) */}
                                 {/* Renders when an appointment completes early, visibly freeing up the lane */}

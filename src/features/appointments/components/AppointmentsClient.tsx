@@ -782,7 +782,14 @@ export function AppointmentsClient() {
                 toast.info("Appointment was dropped at its current time and staff.");
               }
             } catch (err: unknown) {
-              const msg = (err as Error)?.message || "Failed to update appointment position";
+              const axiosErr = err as {
+                response?: { data?: { message?: string } };
+                message?: string;
+              };
+              const msg =
+                axiosErr?.response?.data?.message ||
+                axiosErr?.message ||
+                "Failed to update appointment position";
               toast.error(msg);
             }
           }}

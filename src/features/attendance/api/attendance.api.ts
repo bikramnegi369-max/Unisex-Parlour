@@ -417,17 +417,31 @@ export async function toggleProviderConfigurationStatus(
   return data.data;
 }
 
-export async function syncProviderNow(providerName: string) {
-  const { data } = await apiClient.post<
-    ApiResponse<{
-      skipped: boolean;
-      reason?: string;
-      fetchedCount?: number;
-      source?: string;
-    }>
-  >(
+export interface SyncProviderNowPayload {
+  fromDate?: string;
+  toDate?: string;
+}
+
+export interface SyncProviderNowResult {
+  skipped: boolean;
+  reason?: string;
+  fetchedCount?: number;
+  summaryRowCount?: number;
+  fromDate?: string;
+  throughDate?: string;
+  isBackfill?: boolean;
+  source?: string;
+}
+
+export async function syncProviderNow(
+  providerName: string,
+  payload?: SyncProviderNowPayload,
+) {
+  const { data } = await apiClient.post<ApiResponse<SyncProviderNowResult>>(
     `/attendance/providers/${encodeURIComponent(providerName)}/sync`,
-    {},
+    payload?.fromDate && payload?.toDate
+      ? { fromDate: payload.fromDate, toDate: payload.toDate }
+      : {},
     currentBranch,
   );
   return data;

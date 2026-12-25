@@ -29,7 +29,19 @@ export const loyaltyProgramConfigSchema = z.object({
   // NEW: Whether membership purchases earn loyalty points
   earnOnMembershipPurchases: z.boolean().default(true),
   // Maximum points per invoice (null or 0 means no cap)
-  maxPointsPerInvoice: z.number().int().min(0).nullable().default(null),
+  maxPointsPerInvoice: z.preprocess(
+    (val) => {
+      if (val === "" || val === null || val === undefined) return null;
+      const num = Number(val);
+      return Number.isNaN(num) ? val : num;
+    },
+    z
+      .number()
+      .int("Max points per invoice must be an integer")
+      .min(0, "Max points cannot be negative")
+      .nullable()
+      .default(null),
+  ),
 });
 
 export type LoyaltyProgramConfigFormValues = z.infer<

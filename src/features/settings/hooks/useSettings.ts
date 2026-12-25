@@ -67,6 +67,9 @@ export function useUpdateBranchSettings(branchId: string | null) {
       queryClient.invalidateQueries({ queryKey: ["settings-branch"] });
       queryClient.invalidateQueries({ queryKey: ["settings-effective"] });
       queryClient.invalidateQueries({ queryKey: ["branches"] });
+      queryClient.invalidateQueries({ queryKey: ["staff-roster"], refetchType: "all" });
+      queryClient.invalidateQueries({ queryKey: ["staff-availability"], refetchType: "all" });
+      queryClient.invalidateQueries({ queryKey: ["calendar-staff-availability"], refetchType: "all" });
     },
   });
 }

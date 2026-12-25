@@ -54,6 +54,7 @@ export interface AppointmentServiceSnapshot {
   membershipCode?: string | null;
   membershipDiscountAmount?: number;
   membershipDiscountPercentage?: number;
+  bufferMinutes?: number;
 }
 
 export interface AppointmentPricing {
@@ -117,6 +118,9 @@ export interface Appointment {
   totalDuration?: number; // in minutes
   startAt?: string; // ISO Datetime
   endAt?: string; // ISO Datetime
+  bufferMinutes?: number; // Turnaround/cleanup buffer after service end (minutes)
+  blockedEndAt?: string | null; // Occupied end instant (endAt + bufferMinutes)
+  bufferSource?: string;
   notes?: string;
   cancellationReason?: string;
   cancellation?: AppointmentCancellation;

@@ -8,6 +8,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import {
   AlertTriangle,
   CalendarClock,
+  CalendarRange,
   Fingerprint,
   RefreshCw,
   Search,
@@ -51,6 +52,7 @@ import type {
 import StaffDeviceMappingTab from "./StaffDeviceMappingTab";
 import MonthlyMusterRollTab from "./MonthlyMusterRollTab";
 import ProviderConfigurationDialog from "./ProviderConfigurationDialog";
+import SyncDateRangeDialog from "./SyncDateRangeDialog";
 
 type Panel = "register" | "muster" | "conflicts" | "providers" | "mappings";
 const attendanceStatuses: AttendanceStatus[] = [
@@ -126,6 +128,7 @@ export default function AttendanceWorkspace() {
   const [eventDeviceId, setEventDeviceId] = useState("");
   const [eventId, setEventId] = useState("");
   const [isProviderDialogOpen, setIsProviderDialogOpen] = useState(false);
+  const [isBackfillDialogOpen, setIsBackfillDialogOpen] = useState(false);
   const [editingProviderConfig, setEditingProviderConfig] = useState<
     (ProviderStatus["configurations"][number] & { endpointUrl?: string }) | null
   >(null);
@@ -935,6 +938,15 @@ export default function AttendanceWorkspace() {
                           size="sm"
                           variant="outline"
                           disabled={syncProviderNow.isPending}
+                          onClick={() => setIsBackfillDialogOpen(true)}
+                        >
+                          <CalendarRange className="mr-1.5 h-3.5 w-3.5" />
+                          Sync Date Range
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={syncProviderNow.isPending}
                           onClick={() => {
                             syncProviderNow.mutate("etimeoffice", {
                               onSuccess: (res) => {
@@ -1171,6 +1183,11 @@ export default function AttendanceWorkspace() {
         onOpenChange={setIsProviderDialogOpen}
         supportedProviders={providerStatus.data?.supportedProviders || []}
         initialConfig={editingProviderConfig}
+      />
+      <SyncDateRangeDialog
+        open={isBackfillDialogOpen}
+        onOpenChange={setIsBackfillDialogOpen}
+        today={today}
       />
 
       {!canAdjust && panel !== "providers" && (

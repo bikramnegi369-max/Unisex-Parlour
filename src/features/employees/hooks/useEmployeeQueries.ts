@@ -210,5 +210,7 @@ export function useStaffRoster(
     queryKey,
     queryFn: () => getStaffRoster(staffId!, effectiveBranchId!),
     enabled: isEnabled,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 }
