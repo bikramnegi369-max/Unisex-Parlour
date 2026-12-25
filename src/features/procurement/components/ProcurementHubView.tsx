@@ -18,10 +18,14 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SyncButton } from "@/components/ui/sync-button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "sonner";
 import SupplierDirectoryView from "./SupplierDirectoryView";
 import PurchaseOrdersView from "./PurchaseOrdersView";
 import GoodsReceivingView from "./GoodsReceivingView";
 import SupplierInvoicesView from "./SupplierInvoicesView";
+import { ProcurementRecentRowsSkeleton } from "./ProcurementSkeletons";
 import { PurchaseOrder } from "../types/procurement.types";
 
 export default function ProcurementHubView() {
@@ -36,10 +40,27 @@ export default function ProcurementHubView() {
   const canViewSuppliers = hasPermission(user, "procurement.suppliers.view");
   const canViewOrders = hasPermission(user, "procurement.orders.view");
 
-  const { data: overview, isLoading } = useProcurementOverview(
-    currentBranchId,
-    canViewOrders,
-  );
+  const {
+    data: overview,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useProcurementOverview(currentBranchId, canViewOrders);
+
+  const isOverviewBusy = isLoading || isFetching;
+
+  const handleRefreshOverview = async () => {
+    try {
+      const result = await refetch();
+      if (result.isError) {
+        toast.error("Failed to refresh procurement overview.");
+        return;
+      }
+      toast.success("Procurement overview refreshed.");
+    } catch {
+      toast.error("Failed to refresh procurement overview.");
+    }
+  };
 
   const handleStartReceiving = (po: PurchaseOrder) => {
     setSelectedPOForReceiving(po);
@@ -99,6 +120,14 @@ export default function ProcurementHubView() {
       {/* Main Tab Views */}
       {activeTab === "overview" && (
         <div className="space-y-6">
+          <div className="flex items-center justify-end">
+            <SyncButton
+              isSyncing={isFetching}
+              onSync={handleRefreshOverview}
+              label="Refresh"
+            />
+          </div>
+
           {/* Summary Metric Cards */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
             <div className="bg-card p-4 rounded-xl border border-border space-y-1">
@@ -106,9 +135,13 @@ export default function ProcurementHubView() {
                 Active Suppliers
                 <Truck className="h-3.5 w-3.5 text-primary" />
               </span>
-              <p className="text-xl font-bold text-foreground">
-                {overview?.activeSuppliersCount || 0}
-              </p>
+              <div className="text-xl font-bold text-foreground">
+                {isOverviewBusy ? (
+                  <Skeleton className="h-6 w-12" />
+                ) : (
+                  overview?.activeSuppliersCount || 0
+                )}
+              </div>
             </div>
 
             <div className="bg-card p-4 rounded-xl border border-border space-y-1">
@@ -116,9 +149,13 @@ export default function ProcurementHubView() {
                 Draft Orders
                 <Clock className="h-3.5 w-3.5 text-amber-500" />
               </span>
-              <p className="text-xl font-bold text-foreground">
-                {overview?.draftOrdersCount || 0}
-              </p>
+              <div className="text-xl font-bold text-foreground">
+                {isOverviewBusy ? (
+                  <Skeleton className="h-6 w-12" />
+                ) : (
+                  overview?.draftOrdersCount || 0
+                )}
+              </div>
             </div>
 
             <div className="bg-card p-4 rounded-xl border border-border space-y-1">
@@ -126,13 +163,13 @@ export default function ProcurementHubView() {
                 Awaiting Delivery
                 <PackageCheck className="h-3.5 w-3.5 text-blue-500" />
               </span>
-              <p className="text-xl font-bold text-foreground">
-                {isLoading ? (
-                  <span className="inline-block h-6 w-12 rounded bg-muted animate-pulse" />
+              <div className="text-xl font-bold text-foreground">
+                {isOverviewBusy ? (
+                  <Skeleton className="h-6 w-12" />
                 ) : (
                   overview?.awaitingDeliveryCount || 0
                 )}
-              </p>
+              </div>
             </div>
 
             <div className="bg-card p-4 rounded-xl border border-border space-y-1">
@@ -140,13 +177,13 @@ export default function ProcurementHubView() {
                 Partially Received
                 <AlertCircle className="h-3.5 w-3.5 text-amber-500" />
               </span>
-              <p className="text-xl font-bold text-foreground">
-                {isLoading ? (
-                  <span className="inline-block h-6 w-12 rounded bg-muted animate-pulse" />
+              <div className="text-xl font-bold text-foreground">
+                {isOverviewBusy ? (
+                  <Skeleton className="h-6 w-12" />
                 ) : (
                   overview?.partiallyReceivedCount || 0
                 )}
-              </p>
+              </div>
             </div>
 
             <div className="bg-card p-4 rounded-xl border border-border space-y-1">
@@ -154,13 +191,13 @@ export default function ProcurementHubView() {
                 Unpaid Invoices
                 <Receipt className="h-3.5 w-3.5 text-rose-500" />
               </span>
-              <p className="text-xl font-bold text-foreground">
-                {isLoading ? (
-                  <span className="inline-block h-6 w-12 rounded bg-muted animate-pulse" />
+              <div className="text-xl font-bold text-foreground">
+                {isOverviewBusy ? (
+                  <Skeleton className="h-6 w-12" />
                 ) : (
                   overview?.unpaidInvoicesCount || 0
                 )}
-              </p>
+              </div>
             </div>
 
             <div className="bg-card p-4 rounded-xl border border-border space-y-1">
@@ -168,13 +205,13 @@ export default function ProcurementHubView() {
                 Outstanding Balance
                 <CreditCard className="h-3.5 w-3.5 text-primary" />
               </span>
-              <p className="text-xl font-bold text-primary">
-                {isLoading ? (
-                  <span className="inline-block h-6 w-20 rounded bg-muted animate-pulse" />
+              <div className="text-xl font-bold text-primary">
+                {isOverviewBusy ? (
+                  <Skeleton className="h-6 w-20" />
                 ) : (
                   `₹${(overview?.outstandingSupplierBalance || 0).toLocaleString()}`
                 )}
-              </p>
+              </div>
             </div>
           </div>
 
@@ -232,7 +269,9 @@ export default function ProcurementHubView() {
               </div>
 
               <div className="space-y-2">
-                {(overview?.recentOrders || []).length === 0 ? (
+                {isOverviewBusy ? (
+                  <ProcurementRecentRowsSkeleton count={3} />
+                ) : (overview?.recentOrders || []).length === 0 ? (
                   <p className="text-xs text-muted-foreground py-4 text-center">
                     No recent orders
                   </p>
@@ -277,7 +316,9 @@ export default function ProcurementHubView() {
               </div>
 
               <div className="space-y-2">
-                {(overview?.recentReceipts || []).length === 0 ? (
+                {isOverviewBusy ? (
+                  <ProcurementRecentRowsSkeleton count={3} />
+                ) : (overview?.recentReceipts || []).length === 0 ? (
                   <p className="text-xs text-muted-foreground py-4 text-center">
                     No recent inward receipts
                   </p>

@@ -507,6 +507,20 @@ export function PayrollDashboardView() {
     blockedCount: 0,
   };
 
+  // Refresh feedback state machine ("idle" | "refreshing" | "success" | "error")
+  const [refreshState, setRefreshState] = useState<
+    "idle" | "refreshing" | "success" | "error"
+  >("idle");
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current) {
+        clearTimeout(refreshTimerRef.current);
+      }
+    };
+  }, []);
+
   // Reset Filters Handler
   const handleResetFilters = () => {
     setPeriodFilterMode("period");
@@ -519,6 +533,28 @@ export function PayrollDashboardView() {
     setSearchTerm("");
     setStatusFilter("all");
     setPage(1);
+  };
+
+  const handleRefresh = async () => {
+    if (refreshTimerRef.current) {
+      clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = null;
+    }
+    setRefreshState("refreshing");
+    const result = await refetchRecords();
+    if (result.isError) {
+      setRefreshState("error");
+      toast.error(
+        getErrorMessage(result.error, "Failed to refresh payroll records"),
+      );
+    } else {
+      setRefreshState("success");
+      toast.success("Payroll records refreshed");
+    }
+    refreshTimerRef.current = setTimeout(() => {
+      setRefreshState("idle");
+      refreshTimerRef.current = null;
+    }, 2200);
   };
 
   const hasActiveFilters =
@@ -1108,7 +1144,11 @@ export function PayrollDashboardView() {
           </div>
 
           {/* KPI Dashboard Cards — Authoritative Totals */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div
+            className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 transition-opacity duration-200 ${
+              isRefetchingRecords ? "animate-pulse opacity-80" : "opacity-100"
+            }`}
+          >
             <div className="bg-card border rounded-2xl p-4 shadow-sm space-y-1">
               <span className="text-xs font-medium text-muted-foreground flex items-center justify-between">
                 <span>
@@ -1175,6 +1215,11 @@ export function PayrollDashboardView() {
                 onSelectTab={(mode) => {
                   setPeriodFilterMode(mode);
                   setPage(1);
+                  if (refreshTimerRef.current) {
+                    clearTimeout(refreshTimerRef.current);
+                    refreshTimerRef.current = null;
+                  }
+                  setRefreshState("idle");
                 }}
                 items={[
                   { key: "period", label: "Specific Period" },
@@ -1188,14 +1233,40 @@ export function PayrollDashboardView() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => refetchRecords()}
-                  disabled={isRefetchingRecords}
-                  className="h-8 text-xs"
+                  onClick={handleRefresh}
+                  disabled={isRefetchingRecords || refreshState === "refreshing"}
+                  aria-live="polite"
+                  className={`h-8 text-xs relative overflow-hidden transition-all duration-200 ${
+                    refreshState === "refreshing" || isRefetchingRecords
+                      ? "animate-pulse bg-muted/60 text-muted-foreground border-border"
+                      : refreshState === "success"
+                        ? "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                        : refreshState === "error"
+                          ? "border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          : ""
+                  }`}
                 >
-                  <RefreshCw
-                    className={`w-3.5 h-3.5 mr-1.5 ${isRefetchingRecords ? "animate-spin" : ""}`}
-                  />
-                  Refresh
+                  {refreshState === "refreshing" || isRefetchingRecords ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                      Refreshing...
+                    </>
+                  ) : refreshState === "success" ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
+                      Refreshed
+                    </>
+                  ) : refreshState === "error" ? (
+                    <>
+                      <AlertTriangle className="w-3.5 h-3.5 mr-1.5" />
+                      Failed
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+                      Refresh
+                    </>
+                  )}
                 </Button>
 
                 {canCalculate && periodFilterMode === "period" && (

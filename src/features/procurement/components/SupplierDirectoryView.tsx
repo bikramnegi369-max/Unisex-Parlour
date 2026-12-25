@@ -25,13 +25,15 @@ import {
   Building,
   Edit2,
   Trash2,
-  RefreshCw,
   Clock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SyncButton } from "@/components/ui/sync-button";
 import { Input } from "@/components/ui/input";
 import { Dialog } from "@/components/ui/dialog";
 import { Pagination } from "@/components/ui/pagination";
+import { toast } from "sonner";
+import { ProcurementListSkeleton } from "./ProcurementSkeletons";
 
 export default function SupplierDirectoryView() {
   const { user } = useAuth();
@@ -140,6 +142,19 @@ export default function SupplierDirectoryView() {
 
   const suppliers: Supplier[] = data?.data || [];
 
+  const handleRefresh = async () => {
+    try {
+      const result = await refetch();
+      if (result.isError) {
+        toast.error("Failed to refresh suppliers.");
+        return;
+      }
+      toast.success("Suppliers refreshed successfully.");
+    } catch {
+      toast.error("Failed to refresh suppliers.");
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header Banner */}
@@ -156,18 +171,11 @@ export default function SupplierDirectoryView() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="flex items-center gap-2 text-xs"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`}
-            />
-            Refresh
-          </Button>
+          <SyncButton
+            isSyncing={isFetching}
+            onSync={handleRefresh}
+            label="Refresh"
+          />
           {canManage && (
             <Button
               onClick={handleOpenAdd}
@@ -224,10 +232,8 @@ export default function SupplierDirectoryView() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Suppliers List */}
         <div className="lg:col-span-2 space-y-3">
-          {isLoading ? (
-            <div className="p-8 text-center text-sm text-muted-foreground bg-card rounded-xl border border-border animate-pulse">
-              Loading authorized suppliers...
-            </div>
+          {isLoading || isFetching ? (
+            <ProcurementListSkeleton count={4} />
           ) : suppliers.length === 0 ? (
             <div className="p-12 text-center bg-card rounded-2xl border border-border space-y-3">
               <Truck className="h-10 w-10 text-muted-foreground/40 mx-auto" />

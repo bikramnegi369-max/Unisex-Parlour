@@ -12,7 +12,12 @@ const mockReceiveMutation = {
 
 vi.mock("../hooks/useProcurement", () => ({
   useReceiveGoods: vi.fn(() => mockReceiveMutation),
-  useGoodsReceipts: vi.fn(() => ({ data: { data: [] }, isLoading: false })),
+  useGoodsReceipts: vi.fn(() => ({
+    data: { data: [] },
+    isLoading: false,
+    isFetching: false,
+    refetch: vi.fn(() => Promise.resolve({ isError: false })),
+  })),
   usePurchaseOrders: vi.fn(() => ({
     data: {
       data: [
@@ -44,6 +49,8 @@ vi.mock("../hooks/useProcurement", () => ({
       ],
     },
     isLoading: false,
+    isFetching: false,
+    refetch: vi.fn(() => Promise.resolve({ isError: false })),
   })),
 }));
 

@@ -32,17 +32,18 @@ import {
   Receipt,
   Plus,
   CreditCard,
-  RefreshCw,
   Eye,
   Printer,
   Download,
   FileText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SyncButton } from "@/components/ui/sync-button";
 import { Input } from "@/components/ui/input";
 import { Dialog } from "@/components/ui/dialog";
 import { Pagination } from "@/components/ui/pagination";
 import { toast } from "sonner";
+import { ProcurementListSkeleton } from "./ProcurementSkeletons";
 
 export default function SupplierInvoicesView() {
   const { user } = useAuth();
@@ -335,6 +336,34 @@ export default function SupplierInvoicesView() {
   const invoices: SupplierInvoice[] = invoicesData?.data || [];
   const payments: SupplierPayment[] = paymentsData?.data || [];
 
+  const handleRefresh = async () => {
+    const isInvoicesTab = activeTab === "invoices";
+    try {
+      const result = isInvoicesTab
+        ? await refetchInvoices()
+        : await refetchPayments();
+      if (result.isError) {
+        toast.error(
+          isInvoicesTab
+            ? "Failed to refresh supplier invoices."
+            : "Failed to refresh payment log.",
+        );
+        return;
+      }
+      toast.success(
+        isInvoicesTab
+          ? "Supplier invoices refreshed."
+          : "Payment log refreshed.",
+      );
+    } catch {
+      toast.error(
+        isInvoicesTab
+          ? "Failed to refresh supplier invoices."
+          : "Failed to refresh payment log.",
+      );
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header Banner */}
@@ -351,26 +380,13 @@ export default function SupplierInvoicesView() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              activeTab === "invoices" ? refetchInvoices() : refetchPayments()
-            }
-            disabled={
+          <SyncButton
+            isSyncing={
               activeTab === "invoices" ? invoicesFetching : paymentsFetching
             }
-            className="text-xs"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 mr-1.5 ${
-                (activeTab === "invoices" ? invoicesFetching : paymentsFetching)
-                  ? "animate-spin"
-                  : ""
-              }`}
-            />
-            Sync
-          </Button>
+            onSync={handleRefresh}
+            label="Sync"
+          />
           <SectionTabs
             ariaLabel="Supplier invoices sections"
             activeTab={activeTab}
@@ -413,10 +429,8 @@ export default function SupplierInvoicesView() {
 
       {activeTab === "invoices" ? (
         <div className="space-y-3">
-          {invoicesLoading ? (
-            <div className="p-8 text-center text-sm text-muted-foreground bg-card rounded-xl border border-border animate-pulse">
-              Loading supplier invoices...
-            </div>
+          {invoicesLoading || invoicesFetching ? (
+            <ProcurementListSkeleton count={4} />
           ) : invoices.length === 0 ? (
             <div className="p-12 text-center bg-card rounded-2xl border border-border space-y-3">
               <Receipt className="h-10 w-10 text-muted-foreground/40 mx-auto" />
@@ -583,10 +597,8 @@ export default function SupplierInvoicesView() {
       ) : (
         /* Payments Tab */
         <div className="space-y-3">
-          {paymentsLoading ? (
-            <div className="p-8 text-center text-sm text-muted-foreground bg-card rounded-xl border border-border animate-pulse">
-              Loading payment history...
-            </div>
+          {paymentsLoading || paymentsFetching ? (
+            <ProcurementListSkeleton count={4} />
           ) : payments.length === 0 ? (
             <div className="p-12 text-center bg-card rounded-2xl border border-border space-y-3">
               <CreditCard className="h-10 w-10 text-muted-foreground/40 mx-auto" />

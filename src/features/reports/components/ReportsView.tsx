@@ -6,7 +6,15 @@ import { useHorizontalHoverScroll } from "@/hooks/useHorizontalHoverScroll";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { format, isValid, parseISO } from "date-fns";
-import { BarChart3, DollarSign, Users, UserCheck, Scissors, Package } from "lucide-react";
+import { toast } from "sonner";
+import {
+  BarChart3,
+  DollarSign,
+  Users,
+  UserCheck,
+  Scissors,
+  Package,
+} from "lucide-react";
 import PermissionGate from "@/components/layout/PermissionGate";
 import { ReportsFilterParams } from "@/features/reports/types/reports.types";
 import {
@@ -20,6 +28,7 @@ import {
 import { reportsApi } from "@/features/reports/api/reports.api";
 import {
   ReportsFilterBar,
+  RefreshStatus,
   resolvePresetRange,
 } from "@/features/reports/components/ReportsFilterBar";
 import { OverviewReportView } from "@/features/reports/components/OverviewReportView";
@@ -30,7 +39,13 @@ import { ServiceAnalyticsReportView } from "@/features/reports/components/Servic
 import { InventoryReportView } from "@/features/reports/components/InventoryReportView";
 import { useBranchContext } from "@/hooks/useBranchContext";
 
-type ReportTab = "overview" | "revenue" | "staff" | "retention" | "services" | "inventory";
+type ReportTab =
+  | "overview"
+  | "revenue"
+  | "staff"
+  | "retention"
+  | "services"
+  | "inventory";
 
 const VALID_REPORT_TABS: readonly ReportTab[] = [
   "overview",
@@ -41,11 +56,18 @@ const VALID_REPORT_TABS: readonly ReportTab[] = [
   "inventory",
 ];
 
-const VALID_COMPARE_WITH: readonly NonNullable<ReportsFilterParams["compareWith"]>[] = [
-  "previous_period",
-  "previous_year",
-  "none",
-];
+const REPORT_TAB_LABELS: Record<ReportTab, string> = {
+  overview: "Overview report",
+  revenue: "Revenue & Collections report",
+  staff: "Staff Performance report",
+  retention: "Customer Retention report",
+  services: "Service Analytics report",
+  inventory: "Inventory & Stock report",
+};
+
+const VALID_COMPARE_WITH: readonly NonNullable<
+  ReportsFilterParams["compareWith"]
+>[] = ["previous_period", "previous_year", "none"];
 
 function isValidDateParam(value: string | null): value is string {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -129,8 +151,13 @@ export default function ReportsPage() {
   const [activeTab, setActiveTab] = useState<ReportTab>(
     () => parseReportsUrlState(searchParams, defaultFilters).tab,
   );
-  const { containerProps: tabScrollProps } = useHorizontalHoverScroll<HTMLDivElement>();
+  const { containerProps: tabScrollProps } =
+    useHorizontalHoverScroll<HTMLDivElement>();
   const [isExporting, setIsExporting] = useState(false);
+  const [refreshStatus, setRefreshStatus] = useState<RefreshStatus>("idle");
+  const refreshResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
   const { branchKey } = useBranchContext();
   const [pagination, setPagination] = useState<PaginationState>({
     ...initialPagination,
@@ -159,7 +186,10 @@ export default function ReportsPage() {
       params.set("startDate", nextFilters.startDate);
       params.set("endDate", nextFilters.endDate);
 
-      if (!nextFilters.compareWith || nextFilters.compareWith === "previous_period") {
+      if (
+        !nextFilters.compareWith ||
+        nextFilters.compareWith === "previous_period"
+      ) {
         params.delete("compareWith");
       } else {
         params.set("compareWith", nextFilters.compareWith);
@@ -167,7 +197,9 @@ export default function ReportsPage() {
 
       const query = params.toString();
       lastWrittenQueryRef.current = query;
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+      router.replace(query ? `${pathname}?${query}` : pathname, {
+        scroll: false,
+      });
     },
     [pathname, router, searchParams],
   );
@@ -188,7 +220,20 @@ export default function ReportsPage() {
     setPagination((prev) => resetReportPagination({ ...prev, branchKey }));
   }, [branchKey, defaultFilters, searchParams, searchParamsKey]);
 
+  useEffect(() => {
+    return () => {
+      if (refreshResetTimerRef.current) {
+        clearTimeout(refreshResetTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleTabChange = (nextTab: ReportTab) => {
+    if (refreshResetTimerRef.current) {
+      clearTimeout(refreshResetTimerRef.current);
+      refreshResetTimerRef.current = null;
+    }
+    setRefreshStatus("idle");
     setActiveTab(nextTab);
     syncUrlParams(nextTab, filters);
   };
@@ -244,27 +289,78 @@ export default function ReportsPage() {
   // Queries (only active tab query executes)
   const overviewQuery = useReportsOverview(filters, activeTab === "overview");
   const revenueQuery = useRevenueReport(revenueParams, activeTab === "revenue");
-  const staffQuery = useStaffPerformanceReport(staffParams, activeTab === "staff");
-  const retentionQuery = useCustomerRetentionReport(retentionParams, activeTab === "retention");
-  const servicesQuery = useServiceAnalyticsReport(servicesParams, activeTab === "services");
-  const inventoryQuery = useInventoryReport(inventoryParams, activeTab === "inventory");
+  const staffQuery = useStaffPerformanceReport(
+    staffParams,
+    activeTab === "staff",
+  );
+  const retentionQuery = useCustomerRetentionReport(
+    retentionParams,
+    activeTab === "retention",
+  );
+  const servicesQuery = useServiceAnalyticsReport(
+    servicesParams,
+    activeTab === "services",
+  );
+  const inventoryQuery = useInventoryReport(
+    inventoryParams,
+    activeTab === "inventory",
+  );
 
   const isActiveFetching = Boolean(
     (activeTab === "overview" && overviewQuery.isFetching) ||
-      (activeTab === "revenue" && revenueQuery.isFetching) ||
-      (activeTab === "staff" && staffQuery.isFetching) ||
-      (activeTab === "retention" && retentionQuery.isFetching) ||
-      (activeTab === "services" && servicesQuery.isFetching) ||
-      (activeTab === "inventory" && inventoryQuery.isFetching),
+    (activeTab === "revenue" && revenueQuery.isFetching) ||
+    (activeTab === "staff" && staffQuery.isFetching) ||
+    (activeTab === "retention" && retentionQuery.isFetching) ||
+    (activeTab === "services" && servicesQuery.isFetching) ||
+    (activeTab === "inventory" && inventoryQuery.isFetching),
   );
 
-  const handleRefresh = () => {
-    if (activeTab === "overview") overviewQuery.refetch();
-    else if (activeTab === "revenue") revenueQuery.refetch();
-    else if (activeTab === "staff") staffQuery.refetch();
-    else if (activeTab === "retention") retentionQuery.refetch();
-    else if (activeTab === "services") servicesQuery.refetch();
-    else if (activeTab === "inventory") inventoryQuery.refetch();
+  const isActiveLoading = Boolean(
+    (activeTab === "overview" && overviewQuery.isLoading) ||
+    (activeTab === "revenue" && revenueQuery.isLoading) ||
+    (activeTab === "staff" && staffQuery.isLoading) ||
+    (activeTab === "retention" && retentionQuery.isLoading) ||
+    (activeTab === "services" && servicesQuery.isLoading) ||
+    (activeTab === "inventory" && inventoryQuery.isLoading),
+  );
+
+  const isBackgroundRefreshing = isActiveFetching && !isActiveLoading;
+
+  const scheduleRefreshStatusReset = (delayMs: number) => {
+    if (refreshResetTimerRef.current) {
+      clearTimeout(refreshResetTimerRef.current);
+    }
+    refreshResetTimerRef.current = setTimeout(() => {
+      setRefreshStatus("idle");
+      refreshResetTimerRef.current = null;
+    }, delayMs);
+  };
+
+  const handleRefresh = async () => {
+    if (refreshResetTimerRef.current) {
+      clearTimeout(refreshResetTimerRef.current);
+      refreshResetTimerRef.current = null;
+    }
+    setRefreshStatus("refreshing");
+
+    const tabLabel = REPORT_TAB_LABELS[activeTab];
+    let result;
+    if (activeTab === "overview") result = await overviewQuery.refetch();
+    else if (activeTab === "revenue") result = await revenueQuery.refetch();
+    else if (activeTab === "staff") result = await staffQuery.refetch();
+    else if (activeTab === "retention") result = await retentionQuery.refetch();
+    else if (activeTab === "services") result = await servicesQuery.refetch();
+    else if (activeTab === "inventory") result = await inventoryQuery.refetch();
+
+    if (result?.isError || result?.error) {
+      setRefreshStatus("error");
+      toast.error(`Failed to refresh ${tabLabel}. Please try again.`);
+      scheduleRefreshStatusReset(3500);
+    } else {
+      setRefreshStatus("success");
+      toast.success(`${tabLabel} refreshed`);
+      scheduleRefreshStatusReset(2500);
+    }
   };
 
   const handleExportCsv = async () => {
@@ -278,7 +374,7 @@ export default function ReportsPage() {
       link.href = url;
       link.setAttribute(
         "download",
-        `${activeTab}-report-${filters.startDate}-to-${filters.endDate}.csv`
+        `${activeTab}-report-${filters.startDate}-to-${filters.endDate}.csv`,
       );
       document.body.appendChild(link);
       link.click();
@@ -308,6 +404,7 @@ export default function ReportsPage() {
         exportable={activeTab === "revenue" || activeTab === "inventory"}
         isExporting={isExporting}
         isFetching={isActiveFetching}
+        refreshStatus={refreshStatus}
       />
 
       {/* Navigation Tabs */}
@@ -413,85 +510,113 @@ export default function ReportsPage() {
       </div>
 
       {/* Tab Panels */}
-      <div className="pt-2">
-        {activeTab === "overview" && (
-          <OverviewReportView
-            data={overviewQuery.data}
-            isLoading={overviewQuery.isLoading}
-            onNavigateTab={(tab) => handleTabChange(tab as ReportTab)}
-          />
+      <div
+        className="relative pt-2"
+        aria-busy={isActiveFetching}
+        data-refreshing={isBackgroundRefreshing}
+      >
+        {isBackgroundRefreshing && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden rounded-full bg-primary/15"
+          >
+            <div className="h-full w-full animate-pulse bg-linear-to-r from-transparent via-primary to-transparent" />
+          </div>
         )}
-
-        {activeTab === "revenue" && (
-          <PermissionGate permission="reports.revenue.view">
-            <RevenueReportView
-              data={revenueQuery.data}
-              isLoading={revenueQuery.isLoading}
-              onPageChange={(page) => updatePage("revenuePage", page)}
-              onPageSizeChange={(limit) =>
-                updatePageSize("revenuePage", "revenueLimit", limit)
-              }
+        <div
+          className={`transition-opacity duration-200 ${
+            isBackgroundRefreshing ? "opacity-70" : "opacity-100"
+          }`}
+        >
+          {activeTab === "overview" && (
+            <OverviewReportView
+              data={overviewQuery.data}
+              isLoading={overviewQuery.isLoading}
+              onNavigateTab={(tab) => handleTabChange(tab as ReportTab)}
             />
-          </PermissionGate>
-        )}
+          )}
 
-        {activeTab === "staff" && (
-          <PermissionGate permission="reports.performance.view">
-            <StaffPerformanceReportView
-              data={staffQuery.data}
-              isLoading={staffQuery.isLoading}
-              onPageChange={(page) => updatePage("staffPage", page)}
-              onPageSizeChange={(limit) => updatePageSize("staffPage", "staffLimit", limit)}
-            />
-          </PermissionGate>
-        )}
+          {activeTab === "revenue" && (
+            <PermissionGate permission="reports.revenue.view">
+              <RevenueReportView
+                data={revenueQuery.data}
+                isLoading={revenueQuery.isLoading}
+                onPageChange={(page) => updatePage("revenuePage", page)}
+                onPageSizeChange={(limit) =>
+                  updatePageSize("revenuePage", "revenueLimit", limit)
+                }
+              />
+            </PermissionGate>
+          )}
 
-        {activeTab === "retention" && (
-          <PermissionGate permission="reports.retention.view">
-            <CustomerRetentionReportView
-              data={retentionQuery.data}
-              isLoading={retentionQuery.isLoading}
-              onPageChange={(page) => updatePage("retentionPage", page)}
-              onPageSizeChange={(limit) =>
-                updatePageSize("retentionPage", "retentionLimit", limit)
-              }
-            />
-          </PermissionGate>
-        )}
+          {activeTab === "staff" && (
+            <PermissionGate permission="reports.performance.view">
+              <StaffPerformanceReportView
+                data={staffQuery.data}
+                isLoading={staffQuery.isLoading}
+                onPageChange={(page) => updatePage("staffPage", page)}
+                onPageSizeChange={(limit) =>
+                  updatePageSize("staffPage", "staffLimit", limit)
+                }
+              />
+            </PermissionGate>
+          )}
 
-        {activeTab === "services" && (
-          <PermissionGate permission="reports.services.view">
-            <ServiceAnalyticsReportView
-              data={servicesQuery.data}
-              isLoading={servicesQuery.isLoading}
-              onServicesPageChange={(page) => updatePage("servicesPage", page)}
-              onServicesPageSizeChange={(limit) =>
-                updatePageSize("servicesPage", "servicesLimit", limit)
-              }
-              onCategoriesPageChange={(page) => updatePage("categoryPage", page)}
-              onCategoriesPageSizeChange={(limit) =>
-                updatePageSize("categoryPage", "categoryLimit", limit)
-              }
-            />
-          </PermissionGate>
-        )}
+          {activeTab === "retention" && (
+            <PermissionGate permission="reports.retention.view">
+              <CustomerRetentionReportView
+                data={retentionQuery.data}
+                isLoading={retentionQuery.isLoading}
+                onPageChange={(page) => updatePage("retentionPage", page)}
+                onPageSizeChange={(limit) =>
+                  updatePageSize("retentionPage", "retentionLimit", limit)
+                }
+              />
+            </PermissionGate>
+          )}
 
-        {activeTab === "inventory" && (
-          <PermissionGate permission="reports.inventory.view">
-            <InventoryReportView
-              data={inventoryQuery.data}
-              isLoading={inventoryQuery.isLoading}
-              onLowStockPageChange={(page) => updatePage("lowStockPage", page)}
-              onLowStockPageSizeChange={(limit) =>
-                updatePageSize("lowStockPage", "lowStockLimit", limit)
-              }
-              onMovementPageChange={(page) => updatePage("movementPage", page)}
-              onMovementPageSizeChange={(limit) =>
-                updatePageSize("movementPage", "movementLimit", limit)
-              }
-            />
-          </PermissionGate>
-        )}
+          {activeTab === "services" && (
+            <PermissionGate permission="reports.services.view">
+              <ServiceAnalyticsReportView
+                data={servicesQuery.data}
+                isLoading={servicesQuery.isLoading}
+                onServicesPageChange={(page) =>
+                  updatePage("servicesPage", page)
+                }
+                onServicesPageSizeChange={(limit) =>
+                  updatePageSize("servicesPage", "servicesLimit", limit)
+                }
+                onCategoriesPageChange={(page) =>
+                  updatePage("categoryPage", page)
+                }
+                onCategoriesPageSizeChange={(limit) =>
+                  updatePageSize("categoryPage", "categoryLimit", limit)
+                }
+              />
+            </PermissionGate>
+          )}
+
+          {activeTab === "inventory" && (
+            <PermissionGate permission="reports.inventory.view">
+              <InventoryReportView
+                data={inventoryQuery.data}
+                isLoading={inventoryQuery.isLoading}
+                onLowStockPageChange={(page) =>
+                  updatePage("lowStockPage", page)
+                }
+                onLowStockPageSizeChange={(limit) =>
+                  updatePageSize("lowStockPage", "lowStockLimit", limit)
+                }
+                onMovementPageChange={(page) =>
+                  updatePage("movementPage", page)
+                }
+                onMovementPageSizeChange={(limit) =>
+                  updatePageSize("movementPage", "movementLimit", limit)
+                }
+              />
+            </PermissionGate>
+          )}
+        </div>
       </div>
     </div>
   );

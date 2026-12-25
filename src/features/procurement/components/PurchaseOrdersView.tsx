@@ -26,14 +26,16 @@ import {
   Search,
   Trash2,
   PackageCheck,
-  RefreshCw,
   Truck,
   Eye,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SyncButton } from "@/components/ui/sync-button";
 import { Input } from "@/components/ui/input";
 import { Dialog } from "@/components/ui/dialog";
 import { Pagination } from "@/components/ui/pagination";
+import { toast } from "sonner";
+import { ProcurementListSkeleton } from "./ProcurementSkeletons";
 
 interface PurchaseOrdersViewProps {
   onSelectPOForReceiving?: (po: PurchaseOrder) => void;
@@ -168,6 +170,19 @@ export default function PurchaseOrdersView({
 
   const orders: PurchaseOrder[] = ordersData?.data || [];
 
+  const handleRefreshOrders = async () => {
+    try {
+      const result = await refetchOrders();
+      if (result.isError) {
+        toast.error("Failed to refresh purchase orders.");
+        return;
+      }
+      toast.success("Purchase orders refreshed successfully.");
+    } catch {
+      toast.error("Failed to refresh purchase orders.");
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header Banner */}
@@ -184,18 +199,11 @@ export default function PurchaseOrdersView({
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => refetchOrders()}
-            disabled={ordersFetching}
-            className="flex items-center gap-2 text-xs"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${ordersFetching ? "animate-spin" : ""}`}
-            />
-            Sync
-          </Button>
+          <SyncButton
+            isSyncing={ordersFetching}
+            onSync={handleRefreshOrders}
+            label="Sync"
+          />
           {canCreate && (
             <Button
               onClick={handleOpenCreate}
@@ -246,10 +254,8 @@ export default function PurchaseOrdersView({
       {/* Order List & Detail Split View */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-3">
-          {ordersLoading ? (
-            <div className="p-8 text-center text-sm text-muted-foreground bg-card rounded-xl border border-border animate-pulse">
-              Loading purchase orders...
-            </div>
+          {ordersLoading || ordersFetching ? (
+            <ProcurementListSkeleton count={4} />
           ) : orders.length === 0 ? (
             <div className="p-12 text-center bg-card rounded-2xl border border-border space-y-3">
               <FileText className="h-10 w-10 text-muted-foreground/40 mx-auto" />

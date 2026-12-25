@@ -22,13 +22,17 @@ import {
   FileCheck,
   History,
   Calendar,
-  RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SyncButton } from "@/components/ui/sync-button";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { toast } from "sonner";
+import {
+  ProcurementGridSkeleton,
+  ProcurementListSkeleton,
+} from "./ProcurementSkeletons";
 
 interface GoodsReceivingViewProps {
   selectedPO?: PurchaseOrder | null;
@@ -114,7 +118,8 @@ export default function GoodsReceivingView({
     name: "items",
   });
 
-  // Re-initialize form whenever activePO changes
+  // Re-initialize form whenever activePO identity changes
+  const activePOId = activePO?.id;
   useEffect(() => {
     if (activePO && activePO.items) {
       reset({
@@ -134,7 +139,8 @@ export default function GoodsReceivingView({
         })),
       });
     }
-  }, [activePO, reset]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePOId, reset]);
 
   const onSubmit = async (values: ReceiveGoodsFormValues) => {
     if (!activePO) return;
@@ -161,6 +167,34 @@ export default function GoodsReceivingView({
   };
 
   const receipts: GoodsReceiptNote[] = receiptsData?.data || [];
+
+  const handleRefresh = async () => {
+    const isReceiveTab = activeTab === "receive";
+    try {
+      const result = isReceiveTab
+        ? await refetchOrders()
+        : await refetchReceipts();
+      if (result.isError) {
+        toast.error(
+          isReceiveTab
+            ? "Failed to refresh pending purchase orders."
+            : "Failed to refresh receipt history.",
+        );
+        return;
+      }
+      toast.success(
+        isReceiveTab
+          ? "Pending purchase orders refreshed."
+          : "Receipt history refreshed.",
+      );
+    } catch {
+      toast.error(
+        isReceiveTab
+          ? "Failed to refresh pending purchase orders."
+          : "Failed to refresh receipt history.",
+      );
+    }
+  };
 
   const onInvalid = (formErrors: FieldErrors<ReceiveGoodsFormValues>) => {
     console.error("GRN validation errors:", formErrors);
@@ -194,26 +228,13 @@ export default function GoodsReceivingView({
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              activeTab === "receive" ? refetchOrders() : refetchReceipts()
-            }
-            disabled={
+          <SyncButton
+            isSyncing={
               activeTab === "receive" ? ordersFetching : receiptsFetching
             }
-            className="text-xs font-semibold flex items-center gap-1.5"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${
-                (activeTab === "receive" ? ordersFetching : receiptsFetching)
-                  ? "animate-spin"
-                  : ""
-              }`}
-            />
-            Sync
-          </Button>
+            onSync={handleRefresh}
+            label="Sync"
+          />
           <SectionTabs
             ariaLabel="Goods receiving sections"
             activeTab={activeTab}
@@ -248,10 +269,8 @@ export default function GoodsReceivingView({
               </p>
             </div>
 
-            {ordersLoading ? (
-              <div className="p-6 text-center text-xs text-muted-foreground animate-pulse">
-                Loading pending purchase orders...
-              </div>
+            {ordersLoading || ordersFetching ? (
+              <ProcurementGridSkeleton count={4} />
             ) : eligibleOrders.length === 0 ? (
               <div className="p-6 text-center text-xs text-muted-foreground border border-dashed border-border rounded-xl">
                 No pending purchase orders available for receiving.
@@ -484,10 +503,8 @@ export default function GoodsReceivingView({
       ) : (
         /* Receipt History Tab */
         <div className="space-y-3">
-          {receiptsLoading ? (
-            <div className="p-8 text-center text-sm text-muted-foreground bg-card rounded-xl border border-border animate-pulse">
-              Loading goods receipt notes...
-            </div>
+          {receiptsLoading || receiptsFetching ? (
+            <ProcurementListSkeleton count={4} />
           ) : receipts.length === 0 ? (
             <div className="p-12 text-center bg-card rounded-2xl border border-border space-y-3">
               <FileCheck className="h-10 w-10 text-muted-foreground/40 mx-auto" />

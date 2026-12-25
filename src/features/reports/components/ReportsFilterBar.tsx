@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { format, subDays, startOfMonth } from "date-fns";
-import { Calendar, Download, RefreshCw } from "lucide-react";
+import { AlertCircle, Calendar, CheckCircle2, Download, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ReportsFilterParams } from "../types/reports.types";
 
@@ -55,6 +55,8 @@ export function detectActivePreset(
   return DATE_PRESETS.find(matches)?.id ?? "custom";
 }
 
+export type RefreshStatus = "idle" | "refreshing" | "success" | "error";
+
 interface ReportsFilterBarProps {
   filters: ReportsFilterParams;
   onFilterChange: (newFilters: ReportsFilterParams) => void;
@@ -63,6 +65,7 @@ interface ReportsFilterBarProps {
   exportable?: boolean;
   isExporting?: boolean;
   isFetching?: boolean;
+  refreshStatus?: RefreshStatus;
 }
 
 export const ReportsFilterBar: React.FC<ReportsFilterBarProps> = ({
@@ -73,6 +76,7 @@ export const ReportsFilterBar: React.FC<ReportsFilterBarProps> = ({
   exportable = false,
   isExporting = false,
   isFetching = false,
+  refreshStatus = "idle",
 }) => {
   const [preferredPreset, setPreferredPreset] = useState<DatePresetId | null>(null);
 
@@ -204,18 +208,48 @@ export const ReportsFilterBar: React.FC<ReportsFilterBarProps> = ({
 
       {/* Action Buttons */}
       <div className="flex items-center gap-2">
-        {onRefresh && (
-          <button
-            type="button"
-            onClick={onRefresh}
-            aria-busy={isFetching}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
-            title="Refresh Report Data"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", isFetching && "animate-spin")} />
-            Refresh
-          </button>
-        )}
+        {onRefresh && (() => {
+          const effectiveStatus: RefreshStatus =
+            isFetching || refreshStatus === "refreshing" ? "refreshing" : refreshStatus;
+          return (
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isFetching}
+              aria-busy={isFetching}
+              aria-live="polite"
+              data-refresh-status={effectiveStatus}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-80",
+                effectiveStatus === "success"
+                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                  : effectiveStatus === "error"
+                    ? "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-400"
+                    : effectiveStatus === "refreshing"
+                      ? "border-primary/40 bg-primary/5 text-primary animate-pulse"
+                      : "border-border bg-background hover:bg-muted",
+              )}
+              title="Refresh Report Data"
+            >
+              {effectiveStatus === "success" ? (
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              ) : effectiveStatus === "error" ? (
+                <AlertCircle className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+              ) : (
+                <RefreshCw className={cn("h-3.5 w-3.5", isFetching && "animate-spin")} />
+              )}
+              <span>
+                {effectiveStatus === "refreshing"
+                  ? "Refreshing..."
+                  : effectiveStatus === "success"
+                    ? "Refreshed"
+                    : effectiveStatus === "error"
+                      ? "Failed"
+                      : "Refresh"}
+              </span>
+            </button>
+          );
+        })()}
         {exportable && onExportCsv && (
           <button
             type="button"
