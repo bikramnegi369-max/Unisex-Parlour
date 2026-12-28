@@ -4,6 +4,7 @@ import { useBranchContext } from "@/hooks/useBranchContext";
 import { hasPermission } from "@/lib/permissions";
 import {
   adjustAttendance,
+  adjustAttendancePunch,
   getAttendanceDetail,
   getAttendanceRegister,
   getBranchAttendanceConflicts,
@@ -105,6 +106,34 @@ function useAttendanceMutation<TVariables>(mutationFn: (variables: TVariables) =
 }
 
 export const useAdjustAttendance = () => useAttendanceMutation(adjustAttendance);
+export function useAdjustAttendancePunch() {
+  const queryClient = useQueryClient();
+  const { getBranchQueryKey } = useBranchContext();
+  return useMutation({
+    mutationFn: ({
+      punchId,
+      payload,
+    }: {
+      punchId: string;
+      payload: { action: "toggle_type" | "mark_duplicate"; reason: string };
+    }) => adjustAttendancePunch(punchId, payload),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getBranchQueryKey("attendance-register") }),
+        queryClient.invalidateQueries({ queryKey: getBranchQueryKey("attendance-detail") }),
+        queryClient.invalidateQueries({ queryKey: getBranchQueryKey("monthly-muster-roll") }),
+        queryClient.invalidateQueries({ queryKey: getBranchQueryKey("attendance-branch-conflicts") }),
+        queryClient.invalidateQueries({ queryKey: getBranchQueryKey("attendance-leave-conflicts") }),
+        queryClient.invalidateQueries({
+          predicate: (query) => {
+            const key = query.queryKey[0];
+            return key === "staff-availability" || key === "calendar-staff-availability";
+          },
+        }),
+      ]);
+    },
+  });
+}
 export const useResolveBranchAttendanceConflict = () => useAttendanceMutation(resolveBranchAttendanceConflict);
 export const useResolveLeaveAppointmentConflict = () => useAttendanceMutation(resolveLeaveAppointmentConflict);
 export const useRecordLeaveException = () => useAttendanceMutation(recordLeaveException);

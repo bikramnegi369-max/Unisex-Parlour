@@ -53,6 +53,7 @@ import type {
 import StaffDeviceMappingTab from "./StaffDeviceMappingTab";
 import MonthlyMusterRollTab from "./MonthlyMusterRollTab";
 import ProviderConfigurationDialog from "./ProviderConfigurationDialog";
+import SwitchPunchTypeDialog from "./SwitchPunchTypeDialog";
 import SyncDateRangeDialog from "./SyncDateRangeDialog";
 
 type Panel = "register" | "muster" | "conflicts" | "providers" | "mappings";
@@ -130,6 +131,9 @@ export default function AttendanceWorkspace() {
   const [eventId, setEventId] = useState("");
   const [isProviderDialogOpen, setIsProviderDialogOpen] = useState(false);
   const [isBackfillDialogOpen, setIsBackfillDialogOpen] = useState(false);
+  const [switchingPunch, setSwitchingPunch] = useState<AttendancePunch | null>(
+    null,
+  );
   const [editingProviderConfig, setEditingProviderConfig] = useState<
     (ProviderStatus["configurations"][number] & { endpointUrl?: string }) | null
   >(null);
@@ -553,21 +557,7 @@ export default function AttendanceWorkspace() {
                                       size="sm"
                                       variant="outline"
                                       className="h-7 px-2 text-xs"
-                                      onClick={async () => {
-                                        const reason = window.prompt(
-                                          `Reason for switching punch to ${punch.punchType === "in" ? "OUT" : "IN"}:`,
-                                          "Biometric device missed M_Flag",
-                                        );
-                                        if (!reason || reason.trim().length < 3)
-                                          return;
-                                        const { adjustAttendancePunch } =
-                                          await import("../api/attendance.api");
-                                        await adjustAttendancePunch(punch._id, {
-                                          action: "toggle_type",
-                                          reason: reason.trim(),
-                                        });
-                                        detail.refetch();
-                                      }}
+                                      onClick={() => setSwitchingPunch(punch)}
                                     >
                                       Switch to{" "}
                                       {punch.punchType === "in" ? "Out" : "In"}
@@ -1202,6 +1192,13 @@ export default function AttendanceWorkspace() {
         open={isBackfillDialogOpen}
         onOpenChange={setIsBackfillDialogOpen}
         today={today}
+      />
+      <SwitchPunchTypeDialog
+        key={switchingPunch?._id || "closed"}
+        punch={switchingPunch}
+        staffName={detail.data?.staff.name}
+        timeZone={detail.data?.timezone}
+        onClose={() => setSwitchingPunch(null)}
       />
 
       {!canAdjust && panel !== "providers" && (
