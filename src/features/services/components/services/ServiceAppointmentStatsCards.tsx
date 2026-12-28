@@ -85,7 +85,7 @@ export const ServiceAppointmentStatsCards = React.memo(
               <TrendingUp className="h-4 w-4" />
             </div>
           </div>
-          <p className="text-xl sm:text-2xl font-bold text-foreground tracking-tight whitespace-nowrap overflow-x-auto scrollbar-none py-0.5">
+          <p className="text-xl sm:text-2xl font-bold text-foreground tracking-tight tabular-nums wrap-break-word py-0.5">
             {formatCurrency(stats.totalRevenue)}
           </p>
           <span className="text-[11px] text-muted-foreground block leading-tight">
@@ -94,5 +94,5 @@ export const ServiceAppointmentStatsCards = React.memo(
         </div>
       </div>
     );
-  }
+  },
 );

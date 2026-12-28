@@ -22,6 +22,7 @@ import { SectionTabs } from "@/components/ui/section-tabs";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMonthlyMusterRoll } from "../hooks/useAttendance";
+import { formatDate } from "@/lib/formatters";
 import { bulkAdjustAttendanceRecords } from "../api/attendance.api";
 
 interface MonthlyMusterRollTabProps {
@@ -36,6 +37,15 @@ interface DailyBreakdownEntry {
   isPaid?: boolean;
   isWorkingDay?: boolean;
   isReconciled?: boolean;
+  inTime?: string | null;
+  outTime?: string | null;
+}
+
+function formatPunchTime(iso?: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
 interface MusterRollRow {
@@ -157,7 +167,8 @@ function getDayStatusMeta(entry?: DailyBreakdownEntry): {
       return {
         code: "·",
         label: "Scheduled / Upcoming",
-        cellClass: "bg-background text-muted-foreground border-dashed border-border",
+        cellClass:
+          "bg-background text-muted-foreground border-dashed border-border",
       };
     default:
       return {
@@ -166,14 +177,6 @@ function getDayStatusMeta(entry?: DailyBreakdownEntry): {
         cellClass: "bg-muted text-muted-foreground",
       };
   }
-}
-
-function buildDayTooltip(dateStr: string, entry?: DailyBreakdownEntry): string {
-  const meta = getDayStatusMeta(entry);
-  const parts = [dateStr, meta.label];
-  if (entry?.eventName) parts.push(entry.eventName);
-  if (entry?.isReconciled) parts.push("Reconciled");
-  return parts.join(" · ");
 }
 
 export default function MonthlyMusterRollTab({
@@ -516,7 +519,11 @@ export default function MonthlyMusterRollTab({
       <Card>
         <CardHeader>
           <CardTitle className="text-base flex items-center justify-between gap-2 flex-wrap">
-            <span>Monthly Muster Roll Summary ({monthYear})</span>
+            <span>
+              {viewMode === "matrix"
+                ? `Monthly Muster Roll Daily Matrix (${monthYear})`
+                : `Monthly Muster Roll Summary (${monthYear})`}
+            </span>
             <div className="flex items-center gap-2">
               {!isAllBranchesSelected &&
                 totals &&
@@ -629,7 +636,8 @@ export default function MonthlyMusterRollTab({
           {!isLoading &&
             !isError &&
             data?.musterRoll &&
-            data.musterRoll.length > 0 && (() => {
+            data.musterRoll.length > 0 &&
+            (() => {
               const calendarEvents = new Map<
                 string,
                 {
@@ -701,269 +709,383 @@ export default function MonthlyMusterRollTab({
                       ))}
                     </div>
                   )}
-                  {viewMode === "matrix" && (() => {
-                    const dates: string[] =
-                      (data as { dates?: string[] }).dates &&
-                      (data as { dates?: string[] }).dates!.length > 0
-                        ? (data as { dates?: string[] }).dates!
-                        : Object.keys(firstBreakdown || {}).sort();
+                  {viewMode === "matrix" &&
+                    (() => {
+                      const dates: string[] =
+                        (data as { dates?: string[] }).dates &&
+                        (data as { dates?: string[] }).dates!.length > 0
+                          ? (data as { dates?: string[] }).dates!
+                          : Object.keys(firstBreakdown || {}).sort();
 
-                    return (
-                      <>
-                        <div className="px-4 py-2 border-b bg-muted/10 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                          <span className="font-semibold uppercase tracking-wider mr-1">
-                            Legend:
-                          </span>
-                          {[
-                            { code: "P", text: "Present", cls: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300" },
-                            { code: "L", text: "Late", cls: "bg-orange-500/15 text-orange-800 dark:text-orange-300" },
-                            { code: "E", text: "Early Exit", cls: "bg-amber-500/15 text-amber-800 dark:text-amber-300" },
-                            { code: "I", text: "Incomplete", cls: "bg-yellow-500/20 text-yellow-900 dark:text-yellow-200" },
-                            { code: "PL", text: "Paid Leave", cls: "bg-purple-500/15 text-purple-800 dark:text-purple-300" },
-                            { code: "UL", text: "Unpaid Leave", cls: "bg-rose-500/15 text-rose-800 dark:text-rose-300" },
-                            { code: "A", text: "Absent", cls: "bg-red-500/15 text-red-800 dark:text-red-300" },
-                            { code: "WO", text: "Weekly Off", cls: "bg-muted text-muted-foreground" },
-                            { code: "H", text: "Holiday", cls: "bg-amber-500/20 text-amber-900 dark:text-amber-200" },
-                            { code: "C", text: "Closure", cls: "bg-destructive/15 text-destructive" },
-                          ].map((item) => (
-                            <span key={item.code} className="inline-flex items-center gap-1">
-                              <span
-                                className={`inline-flex h-4 min-w-5 items-center justify-center rounded px-1 font-semibold ${item.cls}`}
-                              >
-                                {item.code}
-                              </span>
-                              <span>{item.text}</span>
+                      return (
+                        <>
+                          <div className="px-4 py-2 border-b bg-muted/10 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                            <span className="font-semibold uppercase tracking-wider mr-1">
+                              Legend:
                             </span>
-                          ))}
-                        </div>
-                        <div className="overflow-x-auto">
-                          <table className="w-full text-left text-xs border-collapse">
-                            <thead>
-                              <tr className="border-b bg-muted/50 text-muted-foreground font-semibold">
-                                <th className="sticky left-0 z-10 bg-muted p-2.5 min-w-44 border-r">
-                                  Staff Member
-                                </th>
-                                {dates.map((dateStr) => {
-                                  const dayNum = dateStr.slice(8, 10);
-                                  const dow = new Date(`${dateStr}T00:00:00Z`).getUTCDay();
-                                  const isWeekend = dow === 0;
-                                  return (
-                                    <th
-                                      key={dateStr}
-                                      className={`px-1 py-2 text-center min-w-8 border-r last:border-r-0 ${
-                                        isWeekend ? "bg-muted/80" : ""
-                                      }`}
-                                      title={dateStr}
-                                    >
-                                      <div className="leading-none">{dayNum}</div>
-                                      <div className="text-[10px] font-normal mt-0.5">
-                                        {WEEKDAY_LETTERS[dow]}
-                                      </div>
-                                    </th>
-                                  );
-                                })}
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y">
-                              {(data.musterRoll as MusterRollRow[]).map((row) => (
-                                <tr
-                                  key={row.staff._id}
-                                  className="hover:bg-muted/20 transition-colors"
+                            {[
+                              {
+                                code: "P",
+                                text: "Present",
+                                cls: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
+                              },
+                              {
+                                code: "L",
+                                text: "Late",
+                                cls: "bg-orange-500/15 text-orange-800 dark:text-orange-300",
+                              },
+                              {
+                                code: "E",
+                                text: "Early Exit",
+                                cls: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
+                              },
+                              {
+                                code: "I",
+                                text: "Incomplete",
+                                cls: "bg-yellow-500/20 text-yellow-900 dark:text-yellow-200",
+                              },
+                              {
+                                code: "PL",
+                                text: "Paid Leave",
+                                cls: "bg-purple-500/15 text-purple-800 dark:text-purple-300",
+                              },
+                              {
+                                code: "UL",
+                                text: "Unpaid Leave",
+                                cls: "bg-rose-500/15 text-rose-800 dark:text-rose-300",
+                              },
+                              {
+                                code: "A",
+                                text: "Absent",
+                                cls: "bg-red-500/15 text-red-800 dark:text-red-300",
+                              },
+                              {
+                                code: "WO",
+                                text: "Weekly Off",
+                                cls: "bg-muted text-muted-foreground",
+                              },
+                              {
+                                code: "H",
+                                text: "Holiday",
+                                cls: "bg-amber-500/20 text-amber-900 dark:text-amber-200",
+                              },
+                              {
+                                code: "C",
+                                text: "Closure",
+                                cls: "bg-destructive/15 text-destructive",
+                              },
+                            ].map((item) => (
+                              <span
+                                key={item.code}
+                                className="inline-flex items-center gap-1"
+                              >
+                                <span
+                                  className={`inline-flex h-4 min-w-5 items-center justify-center rounded px-1 font-semibold ${item.cls}`}
                                 >
-                                  <td className="sticky left-0 z-10 bg-background p-2.5 border-r">
-                                    <button
-                                      type="button"
-                                      onClick={() => setSelectedStaffRow(row)}
-                                      className="text-left hover:underline focus:outline-none"
-                                      title="Click to view monthly calendar"
-                                    >
-                                      <div className="font-medium text-foreground">
-                                        {row.staff.name}
-                                      </div>
-                                      <div className="text-[11px] text-muted-foreground">
-                                        {row.staff.staffCode}
-                                      </div>
-                                    </button>
-                                  </td>
+                                  {item.code}
+                                </span>
+                                <span>{item.text}</span>
+                              </span>
+                            ))}
+                          </div>
+                          <div className="overflow-x-auto">
+                            <table className="w-full text-left text-xs border-collapse">
+                              <thead>
+                                <tr className="border-b bg-muted/50 text-muted-foreground font-semibold">
+                                  <th className="sticky left-0 z-10 bg-muted p-2.5 min-w-44 border-r">
+                                    Staff Member
+                                  </th>
                                   {dates.map((dateStr) => {
-                                    const entry = row.dailyBreakdown?.[dateStr];
-                                    const meta = getDayStatusMeta(entry);
+                                    const dayNum = dateStr.slice(8, 10);
+                                    const dow = new Date(
+                                      `${dateStr}T00:00:00Z`,
+                                    ).getUTCDay();
+                                    const isWeekend = dow === 0;
                                     return (
-                                      <td
+                                      <th
                                         key={dateStr}
-                                        className="p-0.5 text-center border-r last:border-r-0"
-                                        title={buildDayTooltip(dateStr, entry)}
+                                        className={`px-1 py-2 text-center min-w-8 border-r last:border-r-0 ${
+                                          isWeekend ? "bg-muted/80" : ""
+                                        }`}
+                                        title={dateStr}
                                       >
-                                        <span
-                                          className={`inline-flex h-6 w-7 items-center justify-center rounded border text-[10px] font-semibold ${meta.cellClass}`}
-                                        >
-                                          {meta.code}
-                                        </span>
-                                      </td>
+                                        <div className="leading-none">
+                                          {dayNum}
+                                        </div>
+                                        <div className="text-[10px] font-normal mt-0.5">
+                                          {WEEKDAY_LETTERS[dow]}
+                                        </div>
+                                      </th>
                                     );
                                   })}
                                 </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </>
-                    );
-                  })()}
-                  {viewMode === "summary" && (
-                  <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="border-b bg-muted/50 text-muted-foreground font-semibold">
-                      <th className="p-3 min-w-45">Staff Member</th>
-                      <th className="p-3 text-center">Eligible</th>
-                      <th className="p-3 text-center text-emerald-700">
-                        Present
-                      </th>
-                      <th className="p-3 text-center text-orange-700">Late</th>
-                      <th className="p-3 text-center text-amber-700">
-                        Early Exit
-                      </th>
-                      <th className="p-3 text-center text-purple-700">
-                        Paid Leave
-                      </th>
-                      <th className="p-3 text-center text-rose-700">Unpaid</th>
-                      <th className="p-3 text-center text-red-700">Absent</th>
-                      <th className="p-3 text-center">Incomplete</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {data.musterRoll.map(
-                      (row: {
-                        staff: {
-                          _id: string;
-                          name: string;
-                          staffCode: string;
-                          designation?: string;
-                        };
-                        metrics: {
-                          eligibleDays: number;
-                          presentDays: number;
-                          lateDays: number;
-                          earlyDepartureDays: number;
-                          approvedPaidLeaveDays: number;
-                          approvedUnpaidLeaveDays: number;
-                          absentDays: number;
-                          incompleteDays: number;
-                        };
-                        dailyBreakdown?: Record<
-                          string,
-                          { status: string; date: string }
-                        >;
-                      }) => (
-                        <tr
-                          key={row.staff._id}
-                          className="hover:bg-muted/30 transition-colors"
-                        >
-                          <td className="p-3">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedStaffRow(row as MusterRollRow)}
-                              className="text-left hover:underline focus:outline-none"
-                              title="Click to view full month date-wise calendar"
-                            >
-                              <div className="font-medium text-foreground">
-                                {row.staff.name}
-                              </div>
-                              <div className="text-[11px] text-muted-foreground">
-                                {row.staff.staffCode} • {row.staff.designation}
-                              </div>
-                            </button>
-                          </td>
-                          <td className="p-3 text-center font-medium">
-                            {row.metrics.eligibleDays}
-                          </td>
-                          <td className="p-3 text-center font-semibold text-emerald-700">
-                            {row.metrics.presentDays}
-                          </td>
-                          <td className="p-3 text-center text-orange-700">
-                            {row.metrics.lateDays > 0 ? (
-                              <Badge
-                                variant="outline"
-                                className="border-orange-200 bg-orange-50 text-orange-800"
-                              >
-                                {row.metrics.lateDays}
-                              </Badge>
-                            ) : (
-                              "0"
-                            )}
-                          </td>
-                          <td className="p-3 text-center text-amber-700">
-                            {row.metrics.earlyDepartureDays > 0 ? (
-                              <Badge
-                                variant="outline"
-                                className="border-amber-200 bg-amber-50 text-amber-800"
-                              >
-                                {row.metrics.earlyDepartureDays}
-                              </Badge>
-                            ) : (
-                              "0"
-                            )}
-                          </td>
-                          <td className="p-3 text-center text-purple-700 font-medium">
-                            {row.metrics.approvedPaidLeaveDays}
-                          </td>
-                          <td className="p-3 text-center text-rose-700">
-                            {row.metrics.approvedUnpaidLeaveDays}
-                          </td>
-                          <td className="p-3 text-center text-red-700 font-semibold">
-                            {row.metrics.absentDays}
-                          </td>
-                          <td className="p-3 text-center">
-                            <div className="inline-flex items-center justify-center gap-2">
-                              <span
-                                className={
-                                  row.metrics.incompleteDays > 0
-                                    ? "font-semibold text-amber-700"
-                                    : "text-muted-foreground"
-                                }
-                              >
-                                {row.metrics.incompleteDays}
-                              </span>
-                              {!isAllBranchesSelected &&
-                                row.metrics.incompleteDays > 0 && (
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-6 px-2 text-xs border-amber-300 text-amber-800 hover:bg-amber-50"
-                                    onClick={() => {
-                                      const staffIncomplete = (
-                                        Object.values(
-                                          row.dailyBreakdown || {},
-                                        ) as Array<{
-                                          status: string;
-                                          date: string;
-                                        }>
-                                      )
-                                        .filter(
-                                          (d) => d.status === "incomplete",
-                                        )
-                                        .map((d) => ({
-                                          staffId: row.staff._id,
-                                          staffName: row.staff.name,
-                                          staffCode: row.staff.staffCode,
-                                          date: d.date,
-                                        }));
-                                      openReconcileDialog(staffIncomplete);
-                                    }}
-                                  >
-                                    Reconcile
-                                  </Button>
+                              </thead>
+                              <tbody className="divide-y">
+                                {(data.musterRoll as MusterRollRow[]).map(
+                                  (row) => (
+                                    <tr
+                                      key={row.staff._id}
+                                      className="hover:bg-muted/20 transition-colors"
+                                    >
+                                      <td className="sticky left-0 z-10 bg-background p-2.5 border-r">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setSelectedStaffRow(row)
+                                          }
+                                          className="group/staff flex w-full cursor-pointer items-center justify-between gap-2 text-left focus:outline-none"
+                                          title="Click to view monthly calendar"
+                                        >
+                                          <div className="min-w-0">
+                                            <div className="font-medium text-foreground transition-colors group-hover/staff:text-primary group-hover/staff:underline">
+                                              {row.staff.name}
+                                            </div>
+                                            <div className="text-[11px] text-muted-foreground">
+                                              {row.staff.staffCode}
+                                            </div>
+                                          </div>
+                                          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60 transition-transform group-hover/staff:translate-x-0.5 group-hover/staff:text-primary" />
+                                        </button>
+                                      </td>
+                                      {dates.map((dateStr) => {
+                                        const entry =
+                                          row.dailyBreakdown?.[dateStr];
+                                        const meta = getDayStatusMeta(entry);
+                                        return (
+                                          <td
+                                            key={dateStr}
+                                            className="p-0.5 text-center border-r last:border-r-0"
+                                          >
+                                            <div className="group relative inline-flex justify-center">
+                                              <span
+                                                className={`inline-flex h-6 w-7 cursor-default items-center justify-center rounded border text-[10px] font-semibold ${meta.cellClass}`}
+                                              >
+                                                {meta.code}
+                                              </span>
+                                              <div
+                                                role="tooltip"
+                                                className={`pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 hidden w-max min-w-36 -translate-x-1/2 rounded-md border px-2.5 py-1.5 text-left text-[11px] shadow-md backdrop-blur-sm group-hover:block bg-background/95 ${meta.cellClass}`}
+                                              >
+                                                <div className="font-semibold leading-tight">
+                                                  {meta.label}
+                                                </div>
+                                                <div className="text-[10px] opacity-80">
+                                                  {formatDate(dateStr)}
+                                                </div>
+                                                {(entry?.inTime ||
+                                                  entry?.outTime) && (
+                                                  <div className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 border-t border-current/15 pt-1 text-[10px]">
+                                                    <span className="opacity-75">
+                                                      In:
+                                                    </span>
+                                                    <span className="font-medium">
+                                                      {formatPunchTime(
+                                                        entry.inTime,
+                                                      )}
+                                                    </span>
+                                                    <span className="opacity-75">
+                                                      Out:
+                                                    </span>
+                                                    <span className="font-medium">
+                                                      {formatPunchTime(
+                                                        entry.outTime,
+                                                      )}
+                                                    </span>
+                                                  </div>
+                                                )}
+                                                {entry?.eventName && (
+                                                  <div className="mt-0.5 text-[10px] opacity-85">
+                                                    {entry.eventName}
+                                                  </div>
+                                                )}
+                                                {entry?.isReconciled && (
+                                                  <div className="mt-0.5 text-[10px] font-medium">
+                                                    Reconciled
+                                                  </div>
+                                                )}
+                                              </div>
+                                            </div>
+                                          </td>
+                                        );
+                                      })}
+                                    </tr>
+                                  ),
                                 )}
-                            </div>
-                          </td>
-                        </tr>
-                      ),
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                              </tbody>
+                            </table>
+                          </div>
+                        </>
+                      );
+                    })()}
+                  {viewMode === "summary" && (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                          <tr className="border-b bg-muted/50 text-muted-foreground font-semibold">
+                            <th className="p-3 min-w-45">Staff Member</th>
+                            <th className="p-3 text-center">Eligible</th>
+                            <th className="p-3 text-center text-emerald-700">
+                              Present
+                            </th>
+                            <th className="p-3 text-center text-orange-700">
+                              Late
+                            </th>
+                            <th className="p-3 text-center text-amber-700">
+                              Early Exit
+                            </th>
+                            <th className="p-3 text-center text-purple-700">
+                              Paid Leave
+                            </th>
+                            <th className="p-3 text-center text-rose-700">
+                              Unpaid
+                            </th>
+                            <th className="p-3 text-center text-red-700">
+                              Absent
+                            </th>
+                            <th className="p-3 text-center">Incomplete</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {data.musterRoll.map(
+                            (row: {
+                              staff: {
+                                _id: string;
+                                name: string;
+                                staffCode: string;
+                                designation?: string;
+                              };
+                              metrics: {
+                                eligibleDays: number;
+                                presentDays: number;
+                                lateDays: number;
+                                earlyDepartureDays: number;
+                                approvedPaidLeaveDays: number;
+                                approvedUnpaidLeaveDays: number;
+                                absentDays: number;
+                                incompleteDays: number;
+                              };
+                              dailyBreakdown?: Record<
+                                string,
+                                { status: string; date: string }
+                              >;
+                            }) => (
+                              <tr
+                                key={row.staff._id}
+                                className="hover:bg-muted/30 transition-colors"
+                              >
+                                <td className="p-3">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setSelectedStaffRow(row as MusterRollRow)
+                                    }
+                                    className="group/staff flex w-full cursor-pointer items-center justify-between gap-2 text-left focus:outline-none"
+                                    title="Click to view full month date-wise calendar"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="font-medium text-foreground transition-colors group-hover/staff:text-primary group-hover/staff:underline">
+                                        {row.staff.name}
+                                      </div>
+                                      <div className="text-[11px] text-muted-foreground">
+                                        {row.staff.staffCode} •{" "}
+                                        {row.staff.designation}
+                                      </div>
+                                    </div>
+                                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60 transition-transform group-hover/staff:translate-x-0.5 group-hover/staff:text-primary" />
+                                  </button>
+                                </td>
+                                <td className="p-3 text-center font-medium">
+                                  {row.metrics.eligibleDays}
+                                </td>
+                                <td className="p-3 text-center font-semibold text-emerald-700">
+                                  {row.metrics.presentDays}
+                                </td>
+                                <td className="p-3 text-center text-orange-700">
+                                  {row.metrics.lateDays > 0 ? (
+                                    <Badge
+                                      variant="outline"
+                                      className="border-orange-200 bg-orange-50 text-orange-800"
+                                    >
+                                      {row.metrics.lateDays}
+                                    </Badge>
+                                  ) : (
+                                    "0"
+                                  )}
+                                </td>
+                                <td className="p-3 text-center text-amber-700">
+                                  {row.metrics.earlyDepartureDays > 0 ? (
+                                    <Badge
+                                      variant="outline"
+                                      className="border-amber-200 bg-amber-50 text-amber-800"
+                                    >
+                                      {row.metrics.earlyDepartureDays}
+                                    </Badge>
+                                  ) : (
+                                    "0"
+                                  )}
+                                </td>
+                                <td className="p-3 text-center text-purple-700 font-medium">
+                                  {row.metrics.approvedPaidLeaveDays}
+                                </td>
+                                <td className="p-3 text-center text-rose-700">
+                                  {row.metrics.approvedUnpaidLeaveDays}
+                                </td>
+                                <td className="p-3 text-center text-red-700 font-semibold">
+                                  {row.metrics.absentDays}
+                                </td>
+                                <td className="p-3 text-center">
+                                  <div className="inline-flex items-center justify-center gap-2">
+                                    <span
+                                      className={
+                                        row.metrics.incompleteDays > 0
+                                          ? "font-semibold text-amber-700"
+                                          : "text-muted-foreground"
+                                      }
+                                    >
+                                      {row.metrics.incompleteDays}
+                                    </span>
+                                    {!isAllBranchesSelected &&
+                                      row.metrics.incompleteDays > 0 && (
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          variant="outline"
+                                          className="h-6 px-2 text-xs border-amber-300 text-amber-800 hover:bg-amber-50"
+                                          onClick={() => {
+                                            const staffIncomplete = (
+                                              Object.values(
+                                                row.dailyBreakdown || {},
+                                              ) as Array<{
+                                                status: string;
+                                                date: string;
+                                              }>
+                                            )
+                                              .filter(
+                                                (d) =>
+                                                  d.status === "incomplete",
+                                              )
+                                              .map((d) => ({
+                                                staffId: row.staff._id,
+                                                staffName: row.staff.name,
+                                                staffCode: row.staff.staffCode,
+                                                date: d.date,
+                                              }));
+                                            openReconcileDialog(
+                                              staffIncomplete,
+                                            );
+                                          }}
+                                        >
+                                          Reconcile
+                                        </Button>
+                                      )}
+                                  </div>
+                                </td>
+                              </tr>
+                            ),
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
                 </>
               );
@@ -981,81 +1103,145 @@ export default function MonthlyMusterRollTab({
         }
         maxWidth="2xl"
       >
-        {selectedStaffRow && (() => {
-          const [yStr, mStr] = monthYear.split("-");
-          const yearNum = Number(yStr);
-          const monthNum = Number(mStr);
-          const daysInMonth = new Date(Date.UTC(yearNum, monthNum, 0)).getUTCDate();
-          const firstDow = new Date(Date.UTC(yearNum, monthNum - 1, 1)).getUTCDay();
-          const cells: Array<string | null> = Array.from(
-            { length: firstDow },
-            () => null,
-          );
-          for (let d = 1; d <= daysInMonth; d++) {
-            cells.push(`${monthYear}-${String(d).padStart(2, "0")}`);
-          }
+        {selectedStaffRow &&
+          (() => {
+            const [yStr, mStr] = monthYear.split("-");
+            const yearNum = Number(yStr);
+            const monthNum = Number(mStr);
+            const daysInMonth = new Date(
+              Date.UTC(yearNum, monthNum, 0),
+            ).getUTCDate();
+            const firstDow = new Date(
+              Date.UTC(yearNum, monthNum - 1, 1),
+            ).getUTCDay();
+            const cells: Array<string | null> = Array.from(
+              { length: firstDow },
+              () => null,
+            );
+            for (let d = 1; d <= daysInMonth; d++) {
+              cells.push(`${monthYear}-${String(d).padStart(2, "0")}`);
+            }
 
-          return (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <Badge variant="outline">{selectedStaffRow.staff.staffCode}</Badge>
-                <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300">
-                  Present: {selectedStaffRow.metrics.presentDays}
-                </Badge>
-                <Badge variant="outline" className="border-orange-500/40 bg-orange-500/10 text-orange-800 dark:text-orange-300">
-                  Late: {selectedStaffRow.metrics.lateDays}
-                </Badge>
-                <Badge variant="outline" className="border-purple-500/40 bg-purple-500/10 text-purple-800 dark:text-purple-300">
-                  Paid Leave: {selectedStaffRow.metrics.approvedPaidLeaveDays}
-                </Badge>
-                <Badge variant="outline" className="border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-300">
-                  Unpaid: {selectedStaffRow.metrics.approvedUnpaidLeaveDays}
-                </Badge>
-                <Badge variant="outline" className="border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-300">
-                  Absent: {selectedStaffRow.metrics.absentDays}
-                </Badge>
-                <Badge variant="outline" className="border-yellow-500/40 bg-yellow-500/10 text-yellow-900 dark:text-yellow-200">
-                  Incomplete: {selectedStaffRow.metrics.incompleteDays}
-                </Badge>
-              </div>
+            return (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <Badge variant="outline">
+                    {selectedStaffRow.staff.staffCode}
+                  </Badge>
+                  <Badge
+                    variant="outline"
+                    className="border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+                  >
+                    Present: {selectedStaffRow.metrics.presentDays}
+                  </Badge>
+                  <Badge
+                    variant="outline"
+                    className="border-orange-500/40 bg-orange-500/10 text-orange-800 dark:text-orange-300"
+                  >
+                    Late: {selectedStaffRow.metrics.lateDays}
+                  </Badge>
+                  <Badge
+                    variant="outline"
+                    className="border-purple-500/40 bg-purple-500/10 text-purple-800 dark:text-purple-300"
+                  >
+                    Paid Leave: {selectedStaffRow.metrics.approvedPaidLeaveDays}
+                  </Badge>
+                  <Badge
+                    variant="outline"
+                    className="border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-300"
+                  >
+                    Unpaid: {selectedStaffRow.metrics.approvedUnpaidLeaveDays}
+                  </Badge>
+                  <Badge
+                    variant="outline"
+                    className="border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-300"
+                  >
+                    Absent: {selectedStaffRow.metrics.absentDays}
+                  </Badge>
+                  <Badge
+                    variant="outline"
+                    className="border-yellow-500/40 bg-yellow-500/10 text-yellow-900 dark:text-yellow-200"
+                  >
+                    Incomplete: {selectedStaffRow.metrics.incompleteDays}
+                  </Badge>
+                </div>
 
-              <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-muted-foreground">
-                {WEEKDAY_LABELS.map((w) => (
-                  <div key={w} className="py-1">
-                    {w}
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-7 gap-1.5">
-                {cells.map((dateStr, idx) => {
-                  if (!dateStr) {
-                    return <div key={`empty-${idx}`} className="h-16 rounded-md bg-muted/20" />;
-                  }
-                  const entry = selectedStaffRow.dailyBreakdown?.[dateStr];
-                  const meta = getDayStatusMeta(entry);
-                  return (
-                    <div
-                      key={dateStr}
-                      title={buildDayTooltip(dateStr, entry)}
-                      className={`h-16 rounded-md border p-1.5 flex flex-col justify-between text-left ${meta.cellClass}`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold">
-                          {Number(dateStr.slice(8, 10))}
-                        </span>
-                        <span className="text-[10px] font-bold">{meta.code}</span>
-                      </div>
-                      <div className="text-[10px] leading-tight line-clamp-2">
-                        {entry?.eventName ? entry.eventName : meta.label}
-                      </div>
+                <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-muted-foreground">
+                  {WEEKDAY_LABELS.map((w) => (
+                    <div key={w} className="py-1">
+                      {w}
                     </div>
-                  );
-                })}
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-7 gap-1.5">
+                  {cells.map((dateStr, idx) => {
+                    if (!dateStr) {
+                      return (
+                        <div
+                          key={`empty-${idx}`}
+                          className="h-16 rounded-md bg-muted/20"
+                        />
+                      );
+                    }
+                    const entry = selectedStaffRow.dailyBreakdown?.[dateStr];
+                    const meta = getDayStatusMeta(entry);
+                    return (
+                      <div
+                        key={dateStr}
+                        className={`group relative h-16 rounded-md border p-1.5 flex flex-col justify-between text-left ${meta.cellClass}`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-semibold">
+                            {Number(dateStr.slice(8, 10))}
+                          </span>
+                          <span className="text-[10px] font-bold">
+                            {meta.code}
+                          </span>
+                        </div>
+                        <div className="text-[10px] leading-tight line-clamp-2">
+                          {entry?.eventName ? entry.eventName : meta.label}
+                        </div>
+                        <div
+                          role="tooltip"
+                          className={`pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 hidden w-max min-w-36 -translate-x-1/2 rounded-md border px-2.5 py-1.5 text-left text-[11px] shadow-md backdrop-blur-sm group-hover:block bg-background/95 ${meta.cellClass}`}
+                        >
+                          <div className="font-semibold leading-tight">
+                            {meta.label}
+                          </div>
+                          <div className="text-[10px] opacity-80">
+                            {formatDate(dateStr)}
+                          </div>
+                          {(entry?.inTime || entry?.outTime) && (
+                            <div className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 border-t border-current/15 pt-1 text-[10px]">
+                              <span className="opacity-75">In:</span>
+                              <span className="font-medium">
+                                {formatPunchTime(entry.inTime)}
+                              </span>
+                              <span className="opacity-75">Out:</span>
+                              <span className="font-medium">
+                                {formatPunchTime(entry.outTime)}
+                              </span>
+                            </div>
+                          )}
+                          {entry?.eventName && (
+                            <div className="mt-0.5 text-[10px] opacity-85">
+                              {entry.eventName}
+                            </div>
+                          )}
+                          {entry?.isReconciled && (
+                            <div className="mt-0.5 text-[10px] font-medium">
+                              Reconciled
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          );
-        })()}
+            );
+          })()}
       </Dialog>
 
       <Dialog
@@ -1064,92 +1250,192 @@ export default function MonthlyMusterRollTab({
         title={`Reconcile Incomplete Days (${reconcileItems.length})`}
         maxWidth="lg"
       >
-        <div className="space-y-4">
-          <p className="text-xs text-muted-foreground">
-            Select the incomplete days to reconcile before running payroll.
-          </p>
+        {(() => {
+          const selectedCount = reconcileItems.filter(
+            (item) => selectedKeys[`${item.staffId}:${item.date}`],
+          ).length;
+          const allSelected =
+            reconcileItems.length > 0 &&
+            selectedCount === reconcileItems.length;
+          const canSubmit =
+            selectedCount > 0 &&
+            reconcileReason.trim().length >= 3 &&
+            !isReconciling;
+          const reasonPresets = [
+            "Biometric device missed out-punch",
+            "Forgot to punch out",
+            "Power outage / device offline",
+          ];
 
-          <div className="max-h-56 overflow-y-auto rounded-md border divide-y">
-            {reconcileItems.map((item) => {
-              const key = `${item.staffId}:${item.date}`;
-              return (
-                <label
-                  key={key}
-                  className="flex items-center justify-between gap-3 px-3 py-2 text-sm cursor-pointer hover:bg-muted/40"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(selectedKeys[key])}
-                      onChange={(e) =>
-                        setSelectedKeys((prev) => ({
-                          ...prev,
-                          [key]: e.target.checked,
-                        }))
-                      }
-                    />
-                    <span className="font-medium">{item.staffName}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {item.staffCode}
-                    </span>
-                  </div>
-                  <Badge variant="outline" className="text-xs">
-                    {item.date}
+          const toggleAll = () => {
+            if (allSelected) {
+              setSelectedKeys({});
+            } else {
+              const next: Record<string, boolean> = {};
+              reconcileItems.forEach((item) => {
+                next[`${item.staffId}:${item.date}`] = true;
+              });
+              setSelectedKeys(next);
+            }
+          };
+
+          return (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                <p>
+                  Select the incomplete days to resolve before running payroll.
+                </p>
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="text-[11px] font-medium">
+                    {selectedCount} of {reconcileItems.length} selected
                   </Badge>
-                </label>
-              );
-            })}
-          </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-xs"
+                    onClick={toggleAll}
+                  >
+                    {allSelected ? "Clear all" : "Select all"}
+                  </Button>
+                </div>
+              </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div>
-              <label className="mb-1 block text-xs font-medium">
-                Target Status
-              </label>
-              <Select
-                value={targetStatus}
-                onChange={(e) =>
-                  setTargetStatus(e.target.value as "present" | "absent")
-                }
-              >
-                <option value="present">Present</option>
-                <option value="absent">Absent</option>
-              </Select>
+              <div className="max-h-56 overflow-y-auto rounded-lg border divide-y">
+                {reconcileItems.map((item) => {
+                  const key = `${item.staffId}:${item.date}`;
+                  const checked = Boolean(selectedKeys[key]);
+                  return (
+                    <label
+                      key={key}
+                      className={`flex items-center justify-between gap-3 px-3 py-2.5 text-sm cursor-pointer transition-colors hover:bg-muted/40 ${
+                        checked ? "bg-primary/5" : ""
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 rounded border-border accent-primary cursor-pointer"
+                          checked={checked}
+                          onChange={(e) =>
+                            setSelectedKeys((prev) => ({
+                              ...prev,
+                              [key]: e.target.checked,
+                            }))
+                          }
+                        />
+                        <div className="min-w-0 truncate">
+                          <span className="font-medium text-foreground">
+                            {item.staffName}
+                          </span>
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            {item.staffCode}
+                          </span>
+                        </div>
+                      </div>
+                      <Badge
+                        variant="outline"
+                        className="shrink-0 text-xs font-normal"
+                      >
+                        {formatDate(item.date)}
+                      </Badge>
+                    </label>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
+                <div>
+                  <span className="mb-1.5 block text-xs font-medium text-foreground">
+                    Mark selected as
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className={`h-9 ${
+                        targetStatus === "present"
+                          ? "border-emerald-500 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 font-semibold"
+                          : "text-muted-foreground"
+                      }`}
+                      onClick={() => setTargetStatus("present")}
+                    >
+                      Present
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className={`h-9 ${
+                        targetStatus === "absent"
+                          ? "border-red-500 bg-red-500/15 text-red-800 dark:text-red-300 font-semibold"
+                          : "text-muted-foreground"
+                      }`}
+                      onClick={() => setTargetStatus("absent")}
+                    >
+                      Absent
+                    </Button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-foreground">
+                    Reason (required, min 3 chars)
+                  </label>
+                  <div className="mb-2 flex flex-wrap gap-1.5">
+                    {reasonPresets.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setReconcileReason(preset)}
+                        className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] transition-colors ${
+                          reconcileReason === preset
+                            ? "border-primary bg-primary/10 text-primary font-medium"
+                            : "border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                  <Input
+                    value={reconcileReason}
+                    onChange={(e) => setReconcileReason(e.target.value)}
+                    placeholder="Enter or pick a reason above..."
+                    className="h-9 bg-background"
+                  />
+                </div>
+              </div>
+
+              {reconcileError && (
+                <p className="text-xs text-destructive">{reconcileError}</p>
+              )}
+
+              <div className="flex justify-end gap-2 border-t pt-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setReconcileItems([])}
+                  disabled={isReconciling}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  onClick={handleBulkReconcile}
+                  disabled={!canSubmit}
+                >
+                  {isReconciling
+                    ? "Reconciling..."
+                    : selectedCount > 0
+                      ? `Mark ${selectedCount} as ${targetStatus === "present" ? "Present" : "Absent"}`
+                      : "Select days to reconcile"}
+                </Button>
+              </div>
             </div>
-            <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-medium">
-                Reason (required)
-              </label>
-              <Input
-                value={reconcileReason}
-                onChange={(e) => setReconcileReason(e.target.value)}
-                placeholder="e.g. Biometric device missed out-punch"
-              />
-            </div>
-          </div>
-
-          {reconcileError && (
-            <p className="text-xs text-destructive">{reconcileError}</p>
-          )}
-
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setReconcileItems([])}
-              disabled={isReconciling}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              onClick={handleBulkReconcile}
-              disabled={isReconciling}
-            >
-              {isReconciling ? "Reconciling..." : "Confirm Reconcile"}
-            </Button>
-          </div>
-        </div>
+          );
+        })()}
       </Dialog>
     </div>
   );

@@ -322,7 +322,7 @@ export default function EmployeeLeavesTab({
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
               {balances.map((item: LeaveBalanceItemDTO) => {
                 const denom = Math.max(0, item.totalAllocated);
                 const usedPct =
@@ -391,19 +391,23 @@ export default function EmployeeLeavesTab({
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-border/60 text-[11px] text-muted-foreground">
-                      <span>
-                        Open {formatDays(item.openingBalance)} · +
-                        {formatDays(item.credits)} · Adj{" "}
-                        {item.adjustments >= 0
-                          ? `+${formatDays(item.adjustments)}`
-                          : formatDays(item.adjustments)}
-                      </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-border/60 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+                        <span title="Opening balance at the start of the year">
+                          Opening: <strong className="text-foreground font-semibold tabular-nums">{formatDays(item.openingBalance)}</strong>
+                        </span>
+                        <span title="Accrued / granted credits during the year">
+                          Credits: <strong className="text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums">+{formatDays(item.credits)}</strong>
+                        </span>
+                        <span title="Manual adjustments applied">
+                          Adjusted: <strong className="text-foreground font-semibold tabular-nums">{item.adjustments >= 0 ? `+${formatDays(item.adjustments)}` : formatDays(item.adjustments)}</strong>
+                        </span>
+                      </div>
                       {canManage && item.isPolicyActive && (
                         <button
                           type="button"
                           onClick={() => openAdjustDialog(item.leavePolicyId)}
-                          className="font-medium text-primary hover:underline inline-flex items-center gap-0.5"
+                          className="font-semibold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer shrink-0"
                         >
                           <Plus className="h-3 w-3" />
                           Adjust

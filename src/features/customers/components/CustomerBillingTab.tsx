@@ -62,7 +62,8 @@ export function CustomerBillingTab({ customerId }: CustomerBillingTabProps) {
     page,
     limit,
     search: search.trim() || undefined,
-    status: statusFilter !== "all" ? (statusFilter as InvoiceStatus) : undefined,
+    status:
+      statusFilter !== "all" ? (statusFilter as InvoiceStatus) : undefined,
     paymentStatus:
       paymentStatusFilter !== "all"
         ? (paymentStatusFilter as PaymentStatus)
@@ -72,8 +73,7 @@ export function CustomerBillingTab({ customerId }: CustomerBillingTabProps) {
   const invoices = response?.data || [];
   const meta = response?.meta;
   const totalPages =
-    meta?.totalPages ??
-    (meta ? Math.ceil(Number(meta.total) / limit) : 1);
+    meta?.totalPages ?? (meta ? Math.ceil(Number(meta.total) / limit) : 1);
 
   // Authoritative database aggregate from backend
   const backendSummary = meta?.summary;
@@ -134,9 +134,7 @@ export function CustomerBillingTab({ customerId }: CustomerBillingTabProps) {
     {
       accessorKey: "status",
       header: "Invoice Status",
-      cell: ({ row }) => (
-        <InvoiceStatusBadge status={row.original.status} />
-      ),
+      cell: ({ row }) => <InvoiceStatusBadge status={row.original.status} />,
     },
     {
       accessorKey: "paymentStatus",
@@ -191,7 +189,10 @@ export function CustomerBillingTab({ customerId }: CustomerBillingTabProps) {
         {isLoading ? (
           <>
             {Array.from({ length: 4 }).map((_, idx) => (
-              <Card key={idx} className="border border-border/80 shadow-sm bg-card">
+              <Card
+                key={idx}
+                className="border border-border/80 shadow-sm bg-card"
+              >
                 <CardContent className="p-4 flex items-center gap-3">
                   <div className="h-10 w-10 rounded-lg bg-muted/60 animate-pulse shrink-0" />
                   <div className="space-y-2 flex-1">
@@ -204,64 +205,64 @@ export function CustomerBillingTab({ customerId }: CustomerBillingTabProps) {
           </>
         ) : backendSummary ? (
           <>
-            <Card className="border border-border/80 shadow-sm bg-card">
-              <CardContent className="p-4 flex items-center gap-3">
+            <Card className="border border-border/80 shadow-sm bg-card min-w-0">
+              <CardContent className="p-4 flex items-center gap-3 min-w-0">
                 <div className="p-2.5 rounded-lg bg-primary/10 text-primary shrink-0">
                   <Receipt className="h-5 w-5" />
                 </div>
-                <div>
-                  <p className="text-[11px] uppercase font-semibold text-muted-foreground">
+                <div className="min-w-0">
+                  <p className="text-[11px] uppercase font-semibold text-muted-foreground leading-snug">
                     Lifetime Invoices
                   </p>
-                  <p className="text-lg font-bold text-foreground">
+                  <p className="text-lg font-bold text-foreground tabular-nums wrap-break-word">
                     {backendSummary.totalInvoices}
                   </p>
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="border border-border/80 shadow-sm bg-card">
-              <CardContent className="p-4 flex items-center gap-3">
+            <Card className="border border-border/80 shadow-sm bg-card min-w-0">
+              <CardContent className="p-4 flex items-center gap-3 min-w-0">
                 <div className="p-2.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 shrink-0">
                   <CreditCard className="h-5 w-5" />
                 </div>
-                <div>
-                  <p className="text-[11px] uppercase font-semibold text-muted-foreground">
+                <div className="min-w-0">
+                  <p className="text-[11px] uppercase font-semibold text-muted-foreground leading-snug">
                     Total Billed
                   </p>
-                  <p className="text-lg font-bold text-foreground">
+                  <p className="text-lg font-bold text-foreground tabular-nums wrap-break-word">
                     {formatCurrency(backendSummary.totalBilled)}
                   </p>
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="border border-border/80 shadow-sm bg-card">
-              <CardContent className="p-4 flex items-center gap-3">
+            <Card className="border border-border/80 shadow-sm bg-card min-w-0">
+              <CardContent className="p-4 flex items-center gap-3 min-w-0">
                 <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
                   <CreditCard className="h-5 w-5" />
                 </div>
-                <div>
-                  <p className="text-[11px] uppercase font-semibold text-muted-foreground">
+                <div className="min-w-0">
+                  <p className="text-[11px] uppercase font-semibold text-muted-foreground leading-snug">
                     Lifetime Paid
                   </p>
-                  <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
+                  <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400 tabular-nums wrap-break-word">
                     {formatCurrency(backendSummary.totalPaid)}
                   </p>
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="border border-border/80 shadow-sm bg-card">
-              <CardContent className="p-4 flex items-center gap-3">
+            <Card className="border border-border/80 shadow-sm bg-card min-w-0">
+              <CardContent className="p-4 flex items-center gap-3 min-w-0">
                 <div className="p-2.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 shrink-0">
                   <Receipt className="h-5 w-5" />
                 </div>
-                <div>
-                  <p className="text-[11px] uppercase font-semibold text-muted-foreground">
+                <div className="min-w-0">
+                  <p className="text-[11px] uppercase font-semibold text-muted-foreground leading-snug">
                     Outstanding Balance
                   </p>
-                  <p className="text-lg font-bold text-rose-600 dark:text-rose-400">
+                  <p className="text-lg font-bold text-rose-600 dark:text-rose-400 tabular-nums wrap-break-word">
                     {formatCurrency(backendSummary.totalOutstanding)}
                   </p>
                 </div>
@@ -392,7 +393,10 @@ export function CustomerBillingTab({ customerId }: CustomerBillingTabProps) {
           {isLoading ? (
             <div className="space-y-2 py-6">
               {Array.from({ length: 4 }).map((_, idx) => (
-                <div key={idx} className="h-12 bg-muted/60 animate-pulse rounded-md" />
+                <div
+                  key={idx}
+                  className="h-12 bg-muted/60 animate-pulse rounded-md"
+                />
               ))}
             </div>
           ) : isError ? (
@@ -409,7 +413,9 @@ export function CustomerBillingTab({ customerId }: CustomerBillingTabProps) {
               icon={Receipt}
               title="No Invoices Found"
               description={
-                search || statusFilter !== "all" || paymentStatusFilter !== "all"
+                search ||
+                statusFilter !== "all" ||
+                paymentStatusFilter !== "all"
                   ? "No invoices matched the active filters."
                   : "This customer has no recorded invoices or billing transactions."
               }

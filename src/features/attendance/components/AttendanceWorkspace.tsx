@@ -26,6 +26,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { hasPermission } from "@/lib/permissions";
+import { getErrorMessage } from "@/lib/api/errors";
 import {
   useAdjustAttendance,
   useAttendanceDetail,
@@ -252,39 +253,35 @@ export default function AttendanceWorkspace() {
         }`}
         icon={CalendarClock}
         actions={
-          <div className="grid gap-3 sm:grid-cols-2 md:items-end">
-            <label className="text-xs font-medium text-muted-foreground">
-              Attendance date
-              <Input
-                type="date"
-                value={date}
-                max={today}
-                className="mt-1 h-9"
-                onChange={(event) => {
-                  const nextDate = event.target.value;
-                  if (!nextDate) return;
-                  setDateSelection({
-                    branchId: currentBranchId,
-                    date: nextDate > today ? today : nextDate,
-                  });
-                }}
-              />
-            </label>
-            <div className="rounded-xl bg-muted/40 border border-border/60 px-3 py-2 text-xs text-muted-foreground">
-              <span className="block font-medium text-foreground">
-                Branch operating hours
-              </span>
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:flex-wrap lg:flex-nowrap w-full xl:w-auto">
+            <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-background/70 px-3 h-9 text-xs text-muted-foreground whitespace-nowrap">
+              <span className="font-medium text-foreground">Hours:</span>
               <span>
                 {register.data?.operatingHours || currentBranch?.operatingHours
-                  ? "Configured in branch settings"
+                  ? "Configured"
                   : "Not configured"}
               </span>
             </div>
+            <Input
+              type="date"
+              aria-label="Attendance date"
+              value={date}
+              max={today}
+              className="h-9 w-full sm:w-40 bg-background/80"
+              onChange={(event) => {
+                const nextDate = event.target.value;
+                if (!nextDate) return;
+                setDateSelection({
+                  branchId: currentBranchId,
+                  date: nextDate > today ? today : nextDate,
+                });
+              }}
+            />
             {canAdjust && (
               <Button
                 size="sm"
                 variant="outline"
-                className="h-9 sm:col-span-2 md:col-span-1"
+                className="h-9 whitespace-nowrap"
                 disabled={syncProviderNow.isPending}
                 onClick={() => {
                   syncProviderNow.mutate("eTimeOffice", {
@@ -294,11 +291,18 @@ export default function AttendanceWorkspace() {
                       );
                     },
                     onError: (error) => {
-                      toast.error(error.message || "Manual sync failed.");
+                      toast.error(
+                        getErrorMessage(error, "Manual sync failed."),
+                      );
                     },
                   });
                 }}
               >
+                <RefreshCw
+                  className={`mr-1.5 h-3.5 w-3.5 ${
+                    syncProviderNow.isPending ? "animate-spin" : ""
+                  }`}
+                />
                 {syncProviderNow.isPending ? "Syncing..." : "Sync Attendance"}
               </Button>
             )}
@@ -478,13 +482,15 @@ export default function AttendanceWorkspace() {
                         {detail.data.staff.staffCode} ·{" "}
                         {displayStatus(detail.data.status)}
                       </p>
-                      {(detail.data.staff as unknown as {
-                        deviceMappings?: Array<{
-                          provider: string;
-                          deviceId: string;
-                          externalEmployeeCode: string;
-                        }>;
-                      }).deviceMappings?.length ? (
+                      {(
+                        detail.data.staff as unknown as {
+                          deviceMappings?: Array<{
+                            provider: string;
+                            deviceId: string;
+                            externalEmployeeCode: string;
+                          }>;
+                        }
+                      ).deviceMappings?.length ? (
                         <p className="text-xs text-muted-foreground">
                           Device:{" "}
                           {(
@@ -534,14 +540,13 @@ export default function AttendanceWorkspace() {
                                   </div>
                                   <div className="flex items-center gap-2">
                                     <time className="text-muted-foreground">
-                                      {new Date(punch.punchAt).toLocaleTimeString(
-                                        [],
-                                        {
-                                          hour: "2-digit",
-                                          minute: "2-digit",
-                                          timeZone: detail.data?.timezone,
-                                        },
-                                      )}
+                                      {new Date(
+                                        punch.punchAt,
+                                      ).toLocaleTimeString([], {
+                                        hour: "2-digit",
+                                        minute: "2-digit",
+                                        timeZone: detail.data?.timezone,
+                                      })}
                                     </time>
                                     <Button
                                       type="button"
@@ -553,10 +558,10 @@ export default function AttendanceWorkspace() {
                                           `Reason for switching punch to ${punch.punchType === "in" ? "OUT" : "IN"}:`,
                                           "Biometric device missed M_Flag",
                                         );
-                                        if (!reason || reason.trim().length < 3) return;
-                                        const { adjustAttendancePunch } = await import(
-                                          "../api/attendance.api"
-                                        );
+                                        if (!reason || reason.trim().length < 3)
+                                          return;
+                                        const { adjustAttendancePunch } =
+                                          await import("../api/attendance.api");
                                         await adjustAttendancePunch(punch._id, {
                                           action: "toggle_type",
                                           reason: reason.trim(),
@@ -905,13 +910,70 @@ export default function AttendanceWorkspace() {
       {panel === "providers" && (
         <div className="grid gap-5 lg:grid-cols-2">
           <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <CalendarClock className="h-4 w-4" />
-                Provider configuration and sync status
-              </CardTitle>
+            <CardHeader className="space-y-3 border-b border-border/60 pb-4">
+              <div className="space-y-1">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <CalendarClock className="h-4 w-4 shrink-0 text-primary" />
+                  Provider configuration and sync status
+                </CardTitle>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Secrets and credential values are intentionally never returned
+                  to the frontend.
+                </p>
+              </div>
+              {canAdjust && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-9 whitespace-nowrap"
+                    disabled={syncProviderNow.isPending}
+                    onClick={() => setIsBackfillDialogOpen(true)}
+                  >
+                    <CalendarRange className="mr-1.5 h-3.5 w-3.5" />
+                    Sync Date Range
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-9 whitespace-nowrap"
+                    disabled={syncProviderNow.isPending}
+                    onClick={() => {
+                      syncProviderNow.mutate("etimeoffice", {
+                        onSuccess: (res) => {
+                          toast.success(
+                            res.message || "Attendance sync completed.",
+                          );
+                        },
+                        onError: (error) => {
+                          toast.error(
+                            getErrorMessage(error, "Manual sync failed."),
+                          );
+                        },
+                      });
+                    }}
+                  >
+                    <RefreshCw
+                      className={`mr-1.5 h-3.5 w-3.5 ${
+                        syncProviderNow.isPending ? "animate-spin" : ""
+                      }`}
+                    />
+                    {syncProviderNow.isPending ? "Syncing..." : "Sync Now"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="h-9 whitespace-nowrap"
+                    onClick={() => {
+                      setEditingProviderConfig(null);
+                      setIsProviderDialogOpen(true);
+                    }}
+                  >
+                    Configure provider
+                  </Button>
+                </div>
+              )}
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="space-y-3 pt-4">
               {providerStatus.isLoading ? (
                 <p className="text-sm text-muted-foreground">
                   Loading provider status…
@@ -927,55 +989,6 @@ export default function AttendanceWorkspace() {
                 />
               ) : (
                 <>
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs text-muted-foreground">
-                      Secrets and credential values are intentionally never
-                      returned to the frontend.
-                    </p>
-                    {canAdjust && (
-                      <div className="flex items-center gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={syncProviderNow.isPending}
-                          onClick={() => setIsBackfillDialogOpen(true)}
-                        >
-                          <CalendarRange className="mr-1.5 h-3.5 w-3.5" />
-                          Sync Date Range
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={syncProviderNow.isPending}
-                          onClick={() => {
-                            syncProviderNow.mutate("etimeoffice", {
-                              onSuccess: (res) => {
-                                toast.success(
-                                  res.message || "Attendance sync completed.",
-                                );
-                              },
-                              onError: (error) => {
-                                toast.error(
-                                  error.message || "Manual sync failed.",
-                                );
-                              },
-                            });
-                          }}
-                        >
-                          {syncProviderNow.isPending ? "Syncing..." : "Sync Now"}
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => {
-                            setEditingProviderConfig(null);
-                            setIsProviderDialogOpen(true);
-                          }}
-                        >
-                          Configure provider
-                        </Button>
-                      </div>
-                    )}
-                  </div>
                   {(providerStatus.data?.configurations || []).length === 0 ? (
                     <p className="text-sm text-muted-foreground">
                       No provider configuration exists for this branch.
@@ -1096,13 +1109,14 @@ export default function AttendanceWorkspace() {
                   )}
                   {providerStatus.data?.supportedProviders.includes(
                     "eTimeOffice",
-                  ) && !hasActiveETimeOfficeConfiguration && (
-                    <p className="rounded-md bg-amber-50 p-3 text-xs text-amber-900">
-                      eTimeOffice is not connected: official API documentation
-                      and authorized account access are required. No vendor
-                      behavior is assumed.
-                    </p>
-                  )}
+                  ) &&
+                    !hasActiveETimeOfficeConfiguration && (
+                      <p className="rounded-md bg-amber-50 p-3 text-xs text-amber-900">
+                        eTimeOffice is not connected: official API documentation
+                        and authorized account access are required. No vendor
+                        behavior is assumed.
+                      </p>
+                    )}
                 </>
               )}
             </CardContent>

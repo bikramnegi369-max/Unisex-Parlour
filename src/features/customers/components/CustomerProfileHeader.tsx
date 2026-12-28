@@ -117,7 +117,8 @@ export function CustomerProfileHeader({
           {customer.email && (
             <a
               href={`mailto:${customer.email}`}
-              className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-background px-4 text-sm font-medium hover:bg-muted"
+              title={`Email ${customer.email}`}
+              className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-background px-4 text-sm font-medium hover:bg-muted cursor-pointer transition-colors"
             >
               <Mail size={14} className="mr-2" />
               Email

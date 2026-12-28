@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { DashboardKpiCard } from "./DashboardKpiCard";
 import { DashboardOverviewData } from "../../types/dashboard.types";
+import { formatCurrency } from "@/lib/formatters";
 
 interface DashboardKpisGridProps {
   data?: DashboardOverviewData["kpis"];
@@ -39,20 +40,18 @@ export function DashboardKpisGrid({ data, isLoading }: DashboardKpisGridProps) {
     );
   }
 
-  const formatCurrency = (val?: number) => {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
+  const fmt = (val?: number) =>
+    formatCurrency(val ?? 0, {
+      minimumFractionDigits: 0,
       maximumFractionDigits: 0,
-    }).format(val ?? 0);
-  };
+    });
 
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
       {/* 1. Net Billed Sales */}
       <DashboardKpiCard
         title="Net Sales"
-        value={formatCurrency(data.netSales?.current)}
+        value={fmt(data.netSales?.current)}
         delta={data.netSales}
         icon={TrendingUp}
         badgeColor="primary"
@@ -63,7 +62,7 @@ export function DashboardKpisGrid({ data, isLoading }: DashboardKpisGridProps) {
       {/* 2. Collections */}
       <DashboardKpiCard
         title="Collections"
-        value={formatCurrency(data.collections?.current)}
+        value={fmt(data.collections?.current)}
         delta={data.collections}
         icon={Wallet}
         badgeColor="emerald"
@@ -74,7 +73,7 @@ export function DashboardKpisGrid({ data, isLoading }: DashboardKpisGridProps) {
       {/* 3. Refunds */}
       <DashboardKpiCard
         title="Refunds"
-        value={formatCurrency(data.refunds?.current)}
+        value={fmt(data.refunds?.current)}
         delta={data.refunds}
         icon={RotateCcw}
         badgeColor="rose"
@@ -85,7 +84,7 @@ export function DashboardKpisGrid({ data, isLoading }: DashboardKpisGridProps) {
       {/* 4. Net Collections */}
       <DashboardKpiCard
         title="Net Collections"
-        value={formatCurrency(data.netCollections?.current)}
+        value={fmt(data.netCollections?.current)}
         delta={data.netCollections}
         icon={BadgeDollarSign}
         badgeColor="purple"
@@ -96,7 +95,7 @@ export function DashboardKpisGrid({ data, isLoading }: DashboardKpisGridProps) {
       {/* 5. Outstanding Receivables */}
       <DashboardKpiCard
         title="Receivables"
-        value={formatCurrency(data.outstandingReceivables?.current)}
+        value={fmt(data.outstandingReceivables?.current)}
         delta={data.outstandingReceivables}
         subtitle="current unpaid dues"
         icon={AlertCircle}
@@ -108,7 +107,7 @@ export function DashboardKpisGrid({ data, isLoading }: DashboardKpisGridProps) {
       {/* 6. Gross Billed Sales */}
       <DashboardKpiCard
         title="Gross Sales"
-        value={formatCurrency(data.grossSales?.current)}
+        value={fmt(data.grossSales?.current)}
         delta={data.grossSales}
         icon={Receipt}
         badgeColor="blue"
@@ -119,7 +118,7 @@ export function DashboardKpisGrid({ data, isLoading }: DashboardKpisGridProps) {
       {/* 7. Average Bill Value */}
       <DashboardKpiCard
         title="Avg Bill Value"
-        value={formatCurrency(data.averageBillValue?.current)}
+        value={fmt(data.averageBillValue?.current)}
         delta={data.averageBillValue}
         icon={Calculator}
         badgeColor="primary"

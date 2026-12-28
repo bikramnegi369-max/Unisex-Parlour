@@ -262,10 +262,7 @@ export function MembershipsClient() {
         )}
 
         {activeTab === "memberships" && (
-          <CustomerMembershipsTab
-            onSell={() => handleOpenSell()}
-            canSell={canSell}
-          />
+          <CustomerMembershipsTab />
         )}
 
         {activeTab === "plans" && (

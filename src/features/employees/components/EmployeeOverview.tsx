@@ -261,7 +261,7 @@ export function EmployeeOverview({
                 </Badge>
               </div>
               <div className="flex items-center justify-between gap-2 pt-0.5">
-                <span className="font-mono text-xs font-semibold text-foreground truncate select-all" title={recordId}>
+                <span className="font-mono text-xs font-semibold text-foreground break-all select-all" title={recordId}>
                   {recordId}
                 </span>
                 {recordId !== "—" && (
@@ -296,7 +296,7 @@ export function EmployeeOverview({
                 </Badge>
               </div>
               <div className="flex items-center justify-between gap-2 pt-0.5">
-                <span className="font-mono text-xs font-semibold text-foreground truncate select-all" title={orgId}>
+                <span className="font-mono text-xs font-semibold text-foreground break-all select-all" title={orgId}>
                   {orgId}
                 </span>
                 {orgId !== "—" && (

@@ -361,8 +361,8 @@ function RosterFormEditor({
           <p>
             Neither a custom roster nor branch operating hours are configured
             for this branch. Configure default operating hours in{" "}
-            <span className="font-semibold">Settings → Branch Settings</span>{" "}
-            or set a custom schedule below.
+            <span className="font-semibold">Settings → Branch Settings</span> or
+            set a custom schedule below.
           </p>
         </div>
       )}
@@ -558,8 +558,8 @@ function RosterFormEditor({
 
                   {!daySchedule.isWorkingDay && (
                     <span className="text-xs text-muted-foreground italic">
-                      Scheduled Day Off. No appointments will be bookable on this
-                      day.
+                      Scheduled Day Off. No appointments will be bookable on
+                      this day.
                     </span>
                   )}
                 </div>
@@ -586,8 +586,8 @@ function RosterFormEditor({
         <div className="p-5 space-y-4">
           {/* Add Override Form */}
           {canEdit && (
-            <div className="bg-muted/20 border border-border/80 p-4 rounded-xl flex flex-col md:flex-row md:items-end gap-3 text-xs">
-              <div className="space-y-1">
+            <div className="bg-muted/20 border border-border/80 p-4 rounded-xl flex flex-wrap items-end gap-3 text-xs">
+              <div className="space-y-1 shrink-0">
                 <label className="text-[11px] font-semibold text-muted-foreground">
                   Date
                 </label>
@@ -642,7 +642,7 @@ function RosterFormEditor({
                 </>
               )}
 
-              <div className="space-y-1 flex-1">
+              <div className="space-y-1 flex-1 min-w-50">
                 <label className="text-[11px] font-semibold text-muted-foreground">
                   Reason (Optional)
                 </label>

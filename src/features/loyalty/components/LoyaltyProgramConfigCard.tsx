@@ -1,12 +1,22 @@
 "use client";
 
 import React from "react";
-import { useForm, useWatch, type Resolver } from "react-hook-form";
+import { Controller, useForm, useWatch, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { Settings, CheckCircle2, ShieldAlert } from "lucide-react";
+import {
+  Settings,
+  CheckCircle2,
+  ShieldAlert,
+  Sparkles,
+  Gift,
+  ToggleRight,
+  RotateCcw,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { hasPermission } from "@/lib/permissions";
 import { useLoyaltyProgram } from "../hooks/useLoyaltyQueries";
@@ -59,9 +69,21 @@ export function LoyaltyProgramConfigCard() {
       : undefined,
   });
 
-  const maxPointsPerInvoice = useWatch({
+  const [
+    isEnabled,
+    maxPointsPerInvoice,
+    earnThresholdAmount,
+    earnPointsPerUnit,
+    redemptionRate,
+  ] = useWatch({
     control,
-    name: "maxPointsPerInvoice",
+    name: [
+      "isEnabled",
+      "maxPointsPerInvoice",
+      "earnThresholdAmount",
+      "earnPointsPerUnit",
+      "redemptionRate",
+    ],
   });
 
   const onSubmit = async (values: LoyaltyProgramConfigFormValues) => {
@@ -132,297 +154,413 @@ export function LoyaltyProgramConfigCard() {
   }
 
   return (
-    <div className="bg-card border border-border/80 rounded-2xl p-5 shadow-2xs space-y-4">
-      <div className="flex items-center justify-between border-b border-border/60 pb-3">
-        <div className="flex items-center gap-2">
-          <div className="p-2 bg-primary/10 text-primary rounded-xl">
-            <Settings className="h-4 w-4" />
+    <div className="bg-card border border-border/80 rounded-2xl shadow-2xs overflow-hidden">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-6 py-4 bg-muted/20">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 bg-primary/10 text-primary rounded-xl shrink-0">
+            <Settings className="h-4.5 w-4.5" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-foreground">
-              Program Configuration
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              Define organization-wide point accrual rules, value ratios, and
-              redemption limits.
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-sm font-bold text-foreground">
+                Points Earning &amp; Redemption Rules
+              </h2>
+              <Badge
+                variant={isEnabled ? "success" : "muted"}
+                className="text-[10px] font-semibold"
+              >
+                {isEnabled ? "Active" : "Disabled"}
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Configure how customers earn loyalty points on bills and how those
+              points can be redeemed at checkout.
             </p>
           </div>
         </div>
 
         {!canConfigure && (
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/50 px-2.5 py-1 rounded-lg">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/60 border border-border/60 px-2.5 py-1 rounded-lg">
             <ShieldAlert className="h-3.5 w-3.5 text-amber-500" />
             <span>Read-Only</span>
           </div>
         )}
       </div>
 
-      {/* Backend Formula Explanation Banner */}
-      <div className="p-3 bg-muted/30 border border-border/70 rounded-xl text-xs space-y-1">
-        <span className="font-semibold text-foreground block">
-          Earning Policy Formula:
-        </span>
-        <p className="text-muted-foreground text-[11px]">
-          Points Earned ={" "}
-          <code className="bg-muted px-1 py-0.5 rounded font-mono text-primary font-bold">
-            floor(Eligible Spend / Earning Threshold) × Points Per Unit
-          </code>
-          . Subscription-covered portions do not earn loyalty points.
-        </p>
-      </div>
-
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-          {/* Earning Threshold */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="earnThresholdAmount"
-              className="text-xs font-semibold text-foreground"
+      <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-6">
+        {/* Master Status Card */}
+        <div
+          className={`flex items-center justify-between gap-4 rounded-xl border p-4 transition-colors ${
+            isEnabled
+              ? "border-primary/25 bg-primary/5"
+              : "border-border/80 bg-muted/20"
+          }`}
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <div
+              className={`p-2 rounded-lg shrink-0 ${
+                isEnabled
+                  ? "bg-primary/15 text-primary"
+                  : "bg-muted text-muted-foreground"
+              }`}
             >
-              Earning Threshold (₹ Spend Unit)
-            </label>
-            <Input
-              id="earnThresholdAmount"
-              type="number"
-              step="1"
-              min="1"
-              disabled={!canConfigure}
-              {...register("earnThresholdAmount")}
-              className="text-xs"
-            />
-            {errors.earnThresholdAmount && (
-              <p className="text-[10px] text-destructive">
-                {errors.earnThresholdAmount.message}
+              <ToggleRight className="h-4 w-4" />
+            </div>
+            <div className="space-y-0.5">
+              <label
+                htmlFor="isEnabled"
+                className="text-sm font-semibold text-foreground cursor-pointer"
+              >
+                Enable Loyalty Program
+              </label>
+              <p className="text-xs text-muted-foreground">
+                Master switch for the organization. When disabled, no new points
+                are awarded or redeemed at checkout.
               </p>
-            )}
-            <p className="text-[10px] text-muted-foreground">
-              Default: ₹100 eligible spend
-            </p>
+            </div>
           </div>
 
-          {/* Points Per Unit */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="earnPointsPerUnit"
-              className="text-xs font-semibold text-foreground"
-            >
-              Points Awarded Per Unit
-            </label>
-            <Input
-              id="earnPointsPerUnit"
-              type="number"
-              step="1"
-              min="0"
-              disabled={!canConfigure}
-              {...register("earnPointsPerUnit")}
-              className="text-xs"
-            />
-            {errors.earnPointsPerUnit && (
-              <p className="text-[10px] text-destructive">
-                {errors.earnPointsPerUnit.message}
-              </p>
+          <Controller
+            control={control}
+            name="isEnabled"
+            render={({ field }) => (
+              <Switch
+                id="isEnabled"
+                checked={Boolean(field.value)}
+                onCheckedChange={field.onChange}
+                disabled={!canConfigure}
+                aria-label="Enable Loyalty Program"
+              />
             )}
-            <p className="text-[10px] text-muted-foreground">
-              Default: 1 point per threshold
-            </p>
-          </div>
-
-          {/* Redemption Rate (₹ per point) */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="redemptionRate"
-              className="text-xs font-semibold text-foreground"
-            >
-              Redemption Rate (₹ Value / Pt)
-            </label>
-            <Input
-              id="redemptionRate"
-              type="number"
-              step="any"
-              min="0.01"
-              disabled={!canConfigure}
-              {...register("redemptionRate")}
-              className="text-xs"
-            />
-            {errors.redemptionRate && (
-              <p className="text-[10px] text-destructive">
-                {errors.redemptionRate.message}
-              </p>
-            )}
-            <p className="text-[10px] text-muted-foreground">
-              Default: ₹1.00 per point
-            </p>
-          </div>
-
-          {/* Min Points to Redeem */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="minRedemptionPoints"
-              className="text-xs font-semibold text-foreground"
-            >
-              Min Redemption Points
-            </label>
-            <Input
-              id="minRedemptionPoints"
-              type="number"
-              min="1"
-              step="1"
-              disabled={!canConfigure}
-              {...register("minRedemptionPoints")}
-              className="text-xs"
-            />
-            {errors.minRedemptionPoints && (
-              <p className="text-[10px] text-destructive">
-                {errors.minRedemptionPoints.message}
-              </p>
-            )}
-            <p className="text-[10px] text-muted-foreground">
-              Default: 20 points minimum
-            </p>
-          </div>
-
-          {/* Max Redemption Percentage */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="maxRedemptionPercentage"
-              className="text-xs font-semibold text-foreground"
-            >
-              Max Redemption Percentage (%)
-            </label>
-            <Input
-              id="maxRedemptionPercentage"
-              type="number"
-              min="1"
-              max="100"
-              disabled={!canConfigure}
-              {...register("maxRedemptionPercentage")}
-              className="text-xs"
-            />
-            {errors.maxRedemptionPercentage && (
-              <p className="text-[10px] text-destructive">
-                {errors.maxRedemptionPercentage.message}
-              </p>
-            )}
-            <p className="text-[10px] text-muted-foreground">
-              Default: 20% max bill coverage
-            </p>
-          </div>
+          />
         </div>
 
-        {/* NEW: Max Points Per Invoice */}
-        <div className="space-y-1.5 pt-3 border-t border-border/60">
-          <label
-            htmlFor="maxPointsPerInvoice"
-            className="text-xs font-semibold text-foreground"
-          >
-            Max Points Per Invoice
-          </label>
-          <Input
-            id="maxPointsPerInvoice"
-            type="number"
-            min="0"
-            step="1"
-            disabled={!canConfigure}
-            {...register("maxPointsPerInvoice")}
-            className="text-xs"
-          />
-          {errors.maxPointsPerInvoice && (
-            <p className="text-[10px] text-destructive">
-              {errors.maxPointsPerInvoice.message}
-            </p>
-          )}
-          <p className="text-[10px] text-muted-foreground ml-2">
-            Maximum loyalty points that can be earned per invoice:{" "}
-            {maxPointsPerInvoice === null ||
-            maxPointsPerInvoice === undefined ||
-            maxPointsPerInvoice === ("" as unknown as number) ? (
-              <span className="font-medium text-primary">unlimited</span>
-            ) : (
-              <span className="font-medium text-primary">
-                {maxPointsPerInvoice}
-              </span>
-            )}
+        {/* Plain-English Live Example Banner */}
+        <div className="p-4 bg-muted/25 border border-border/70 rounded-xl text-xs space-y-1.5">
+          <span className="font-bold text-foreground flex items-center gap-1.5">
+            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            How Points Work (Live Example)
+          </span>
+          <p className="text-muted-foreground leading-relaxed">
+            For every{" "}
+            <strong className="text-foreground tabular-nums">
+              ₹{Number(earnThresholdAmount) || 100}
+            </strong>{" "}
+            of eligible spend, the customer earns{" "}
+            <strong className="text-primary tabular-nums">
+              {Number(earnPointsPerUnit) || 1} point
+              {(Number(earnPointsPerUnit) || 1) === 1 ? "" : "s"}
+            </strong>
+            . Partial amounts are rounded down (e.g., spending{" "}
+            <strong className="text-foreground tabular-nums">
+              ₹{(Number(earnThresholdAmount) || 100) * 3 + 50}
+            </strong>{" "}
+            earns{" "}
+            <strong className="text-primary tabular-nums">
+              {(Number(earnPointsPerUnit) || 1) * 3} points
+            </strong>
+            ). Each point is worth{" "}
+            <strong className="text-foreground tabular-nums">
+              ₹{Number(redemptionRate) || 1}
+            </strong>{" "}
+            off future bills.
+          </p>
+          <p className="text-[11px] text-muted-foreground">
+            Note: Subscription-covered portions do not earn loyalty points.
           </p>
         </div>
 
-        {/* NEW: Earn on Subscriptions */}
-        <div className="space-y-1.5 pt-3 border-t border-border/60">
-          <label
-            htmlFor="earnOnSubscriptions"
-            className="text-xs font-semibold text-foreground"
-          >
-            Earn on Subscriptions
-          </label>
-          <Input
-            id="earnOnSubscriptions"
-            type="checkbox"
-            disabled={!canConfigure}
-            {...register("earnOnSubscriptions")}
-            className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-          />
-          {errors.earnOnSubscriptions && (
-            <p className="text-[10px] text-destructive">
-              {errors.earnOnSubscriptions.message}
+        {/* Section 1: Earning Rules */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Earning Rules
+            </h3>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            {/* Earning Threshold */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="earnThresholdAmount"
+                className="text-xs font-semibold text-foreground"
+              >
+                Earning Threshold (₹ Spend Unit)
+              </label>
+              <Input
+                id="earnThresholdAmount"
+                type="number"
+                step="1"
+                min="1"
+                disabled={!canConfigure}
+                {...register("earnThresholdAmount")}
+                className="text-xs"
+              />
+              {errors.earnThresholdAmount && (
+                <p className="text-[10px] text-destructive">
+                  {errors.earnThresholdAmount.message}
+                </p>
+              )}
+              <p className="text-[11px] text-muted-foreground">
+                Default: ₹100 eligible spend
+              </p>
+            </div>
+
+            {/* Points Per Unit */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="earnPointsPerUnit"
+                className="text-xs font-semibold text-foreground"
+              >
+                Points Awarded Per Unit
+              </label>
+              <Input
+                id="earnPointsPerUnit"
+                type="number"
+                step="1"
+                min="0"
+                disabled={!canConfigure}
+                {...register("earnPointsPerUnit")}
+                className="text-xs"
+              />
+              {errors.earnPointsPerUnit && (
+                <p className="text-[10px] text-destructive">
+                  {errors.earnPointsPerUnit.message}
+                </p>
+              )}
+              <p className="text-[11px] text-muted-foreground">
+                Default: 1 point per threshold
+              </p>
+            </div>
+
+            {/* Max Points Per Invoice */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="maxPointsPerInvoice"
+                className="text-xs font-semibold text-foreground"
+              >
+                Max Points Per Invoice
+              </label>
+              <Input
+                id="maxPointsPerInvoice"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="Unlimited"
+                disabled={!canConfigure}
+                {...register("maxPointsPerInvoice")}
+                className="text-xs"
+              />
+              {errors.maxPointsPerInvoice && (
+                <p className="text-[10px] text-destructive">
+                  {errors.maxPointsPerInvoice.message}
+                </p>
+              )}
+              <p className="text-[11px] text-muted-foreground">
+                Current cap:{" "}
+                <span className="font-semibold text-primary">
+                  {maxPointsPerInvoice === null ||
+                  maxPointsPerInvoice === undefined ||
+                  maxPointsPerInvoice === ("" as unknown as number)
+                    ? "Unlimited"
+                    : `${maxPointsPerInvoice} pts`}
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 2: Redemption Rules */}
+        <div className="space-y-3 pt-4 border-t border-border/60">
+          <div className="flex items-center gap-2">
+            <Gift className="h-3.5 w-3.5 text-primary" />
+            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Redemption Rules
+            </h3>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            {/* Redemption Rate (₹ per point) */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="redemptionRate"
+                className="text-xs font-semibold text-foreground"
+              >
+                Redemption Rate (₹ Value / Pt)
+              </label>
+              <Input
+                id="redemptionRate"
+                type="number"
+                step="any"
+                min="0.01"
+                disabled={!canConfigure}
+                {...register("redemptionRate")}
+                className="text-xs"
+              />
+              {errors.redemptionRate && (
+                <p className="text-[10px] text-destructive">
+                  {errors.redemptionRate.message}
+                </p>
+              )}
+              <p className="text-[11px] text-muted-foreground">
+                Default: ₹1.00 per point
+              </p>
+            </div>
+
+            {/* Min Points to Redeem */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="minRedemptionPoints"
+                className="text-xs font-semibold text-foreground"
+              >
+                Min Redemption Points
+              </label>
+              <Input
+                id="minRedemptionPoints"
+                type="number"
+                min="1"
+                step="1"
+                disabled={!canConfigure}
+                {...register("minRedemptionPoints")}
+                className="text-xs"
+              />
+              {errors.minRedemptionPoints && (
+                <p className="text-[10px] text-destructive">
+                  {errors.minRedemptionPoints.message}
+                </p>
+              )}
+              <p className="text-[11px] text-muted-foreground">
+                Default: 20 points minimum
+              </p>
+            </div>
+
+            {/* Max Redemption Percentage */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="maxRedemptionPercentage"
+                className="text-xs font-semibold text-foreground"
+              >
+                Max Redemption Percentage (%)
+              </label>
+              <Input
+                id="maxRedemptionPercentage"
+                type="number"
+                min="1"
+                max="100"
+                disabled={!canConfigure}
+                {...register("maxRedemptionPercentage")}
+                className="text-xs"
+              />
+              {errors.maxRedemptionPercentage && (
+                <p className="text-[10px] text-destructive">
+                  {errors.maxRedemptionPercentage.message}
+                </p>
+              )}
+              <p className="text-[11px] text-muted-foreground">
+                Default: 20% max bill coverage
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 3: Eligibility Toggles */}
+        <div className="space-y-3 pt-4 border-t border-border/60">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            Purchase Eligibility
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-border/70 bg-background p-4">
+              <div className="space-y-0.5 min-w-0">
+                <label
+                  htmlFor="earnOnSubscriptions"
+                  className="text-xs font-semibold text-foreground cursor-pointer"
+                >
+                  Earn on Subscriptions
+                </label>
+                <p className="text-[11px] text-muted-foreground">
+                  Include subscription purchases in loyalty points earning.
+                </p>
+              </div>
+              <Controller
+                control={control}
+                name="earnOnSubscriptions"
+                render={({ field }) => (
+                  <Switch
+                    id="earnOnSubscriptions"
+                    checked={Boolean(field.value)}
+                    onCheckedChange={field.onChange}
+                    disabled={!canConfigure}
+                    aria-label="Earn on Subscriptions"
+                  />
+                )}
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-border/70 bg-background p-4">
+              <div className="space-y-0.5 min-w-0">
+                <label
+                  htmlFor="earnOnMembershipPurchases"
+                  className="text-xs font-semibold text-foreground cursor-pointer"
+                >
+                  Earn on Membership Purchases
+                </label>
+                <p className="text-[11px] text-muted-foreground">
+                  Include membership plan purchases in loyalty points earning.
+                </p>
+              </div>
+              <Controller
+                control={control}
+                name="earnOnMembershipPurchases"
+                render={({ field }) => (
+                  <Switch
+                    id="earnOnMembershipPurchases"
+                    checked={Boolean(field.value)}
+                    onCheckedChange={field.onChange}
+                    disabled={!canConfigure}
+                    aria-label="Earn on Membership Purchases"
+                  />
+                )}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Footer Actions */}
+        {canConfigure && (
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border/60">
+            <p className="text-xs text-muted-foreground">
+              {isDirty
+                ? "You have unsaved changes to your loyalty rules."
+                : "All loyalty settings are up to date."}
             </p>
-          )}
-          <p className="text-[10px] text-muted-foreground ml-2">
-            Include subscription purchases in loyalty points earning
-          </p>
-        </div>
-
-        {/* NEW: Earn on Membership Purchases */}
-        <div className="space-y-1.5 pt-3 border-t border-border/60">
-          <label
-            htmlFor="earnOnMembershipPurchases"
-            className="text-xs font-semibold text-foreground"
-          >
-            Earn on Membership Purchases
-          </label>
-          <Input
-            id="earnOnMembershipPurchases"
-            type="checkbox"
-            disabled={!canConfigure}
-            {...register("earnOnMembershipPurchases")}
-            className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-          />
-          {errors.earnOnMembershipPurchases && (
-            <p className="text-[10px] text-destructive">
-              {errors.earnOnMembershipPurchases.message}
-            </p>
-          )}
-          <p className="text-[10px] text-muted-foreground ml-2">
-            Include membership plan purchases in loyalty points earning
-          </p>
-        </div>
-
-        {/* Master Switch Toggle & Submit */}
-        <div className="flex items-center justify-between pt-3 border-t border-border/60">
-          <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
-            <input
-              type="checkbox"
-              disabled={!canConfigure}
-              {...register("isEnabled")}
-              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-            />
-            <span className="font-semibold text-foreground">
-              Enable Loyalty Program
-            </span>
-          </label>
-
-          {canConfigure && (
-            <Button
-              type="submit"
-              size="sm"
-              disabled={isSubmitting || updateMutation.isPending || !isDirty}
-              className="text-xs font-semibold gap-1.5"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              {isSubmitting || updateMutation.isPending
-                ? "Saving..."
-                : "Save Settings"}
-            </Button>
-          )}
-        </div>
+            <div className="flex items-center gap-2">
+              {isDirty && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => reset()}
+                  disabled={isSubmitting || updateMutation.isPending}
+                  className="text-xs gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Discard
+                </Button>
+              )}
+              <Button
+                type="submit"
+                size="sm"
+                disabled={isSubmitting || updateMutation.isPending || !isDirty}
+                className="text-xs font-semibold gap-1.5 cursor-pointer"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {isSubmitting || updateMutation.isPending
+                  ? "Saving..."
+                  : "Save Settings"}
+              </Button>
+            </div>
+          </div>
+        )}
       </form>
     </div>
   );

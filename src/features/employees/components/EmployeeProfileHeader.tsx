@@ -196,7 +196,8 @@ export function EmployeeProfileHeader({
           {employee.email && (
             <a
               href={`mailto:${employee.email}`}
-              className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-background/80 hover:bg-muted px-4 text-xs font-semibold shadow-xs transition-colors"
+              title={`Email ${employee.email}`}
+              className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-background/80 hover:bg-muted px-4 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
             >
               <Mail size={14} className="mr-2 text-primary" />
               Send Email

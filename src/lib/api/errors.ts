@@ -25,7 +25,7 @@ export function getErrorMessage(error: unknown, fallbackMessage = "An unexpected
       return "Your session has expired. Please log in again.";
     }
     if (status === 404) {
-      return "The requested resource could not be found.";
+      return error.response?.data?.message || "The requested resource could not be found.";
     }
     if (status && status >= 500) {
       return "We are experiencing server issues. Please try again later.";

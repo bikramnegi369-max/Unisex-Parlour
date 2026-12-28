@@ -215,7 +215,7 @@ export function CustomerOverview({
                 variant="ghost"
                 size="sm"
                 onClick={onNavigateToBilling}
-                className="h-7 text-xs text-primary hover:text-primary gap-1 px-2"
+                className="h-7 text-xs text-primary hover:text-primary gap-1 px-2 cursor-pointer"
               >
                 View all ({totalInvoicesCount})
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -489,7 +489,7 @@ export function CustomerOverview({
                 </Badge>
               </div>
               <div className="flex items-center justify-between gap-2 pt-0.5">
-                <span className="font-mono text-xs font-semibold text-foreground truncate select-all" title={recordId}>
+                <span className="font-mono text-xs font-semibold text-foreground break-all select-all" title={recordId}>
                   {recordId}
                 </span>
                 {recordId !== "—" && (
@@ -520,7 +520,7 @@ export function CustomerOverview({
                 </Badge>
               </div>
               <div className="flex items-center justify-between gap-2 pt-0.5">
-                <span className="font-mono text-xs font-semibold text-foreground truncate select-all" title={orgId}>
+                <span className="font-mono text-xs font-semibold text-foreground break-all select-all" title={orgId}>
                   {orgId}
                 </span>
                 {orgId !== "—" && (

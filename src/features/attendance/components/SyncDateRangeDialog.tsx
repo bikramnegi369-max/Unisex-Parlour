@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useSyncProviderNow } from "../hooks/useAttendance";
+import { getErrorMessage } from "@/lib/api/errors";
 
 interface SyncDateRangeDialogProps {
   open: boolean;
@@ -78,7 +79,7 @@ export default function SyncDateRangeDialog({
           onOpenChange(false);
         },
         onError: (error) => {
-          toast.error(error.message || "Date-range attendance sync failed.");
+          toast.error(getErrorMessage(error, "Date-range attendance sync failed."));
         },
       },
     );

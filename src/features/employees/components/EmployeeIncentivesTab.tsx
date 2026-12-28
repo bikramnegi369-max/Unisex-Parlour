@@ -30,6 +30,7 @@ import { IncentiveLedgerEntry, IncentiveRecoveryObligation } from "@/features/in
 import { FulfillmentBadge } from "@/features/incentives/components/FulfillmentBadge";
 import { summarizeStaffIncentives } from "@/features/incentives/utils/incentives.metrics";
 import { useBranchContext } from "@/hooks/useBranchContext";
+import { formatPaiseCurrency } from "@/lib/formatters";
 
 interface EmployeeIncentivesTabProps {
   employeeId: string;
@@ -165,14 +166,12 @@ export function EmployeeIncentivesTab({
       ),
   });
 
-  // Format integer paise into INR
-  const formatRupees = (paise: number) => {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
+  // Format integer paise using shared regional currency formatter
+  const formatRupees = (paise: number) =>
+    formatPaiseCurrency(paise, {
+      minimumFractionDigits: 0,
       maximumFractionDigits: 0,
-    }).format((paise || 0) / 100);
-  };
+    });
 
   const ledgerEntries: IncentiveLedgerEntry[] = ledgerData?.data || [];
   const meta = ledgerData?.meta || { page: 1, limit: 10, total: 0, totalPages: 1 };
@@ -232,7 +231,7 @@ export function EmployeeIncentivesTab({
       )}
 
       {/* User-Friendly Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* Net Take-Home Incentives */}
         <Card className="rounded-2xl border-border shadow-2xs bg-card">
           <CardHeader className="py-3 px-4 flex flex-row items-center justify-between pb-1">

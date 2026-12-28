@@ -30,6 +30,7 @@ import {
 import { useDebounce } from "@/hooks/useDebounce";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { hasPermission } from "@/lib/permissions";
+import { formatDate } from "@/lib/formatters";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import type { StaffDeviceMapping } from "../api/attendance.api";
 import {
@@ -345,18 +346,10 @@ export default function StaffDeviceMappingTab({
 
                       {/* Effective Period */}
                       <TableCell className="text-xs text-muted-foreground">
-                        <div>
-                          From:{" "}
-                          {mapping.effectiveFrom
-                            ? new Date(
-                                mapping.effectiveFrom,
-                              ).toLocaleDateString()
-                            : "—"}
-                        </div>
+                        <div>From: {formatDate(mapping.effectiveFrom)}</div>
                         {mapping.effectiveTo && (
                           <div className="text-destructive">
-                            To:{" "}
-                            {new Date(mapping.effectiveTo).toLocaleDateString()}
+                            To: {formatDate(mapping.effectiveTo)}
                           </div>
                         )}
                       </TableCell>

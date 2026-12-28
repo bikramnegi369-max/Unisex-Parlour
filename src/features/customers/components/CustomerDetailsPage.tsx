@@ -198,9 +198,14 @@ export default function CustomerDetailsPage({
     );
   }
 
+  const matchedHomeBranch = availableBranches.find(
+    (b) => b.id === customer.homeBranchId,
+  );
   const homeBranchName =
-    availableBranches.find((b) => b.id === customer.homeBranchId)?.name ||
-    customer.homeBranchId;
+    matchedHomeBranch?.name ||
+    (customer.homeBranchId && /^[a-f0-9]{24}$/i.test(customer.homeBranchId)
+      ? "Assigned Branch"
+      : customer.homeBranchId || "Not assigned");
 
   const visitedBranchNames = customer.visitedBranchIds
     .map((id: string) => availableBranches.find((b) => b.id === id)?.name || id)

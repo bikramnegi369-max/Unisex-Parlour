@@ -646,29 +646,29 @@ function SellMembershipDialogInner({
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 p-1 bg-muted/60 rounded-lg">
+              <div className="grid grid-cols-2 gap-2 p-1 bg-muted/70 border border-border/70 rounded-xl">
                 <button
                   type="button"
                   onClick={() => setPlanMode("catalog")}
-                  className={`py-2 px-3 text-xs font-semibold rounded-md flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                  className={`py-2.5 px-3 text-xs font-semibold rounded-lg flex items-center justify-center gap-2 transition-all cursor-pointer ${
                     planMode === "catalog"
-                      ? "bg-background text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
+                      ? "bg-primary text-primary-foreground shadow-sm ring-1 ring-primary/20"
+                      : "text-muted-foreground hover:text-foreground hover:bg-background/60"
                   }`}
                 >
-                  <Sparkles className="w-4 h-4 text-primary" /> Existing
+                  <Sparkles className="w-4 h-4" /> Existing
                   Catalogue Plan
                 </button>
                 <button
                   type="button"
                   onClick={() => setPlanMode("custom")}
-                  className={`py-2 px-3 text-xs font-semibold rounded-md flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                  className={`py-2.5 px-3 text-xs font-semibold rounded-lg flex items-center justify-center gap-2 transition-all cursor-pointer ${
                     planMode === "custom"
-                      ? "bg-background text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
+                      ? "bg-primary text-primary-foreground shadow-sm ring-1 ring-primary/20"
+                      : "text-muted-foreground hover:text-foreground hover:bg-background/60"
                   }`}
                 >
-                  <Tag className="w-4 h-4 text-emerald-600" /> Build Custom Plan
+                  <Tag className="w-4 h-4" /> Build Custom Plan
                   for Customer
                 </button>
               </div>
