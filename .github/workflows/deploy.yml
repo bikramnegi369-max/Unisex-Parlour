@@ -3,7 +3,7 @@ name: Deploy Unisex Parlour to VPS
 on:
   push:
     branches:
-      - main
+      - master
 
 jobs:
   deploy:
@@ -29,14 +29,14 @@ jobs:
 
             echo "Pull latest code..."
             git fetch --all
-            git reset --hard origin/main
+            git reset --hard origin/master
 
             echo "Install deps..."
-            npm install --frozen-lockfile
+            npm ci
 
             echo "Build app..."
             rm -rf .next
-            npm build
+            npm run build
 
             echo "Deploy with PM2..."
             if pm2 describe glam-saloon-crm-frontend > /dev/null; then
