@@ -85,6 +85,8 @@ export interface InvoiceLineItem {
   membershipDiscountAmount?: number;
   customerPayable?: number;
   appliedDiscounts?: AppliedDiscount[];
+  lineDiscountTotal?: number;
+  discountAmount?: number;
   discountTotal?: number;
   allocatedInvoiceDiscount?: number;
   isDeleted?: boolean;
@@ -110,6 +112,7 @@ export interface AppliedDiscount {
   reason: string;
   appliedBy?: string;
   appliedAt?: string;
+  calculationBasis?: "pre_loyalty" | "post_loyalty";
 }
 
 export interface InvoiceCouponSnapshot {

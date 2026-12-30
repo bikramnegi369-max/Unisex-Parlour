@@ -16,6 +16,13 @@ import {
   applyDiscountSchema,
   type ApplyDiscountFormValues,
 } from "../schemas/discount.schema";
+import {
+  calculateDiscountPreview,
+  getEligibleDiscountLines,
+  getExcludedDiscountLineCounts,
+  getLineRemainingPayable,
+  roundCurrency,
+} from "../utils/discountCalculation";
 import type {
   Invoice,
   InvoiceLineItem,
@@ -57,17 +64,30 @@ export function ApplyDiscountDialog({
   const { currentBranchId } = useBranchContext();
   const applyMutation = useApplyInvoiceDiscount();
 
-  // Filter lines: subscription-covered lines cannot have discounts applied
-  const invoiceItems = invoice?.items;
-  const eligibleLines: InvoiceLineItem[] = useMemo(() => {
-    if (!invoiceItems) return [];
-    return invoiceItems.filter(
-      (item) =>
-        !item.isCoveredBySubscription &&
-        !item.isRedeemedViaSubscription &&
-        !item.appliedSubscriptionId,
+  // Filter lines: exclude subscription-covered and zero-payable lines
+  const eligibleLines: InvoiceLineItem[] = useMemo(
+    () => getEligibleDiscountLines(invoice),
+    [invoice],
+  );
+
+  const excludedCounts = useMemo(
+    () => getExcludedDiscountLineCounts(invoice),
+    [invoice],
+  );
+
+  const invoiceRemainingPayable = useMemo(() => {
+    const sumEligible = roundCurrency(
+      eligibleLines.reduce((sum, l) => sum + getLineRemainingPayable(l), 0),
     );
-  }, [invoiceItems]);
+    const rawPayable = Math.max(0, roundCurrency(invoice?.payableAmount ?? sumEligible));
+    return Math.min(sumEligible, rawPayable);
+  }, [eligibleLines, invoice?.payableAmount]);
+
+  const loyaltyDiscountApplied = Math.max(
+    0,
+    roundCurrency(invoice?.loyaltyDiscountAmount ?? 0),
+  );
+  const isDraftInvoice = !invoice || invoice.status === "draft";
 
   const activeBranchId =
     invoice?.branchId ||
@@ -183,127 +203,55 @@ export function ApplyDiscountDialog({
     setValue("name", presetName, { shouldValidate: true, shouldDirty: true });
   };
 
-  // Calculate live preview
+  // Calculate live preview using the shared post-benefit discount calculation engine
   const livePreview = useMemo(() => {
-    const numericVal = Number(watchedEnteredValue) || 0;
-    if (numericVal <= 0) return null;
+    const numericVal = Number(watchedEnteredValue);
+    if (!Number.isFinite(numericVal) || numericVal <= 0) return null;
 
-    // Scope services
-    const targetLines =
-      watchedLevel === "invoice"
-        ? eligibleLines
-        : eligibleLines.filter((l) => l.id && watchedLineIds.includes(l.id));
-
-    if (targetLines.length === 0) return null;
-
-    const getPreLoyaltyBase = (l: (typeof targetLines)[number]) =>
-      Math.max(
-        0,
-        Number(
-          (
-            (l.lineTotal ?? 0) -
-            (l.membershipDiscountAmount ?? 0) -
-            (l.discountTotal ?? 0) -
-            (l.allocatedInvoiceDiscount ?? 0)
-          ).toFixed(2),
-        ),
-      );
-
-    const totalEligibleAmount = targetLines.reduce(
-      (sum, l) => sum + getPreLoyaltyBase(l),
-      0,
-    );
-
-    let calculatedDiscountTotal = 0;
-    let allocations: Array<{
-      id: string;
-      name: string;
-      basePayable: number;
-      allocatedDiscount: number;
-      finalAmount: number;
-    }> = [];
-
-    if (watchedType === "percentage") {
-      const pct = Math.min(100, Math.max(0, numericVal));
-      allocations = targetLines.map((line) => {
-        // Base for percentage is the pre-loyalty remaining payable after prior discounts
-        const base = getPreLoyaltyBase(line);
-        const disc = Math.round(((base * pct) / 100) * 100) / 100;
-        calculatedDiscountTotal += disc;
-        return {
-          id: line.id || "",
-          name: line.serviceName || line.name || "Service",
-          basePayable: base,
-          allocatedDiscount: disc,
-          finalAmount: Math.max(0, base - disc),
-        };
-      });
-    } else {
-      // Fixed discount
-      const totalDiscountToAllocate = Math.min(totalEligibleAmount, numericVal);
-      calculatedDiscountTotal = totalDiscountToAllocate;
-
-      // Proportional allocation across selected lines based on remaining payable
-      let allocatedSoFar = 0;
-      allocations = targetLines.map((line, idx) => {
-        const base = getPreLoyaltyBase(line);
-        if (totalEligibleAmount === 0) {
-          return {
-            id: line.id || "",
-            name: line.serviceName || line.name || "Service",
-            basePayable: base,
-            allocatedDiscount: 0,
-            finalAmount: base,
-          };
-        }
-
-        let disc = 0;
-        if (idx === targetLines.length - 1) {
-          // Last line absorbs remainder to prevent 1 paisa rounding drift
-          disc =
-            Math.round((totalDiscountToAllocate - allocatedSoFar) * 100) / 100;
-        } else {
-          disc =
-            Math.round(
-              (base / totalEligibleAmount) * totalDiscountToAllocate * 100,
-            ) / 100;
-          allocatedSoFar += disc;
-        }
-
-        return {
-          id: line.id || "",
-          name: line.serviceName || line.name || "Service",
-          basePayable: base,
-          allocatedDiscount: disc,
-          finalAmount: Math.max(0, base - disc),
-        };
-      });
-    }
-
-    const currentPayable = invoice?.payableAmount ?? 0;
-    const estimatedNewPayable = Math.max(
-      0,
-      currentPayable - calculatedDiscountTotal,
-    );
-    const amountPaid = invoice?.amountPaid ?? 0;
-    const estimatedNewDue = Math.max(0, estimatedNewPayable - amountPaid);
-
-    return {
-      totalEligibleAmount,
-      calculatedDiscountTotal,
-      allocations,
-      estimatedNewPayable,
-      amountPaid,
-      estimatedNewDue,
-    };
+    return calculateDiscountPreview({
+      invoice,
+      scope: watchedLevel,
+      selectedLineIds: watchedLineIds,
+      discountType: watchedType,
+      enteredValue: numericVal,
+    });
   }, [
     watchedEnteredValue,
     watchedLevel,
     watchedType,
     watchedLineIds,
-    eligibleLines,
     invoice,
   ]);
+
+  const selectedCount = watchedLineIds.filter((id) =>
+    eligibleLines.some((l) => l.id === id),
+  ).length;
+  const selectedEligibleTotal = useMemo(() => {
+    return roundCurrency(
+      eligibleLines
+        .filter((l) => l.id && watchedLineIds.includes(l.id))
+        .reduce((sum, l) => sum + getLineRemainingPayable(l), 0),
+    );
+  }, [eligibleLines, watchedLineIds]);
+  const isAllSelected =
+    eligibleLines.length > 0 && selectedCount === eligibleLines.length;
+  const activeScopeEligibleTotal =
+    watchedLevel === "invoice" ? invoiceRemainingPayable : selectedEligibleTotal;
+  const numericEnteredValue = Number(watchedEnteredValue);
+  const isValueInvalid =
+    !Number.isFinite(numericEnteredValue) ||
+    numericEnteredValue <= 0 ||
+    (watchedType === "percentage" && numericEnteredValue > 100);
+  const isSubmitDisabled =
+    isSubmitting ||
+    applyMutation.isPending ||
+    !isDraftInvoice ||
+    eligibleLines.length === 0 ||
+    activeScopeEligibleTotal <= 0 ||
+    ((watchedLevel === "selected_lines" || watchedLevel === "line") &&
+      selectedCount === 0) ||
+    isValueInvalid ||
+    Boolean(livePreview?.isExceedingPaidAmount);
 
   const onSubmit = async (values: ApplyDiscountFormValues) => {
     if (!invoice?.id) return;
@@ -367,10 +315,6 @@ export function ApplyDiscountDialog({
     }
   };
 
-  const selectedCount = watchedLineIds.length;
-  const isAllSelected =
-    eligibleLines.length > 0 && selectedCount === eligibleLines.length;
-
   return (
     <Dialog
       isOpen={isOpen}
@@ -386,33 +330,50 @@ export function ApplyDiscountDialog({
         <input type="hidden" {...register("branchId")} />
 
         {/* Dialog Subheader Info Bar */}
-        <div className="px-6 py-3 border-b border-border/60 bg-muted/30 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-foreground">
-              Draft Invoice:
-            </span>
-            <Badge
-              variant="outline"
-              className="font-mono text-[11px] bg-background"
-            >
-              {invoice?.invoiceNumber || "Draft Invoice"}
-            </Badge>
-          </div>
+        <div className="px-6 py-3 border-b border-border/60 bg-muted/30 flex flex-col gap-2 text-xs">
+          <p className="text-[11px] text-muted-foreground leading-snug">
+            New discounts apply to the{" "}
+            <strong className="text-foreground font-semibold">
+              remaining payable amount
+            </strong>{" "}
+            after existing membership, subscription, manual, and loyalty benefits.
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-semibold text-foreground">
+                Draft Invoice:
+              </span>
+              <Badge
+                variant="outline"
+                className="font-mono text-[11px] bg-background"
+              >
+                {invoice?.invoiceNumber || "Draft Invoice"}
+              </Badge>
+              {loyaltyDiscountApplied > 0 && (
+                <Badge
+                  variant="secondary"
+                  className="font-mono text-[10px] bg-primary/10 text-primary border border-primary/20"
+                >
+                  Loyalty applied: -{formatCurrency(loyaltyDiscountApplied)}
+                </Badge>
+              )}
+            </div>
 
-          <div className="flex items-center gap-4 text-xs font-medium">
-            <span className="text-muted-foreground">
-              Current Payable:{" "}
-              <strong className="text-foreground font-mono font-bold">
-                {formatCurrency(invoice?.payableAmount ?? 0)}
-              </strong>
-            </span>
-            <span className="text-muted-foreground/60">•</span>
-            <span className="text-muted-foreground">
-              Paid:{" "}
-              <strong className="text-foreground font-mono">
-                {formatCurrency(invoice?.amountPaid ?? 0)}
-              </strong>
-            </span>
+            <div className="flex items-center gap-3 text-xs font-medium flex-wrap">
+              <span className="text-muted-foreground">
+                Current Payable:{" "}
+                <strong className="text-foreground font-mono font-bold">
+                  {formatCurrency(invoice?.payableAmount ?? 0)}
+                </strong>
+              </span>
+              <span className="text-muted-foreground/60">•</span>
+              <span className="text-muted-foreground">
+                Paid:{" "}
+                <strong className="text-foreground font-mono">
+                  {formatCurrency(invoice?.amountPaid ?? 0)}
+                </strong>
+              </span>
+            </div>
           </div>
         </div>
 
@@ -434,6 +395,9 @@ export function ApplyDiscountDialog({
               {/* Selected Services Scope Card */}
               <button
                 type="button"
+                aria-pressed={
+                  watchedLevel === "selected_lines" || watchedLevel === "line"
+                }
                 onClick={() => {
                   setValue("discountLevel", "selected_lines", {
                     shouldValidate: true,
@@ -442,7 +406,7 @@ export function ApplyDiscountDialog({
                     handleSelectAll();
                   }
                 }}
-                className={`relative group p-3 rounded-xl border text-left transition-all duration-150 flex flex-col justify-between cursor-pointer ${
+                className={`relative group p-3 rounded-xl border text-left transition-all duration-150 flex flex-col justify-between cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
                   watchedLevel === "selected_lines" || watchedLevel === "line"
                     ? "bg-primary/5 border-primary shadow-xs ring-1 ring-primary/30"
                     : "bg-card border-border/80 hover:border-border hover:bg-muted/30"
@@ -482,20 +446,22 @@ export function ApplyDiscountDialog({
                 </div>
 
                 <p className="text-[11px] text-muted-foreground mt-2 leading-relaxed">
-                  Select specific uncovered services to receive targeted
-                  discounts.
+                  {watchedLevel === "selected_lines" || watchedLevel === "line"
+                    ? `Eligible base: ${formatCurrency(selectedEligibleTotal)} for chosen ${selectedCount === 1 ? "item" : "items"}.`
+                    : "Select specific eligible items to receive targeted discounts."}
                 </p>
               </button>
 
               {/* Entire Invoice Scope Card */}
               <button
                 type="button"
+                aria-pressed={watchedLevel === "invoice"}
                 onClick={() => {
                   setValue("discountLevel", "invoice", {
                     shouldValidate: true,
                   });
                 }}
-                className={`relative group p-3 rounded-xl border text-left transition-all duration-150 flex flex-col justify-between cursor-pointer ${
+                className={`relative group p-3 rounded-xl border text-left transition-all duration-150 flex flex-col justify-between cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
                   watchedLevel === "invoice"
                     ? "bg-primary/5 border-primary shadow-xs ring-1 ring-primary/30"
                     : "bg-card border-border/80 hover:border-border hover:bg-muted/30"
@@ -533,8 +499,7 @@ export function ApplyDiscountDialog({
                 </div>
 
                 <p className="text-[11px] text-muted-foreground mt-2 leading-relaxed">
-                  Calculates across the bill and distributes automatically to
-                  all eligible lines.
+                  Applies to remaining payable ({formatCurrency(invoiceRemainingPayable)}) across all eligible lines.
                 </p>
               </button>
             </div>
@@ -630,7 +595,9 @@ export function ApplyDiscountDialog({
                         <div className="col-span-1 flex items-center justify-center">
                           <input
                             type="checkbox"
+                            aria-label={`Select ${line.serviceName || line.name || "service"}`}
                             checked={isChecked}
+                            onClick={(e) => e.stopPropagation()}
                             onChange={() => handleToggleLine(lineId)}
                             className="h-4 w-4 rounded-md border-border text-primary focus:ring-primary/40 cursor-pointer accent-primary"
                           />
@@ -664,6 +631,27 @@ export function ApplyDiscountDialog({
                 <p className="text-[11px] text-destructive flex items-center gap-1 pt-0.5">
                   <ShieldAlert className="h-3 w-3" />
                   <span>{errors.lineIds.message}</span>
+                </p>
+              )}
+
+              {(excludedCounts.subscriptionCoveredCount > 0 ||
+                excludedCounts.zeroPayableCount > 0) && (
+                <p className="text-[10px] text-muted-foreground flex items-center gap-1.5 pt-0.5">
+                  <Info className="h-3 w-3 shrink-0 text-primary/70" />
+                  <span>
+                    Excluded from selection:{" "}
+                    {excludedCounts.subscriptionCoveredCount > 0
+                      ? `${excludedCounts.subscriptionCoveredCount} subscription-covered`
+                      : ""}
+                    {excludedCounts.subscriptionCoveredCount > 0 &&
+                    excludedCounts.zeroPayableCount > 0
+                      ? ", "
+                      : ""}
+                    {excludedCounts.zeroPayableCount > 0
+                      ? `${excludedCounts.zeroPayableCount} fully discounted (₹0.00 payable)`
+                      : ""}
+                    .
+                  </span>
                 </p>
               )}
             </div>
@@ -708,16 +696,21 @@ export function ApplyDiscountDialog({
                 <label className="text-xs font-medium text-foreground block">
                   Calculation Mode <span className="text-destructive">*</span>
                 </label>
-                <div className="grid grid-cols-2 p-1 bg-muted/70 border border-border rounded-lg gap-1.5 h-10 items-center shadow-2xs">
+                <div
+                  role="group"
+                  aria-label="Discount calculation mode"
+                  className="grid grid-cols-2 p-1 bg-muted/70 border border-border rounded-lg gap-1.5 h-10 items-center shadow-2xs"
+                >
                   <button
                     type="button"
+                    aria-pressed={watchedType === "percentage"}
                     onClick={() => {
                       setValue("discountType", "percentage", {
                         shouldValidate: true,
                         shouldDirty: true,
                       });
                     }}
-                    className={`h-8 px-3 text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                    className={`h-8 px-3 text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
                       watchedType === "percentage"
                         ? "bg-background text-foreground shadow-xs font-bold border border-border/70"
                         : "text-muted-foreground hover:text-foreground"
@@ -728,13 +721,14 @@ export function ApplyDiscountDialog({
                   </button>
                   <button
                     type="button"
+                    aria-pressed={watchedType === "fixed"}
                     onClick={() => {
                       setValue("discountType", "fixed", {
                         shouldValidate: true,
                         shouldDirty: true,
                       });
                     }}
-                    className={`h-8 px-3 text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                    className={`h-8 px-3 text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
                       watchedType === "fixed"
                         ? "bg-background text-foreground shadow-xs font-bold border border-border/70"
                         : "text-muted-foreground hover:text-foreground"
@@ -749,7 +743,10 @@ export function ApplyDiscountDialog({
               {/* Value Input (Right side: 6 cols) */}
               <div className="md:col-span-6 space-y-1.5">
                 <div className="flex items-baseline justify-between gap-2 min-w-0">
-                  <label className="text-xs font-medium text-foreground truncate shrink-0">
+                  <label
+                    htmlFor="apply-discount-value"
+                    className="text-xs font-medium text-foreground truncate shrink-0"
+                  >
                     {watchedType === "percentage"
                       ? "Discount Rate (%)"
                       : "Discount Amount (₹)"}{" "}
@@ -758,7 +755,7 @@ export function ApplyDiscountDialog({
                   <span className="text-[10px] text-muted-foreground font-mono truncate text-right">
                     {watchedType === "percentage"
                       ? "0.1% – 100%"
-                      : "Distributed across items"}
+                      : `Max eligible: ${formatCurrency(activeScopeEligibleTotal)}`}
                   </span>
                 </div>
                 <div className="relative">
@@ -770,6 +767,7 @@ export function ApplyDiscountDialog({
                     )}
                   </div>
                   <Input
+                    id="apply-discount-value"
                     type="number"
                     step="any"
                     min="0"
@@ -788,6 +786,15 @@ export function ApplyDiscountDialog({
                   <p className="text-[11px] text-destructive flex items-center gap-1 mt-1">
                     <ShieldAlert className="h-3 w-3 shrink-0" />
                     <span>{errors.enteredValue.message}</span>
+                  </p>
+                )}
+                {livePreview?.isClamped && !errors.enteredValue && (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-1">
+                    <Info className="h-3 w-3 shrink-0" />
+                    <span>
+                      Fixed discount exceeds eligible balance; clamped to{" "}
+                      {formatCurrency(livePreview.calculatedDiscountTotal)}.
+                    </span>
                   </p>
                 )}
               </div>
@@ -873,7 +880,10 @@ export function ApplyDiscountDialog({
 
           {/* SECTION 4: Live Breakdown & Financial Impact Preview Card */}
           {livePreview && livePreview.allocations.length > 0 && (
-            <div className="space-y-2.5 rounded-2xl border border-primary/25 bg-linear-to-b from-primary/5 via-card to-background p-3.5 shadow-xs">
+            <div
+              aria-live="polite"
+              className="space-y-2.5 rounded-2xl border border-primary/25 bg-linear-to-b from-primary/5 via-card to-background p-3.5 shadow-xs"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2">
                 <div className="flex items-center gap-2">
                   <div className="h-6 w-6 rounded-md bg-primary/10 text-primary flex items-center justify-center">
@@ -884,21 +894,43 @@ export function ApplyDiscountDialog({
                       Live Allocation Breakdown
                     </span>
                     <span className="text-[10px] text-muted-foreground block">
-                      Informational preview • authoritatively finalized by
-                      server
+                      Estimate only • authoritatively confirmed by server on apply
                     </span>
                   </div>
                 </div>
 
                 <div className="text-right">
                   <span className="text-[10px] uppercase font-semibold text-muted-foreground block">
-                    Eligible Target Pool
+                    {watchedLevel === "invoice"
+                      ? "Eligible Payable Amount"
+                      : `Selected Eligible (${livePreview.allocations.length} ${livePreview.allocations.length === 1 ? "item" : "items"})`}
                   </span>
                   <span className="text-xs font-mono font-bold text-foreground">
                     {formatCurrency(livePreview.totalEligibleAmount)}
                   </span>
                 </div>
               </div>
+
+              {watchedLevel !== "invoice" && (
+                <p className="text-[10px] text-muted-foreground flex items-center gap-1.5">
+                  <Info className="h-3 w-3 text-primary shrink-0" />
+                  <span>
+                    Only selected items are affected; non-selected items remain unchanged.
+                  </span>
+                </p>
+              )}
+
+              {livePreview.isExceedingPaidAmount && (
+                <div
+                  role="alert"
+                  className="p-2.5 rounded-lg border border-destructive/30 bg-destructive/10 text-[11px] text-destructive flex items-start gap-2"
+                >
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                  <span>
+                    This discount would reduce payable ({formatCurrency(livePreview.estimatedNewPayable)}) below the amount already paid ({formatCurrency(livePreview.amountPaid)}). Reduce the discount or void/refund payments first.
+                  </span>
+                </div>
+              )}
 
               {/* Service Allocation Table */}
               <div className="border border-border/80 rounded-xl overflow-hidden bg-card shadow-2xs divide-y divide-border/60 text-xs">
@@ -1021,13 +1053,7 @@ export function ApplyDiscountDialog({
             <Button
               type="submit"
               size="sm"
-              disabled={
-                isSubmitting ||
-                applyMutation.isPending ||
-                ((watchedLevel === "selected_lines" ||
-                  watchedLevel === "line") &&
-                  selectedCount === 0)
-              }
+              disabled={isSubmitDisabled}
               className="text-xs h-8 px-4 font-bold gap-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs cursor-pointer"
             >
               <Tag className="h-3.5 w-3.5" />
