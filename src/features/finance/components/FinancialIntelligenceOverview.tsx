@@ -5,7 +5,8 @@ import { useOperatingProfit } from "../hooks";
 import { formatCurrency } from "@/lib/formatters";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { Input } from "@/components/ui/input";
-import { RefreshButton } from "./RefreshButton";
+import { Skeleton } from "@/components/ui/skeleton";
+import { RefreshButton, FinanceShimmerBar } from "./RefreshButton";
 import { getPlainCostCoverageNotice } from "../utils/costCoverageCopy";
 import {
   CircleDollarSign,
@@ -29,10 +30,13 @@ export default function FinancialIntelligenceOverview() {
   const [startDate, setStartDate] = useState(firstDay);
   const [endDate, setEndDate] = useState(currentDay);
 
-  const { data: report, refetch } = useOperatingProfit(
-    startDate,
-    endDate
-  );
+  const {
+    data: report,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useOperatingProfit(startDate, endDate);
+  const isBackgroundRefreshing = isFetching && !isLoading;
 
   const grossRevenue = report?.grossRevenue || 0;
   const refunds = report?.refunds || 0;
@@ -91,6 +95,7 @@ export default function FinancialIntelligenceOverview() {
           </span>
           <RefreshButton
             onRefresh={() => refetch()}
+            isFetching={isFetching}
             label="Refresh Intel"
             successMessage="Financial overview refreshed"
             errorMessage="Failed to refresh financial overview"
@@ -98,8 +103,11 @@ export default function FinancialIntelligenceOverview() {
         </div>
       </div>
 
+      <div className="relative space-y-6" aria-busy={isFetching}>
+        <FinanceShimmerBar active={isBackgroundRefreshing} />
+
       {/* Plain-Language Product Cost Coverage Notice */}
-      {(() => {
+      {!isLoading && (() => {
         const notice = getPlainCostCoverageNotice(report);
         if (!notice) return null;
         return (
@@ -116,6 +124,75 @@ export default function FinancialIntelligenceOverview() {
       })()}
 
       {/* Primary Financial Intelligence Grid */}
+      {isLoading ? (
+        <div
+          className="space-y-6"
+          role="status"
+          aria-live="polite"
+          aria-label="Loading financial overview"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="p-4 rounded-2xl bg-card border border-border shadow-xs space-y-3"
+              >
+                <Skeleton className="h-3.5 w-32" />
+                <Skeleton className="h-8 w-36" />
+                <Skeleton className="h-3 w-44" />
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="p-5 rounded-2xl bg-card border border-border shadow-xs space-y-4">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <Skeleton className="h-4 w-44" />
+                <Skeleton className="h-3 w-28" />
+              </div>
+              <div className="space-y-4">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="space-y-1.5">
+                    <div className="flex justify-between">
+                      <Skeleton className="h-3 w-28" />
+                      <Skeleton className="h-3 w-24" />
+                    </div>
+                    <Skeleton className="h-2 w-full rounded-full" />
+                  </div>
+                ))}
+              </div>
+              <Skeleton className="h-3 w-3/4" />
+            </div>
+
+            <div className="p-5 rounded-2xl bg-card border border-border shadow-xs space-y-4">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <Skeleton className="h-4 w-44" />
+                <Skeleton className="h-3 w-24" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {[0, 1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="p-3 rounded-xl bg-muted/30 border border-border/60 space-y-2"
+                  >
+                    <Skeleton className="h-3 w-20" />
+                    <Skeleton className="h-5 w-24" />
+                  </div>
+                ))}
+              </div>
+              <div className="flex items-center justify-between pt-2 border-t border-border/60">
+                <Skeleton className="h-3.5 w-44" />
+                <Skeleton className="h-5 w-28" />
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div
+          className={`space-y-6 transition-opacity duration-200 ${
+            isBackgroundRefreshing ? "opacity-70" : "opacity-100"
+          }`}
+        >
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Gross Revenue */}
         <div className="p-4 rounded-2xl bg-card border border-border shadow-xs space-y-1">
@@ -296,6 +373,9 @@ export default function FinancialIntelligenceOverview() {
             </span>
           </div>
         </div>
+      </div>
+        </div>
+      )}
       </div>
     </div>
   );
