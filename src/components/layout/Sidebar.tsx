@@ -43,6 +43,12 @@ import {
 } from "lucide-react";
 import BranchSwitcher from "./BranchSwitcher";
 import { useOrganizationSettings } from "@/features/settings/hooks/useSettings";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 interface SidebarItem {
   name: string;
@@ -217,96 +223,115 @@ export default function Sidebar({ onClose }: SidebarProps) {
       )}
 
       {/* Navigation Items grouped by section */}
-      <nav
-        className={cn(
-          "flex-1 py-3 overflow-y-auto overflow-x-hidden space-y-4 scrollbar-thin",
-          isCollapsed ? "px-2" : "px-3",
-        )}
-      >
-        {visibleGroups.length === 0 ? (
-          !isCollapsed && (
-            <div className="px-3 py-6 text-center text-xs text-muted-foreground">
-              No modules available for your role.
-            </div>
-          )
-        ) : (
-          visibleGroups.map((group) => (
-            <div key={group.title} className="space-y-1">
-              {!isCollapsed && (
-                <p className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground/70 mb-1">
-                  {group.title}
-                </p>
-              )}
-
-              {group.items.map((item) => {
-                const isActive =
-                  pathname === item.href ||
-                  pathname.startsWith(item.href + "/");
-                const Icon = item.icon;
-
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => {
-                      if (onClose) onClose();
-                    }}
-                    className={cn(
-                      "flex items-center rounded-xl text-xs font-semibold transition-all duration-150 group relative h-9.5",
-                      isCollapsed
-                        ? "justify-center w-11 h-11 mx-auto my-1"
-                        : "px-3 w-full",
-                      isActive
-                        ? "bg-primary/10 text-primary font-bold shadow-2xs before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1 before:bg-primary before:rounded-r"
-                        : "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground text-muted-foreground",
-                    )}
-                  >
-                    <Icon
-                      className={cn(
-                        "h-4.5 w-4.5 shrink-0 transition-colors duration-150",
-                        isCollapsed ? "" : "mr-3",
-                        isActive
-                          ? "text-primary"
-                          : "text-muted-foreground/70 group-hover:text-foreground",
-                      )}
-                    />
-                    {!isCollapsed && (
-                      <span className="truncate">{item.name}</span>
-                    )}
-
-                    {/* Tooltip on Collapsed Mode */}
-                    {isCollapsed && (
-                      <div className="absolute left-16 invisible opacity-0 group-hover:visible group-hover:opacity-100 bg-popover text-popover-foreground text-xs font-bold rounded-lg px-3 py-1.5 transition-all duration-150 whitespace-nowrap z-50 shadow-xl border border-border ml-2 pointer-events-none">
-                        {item.name}
-                      </div>
-                    )}
-                  </Link>
-                );
-              })}
-            </div>
-          ))
-        )}
-      </nav>
-
-      {/* Sidebar Footer - Collapse Toggle */}
-      <div className="p-3 border-t border-sidebar-border shrink-0 bg-sidebar-accent/10">
-        <button
-          onClick={() => dispatch(toggleSidebarCollapse())}
+      <TooltipProvider delay={120} closeDelay={0}>
+        <nav
           className={cn(
-            "flex items-center justify-center w-full h-9 rounded-xl bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-all cursor-pointer font-semibold text-xs",
-            isCollapsed ? "w-11 mx-auto px-0" : "px-3 gap-2",
+            "flex-1 py-3 overflow-y-auto overflow-x-hidden space-y-4 scrollbar-thin",
+            isCollapsed ? "px-2" : "px-3",
           )}
         >
-          {isCollapsed ? (
-            <ChevronRight size={18} />
+          {visibleGroups.length === 0 ? (
+            !isCollapsed && (
+              <div className="px-3 py-6 text-center text-xs text-muted-foreground">
+                No modules available for your role.
+              </div>
+            )
           ) : (
-            <>
+            visibleGroups.map((group) => (
+              <div key={group.title} className="space-y-1">
+                {!isCollapsed && (
+                  <p className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground/70 mb-1">
+                    {group.title}
+                  </p>
+                )}
+
+                {group.items.map((item) => {
+                  const isActive =
+                    pathname === item.href ||
+                    pathname.startsWith(item.href + "/");
+                  const Icon = item.icon;
+
+                  const linkElement = (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      aria-label={isCollapsed ? item.name : undefined}
+                      onClick={() => {
+                        if (onClose) onClose();
+                      }}
+                      className={cn(
+                        "flex items-center rounded-xl text-xs font-semibold transition-all duration-150 group relative h-9.5",
+                        isCollapsed
+                          ? "justify-center w-11 h-11 mx-auto my-1"
+                          : "px-3 w-full",
+                        isActive
+                          ? "bg-primary/10 text-primary font-bold shadow-2xs before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1 before:bg-primary before:rounded-r"
+                          : "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground text-muted-foreground",
+                      )}
+                    >
+                      <Icon
+                        className={cn(
+                          "h-4.5 w-4.5 shrink-0 transition-colors duration-150",
+                          isCollapsed ? "" : "mr-3",
+                          isActive
+                            ? "text-primary"
+                            : "text-muted-foreground/70 group-hover:text-foreground",
+                        )}
+                      />
+                      {!isCollapsed && (
+                        <span className="truncate">{item.name}</span>
+                      )}
+                    </Link>
+                  );
+
+                  if (isCollapsed) {
+                    return (
+                      <Tooltip key={item.href}>
+                        <TooltipTrigger render={linkElement} />
+                        <TooltipContent side="right" sideOffset={12}>
+                          {item.name}
+                        </TooltipContent>
+                      </Tooltip>
+                    );
+                  }
+
+                  return linkElement;
+                })}
+              </div>
+            ))
+          )}
+        </nav>
+
+        {/* Sidebar Footer - Collapse Toggle */}
+        <div className="p-3 border-t border-sidebar-border shrink-0 bg-sidebar-accent/10">
+          {isCollapsed ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    onClick={() => dispatch(toggleSidebarCollapse())}
+                    aria-label="Expand Navigation"
+                    className="flex items-center justify-center w-11 h-9 mx-auto px-0 rounded-xl bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-all cursor-pointer font-semibold text-xs"
+                  >
+                    <ChevronRight size={18} />
+                  </button>
+                }
+              />
+              <TooltipContent side="right" sideOffset={12}>
+                Expand Navigation
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            <button
+              onClick={() => dispatch(toggleSidebarCollapse())}
+              className="flex items-center justify-center w-full h-9 rounded-xl bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-all cursor-pointer font-semibold text-xs px-3 gap-2"
+            >
               <ChevronLeft size={16} />
               <span>Collapse Navigation</span>
-            </>
+            </button>
           )}
-        </button>
-      </div>
+        </div>
+      </TooltipProvider>
     </aside>
   );
 }
