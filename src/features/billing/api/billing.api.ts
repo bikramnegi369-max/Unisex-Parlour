@@ -107,6 +107,10 @@ export const normalizeAppliedDiscount = (rawInput: unknown): AppliedDiscount => 
     reason: typeof raw.reason === "string" ? raw.reason : "",
     appliedBy: raw.appliedBy ? toFlatId(raw.appliedBy) : undefined,
     appliedAt: typeof raw.appliedAt === "string" ? raw.appliedAt : undefined,
+    calculationBasis:
+      raw.calculationBasis === "post_loyalty" || raw.calculationBasis === "pre_loyalty"
+        ? raw.calculationBasis
+        : undefined,
   };
 };
 
@@ -365,7 +369,24 @@ export const normalizeInvoice = (rawInput: Record<string, unknown>): Invoice => 
         : null,
       customerPayable,
       appliedDiscounts,
-      discountTotal: typeof item.discountTotal === "number" ? item.discountTotal : undefined,
+      lineDiscountTotal:
+        typeof item.lineDiscountTotal === "number"
+          ? item.lineDiscountTotal
+          : undefined,
+      allocatedInvoiceDiscount:
+        typeof item.allocatedInvoiceDiscount === "number"
+          ? item.allocatedInvoiceDiscount
+          : undefined,
+      discountAmount:
+        typeof item.discountAmount === "number"
+          ? item.discountAmount
+          : undefined,
+      discountTotal:
+        typeof item.discountTotal === "number"
+          ? item.discountTotal
+          : typeof item.lineDiscountTotal === "number"
+          ? item.lineDiscountTotal
+          : undefined,
     };
   });
 

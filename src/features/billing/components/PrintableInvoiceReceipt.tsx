@@ -2,6 +2,10 @@
 
 import React from "react";
 import { formatCurrency, formatDateTime } from "@/lib/formatters";
+import {
+  getInvoiceDiscountBreakdown,
+  getLineDiscountBreakdown,
+} from "../utils/discountCalculation";
 import type { Invoice, PaymentRecord as Payment } from "../types/billing.types";
 
 interface PrintableInvoiceReceiptProps {
@@ -101,6 +105,7 @@ export const PrintableInvoiceReceipt = React.forwardRef<
                     item.lineTotal - (item.subscriptionCoveredAmount || 0) - (item.membershipDiscountAmount || 0),
                   );
 
+            const lineBreakdown = getLineDiscountBreakdown(item, invoice);
             return (
               <div key={item.id || idx} className="py-1.5 space-y-0.5">
                 <div className="flex justify-between">
@@ -155,6 +160,24 @@ export const PrintableInvoiceReceipt = React.forwardRef<
                     <span>-{formatCurrency(item.membershipDiscountAmount || 0)}</span>
                   </div>
                 )}
+                {lineBreakdown.lineDiscountTotal > 0 && (
+                  <div className="flex justify-between text-[9px] text-purple-800 italic">
+                    <span>↳ Line Discount</span>
+                    <span>-{formatCurrency(lineBreakdown.lineDiscountTotal)}</span>
+                  </div>
+                )}
+                {lineBreakdown.allocatedInvoiceDiscount > 0 && (
+                  <div className="flex justify-between text-[9px] text-sky-800 italic">
+                    <span>↳ Invoice Discount Share</span>
+                    <span>-{formatCurrency(lineBreakdown.allocatedInvoiceDiscount)}</span>
+                  </div>
+                )}
+                {lineBreakdown.otherAllocatedDiscount > 0 && (
+                  <div className="flex justify-between text-[9px] text-gray-700 italic">
+                    <span>↳ {lineBreakdown.otherAllocatedLabel}</span>
+                    <span>-{formatCurrency(lineBreakdown.otherAllocatedDiscount)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-[10px] font-bold pt-0.5">
                   <span className="text-gray-600">Net Line Total:</span>
                   <span>{formatCurrency(payable)}</span>
@@ -172,10 +195,8 @@ export const PrintableInvoiceReceipt = React.forwardRef<
           <span>{formatCurrency(invoice.subtotal)}</span>
         </div>
         {(() => {
-          const membershipDiscountTotal = (invoice.items || []).reduce(
-            (sum, item) => sum + (item.membershipDiscountAmount || 0),
-            0
-          );
+          const { membershipDiscountTotal, effectiveManualInvoiceDiscount } =
+            getInvoiceDiscountBreakdown(invoice);
           const hasAnyDiscount =
             invoice.discountTotal > 0 || membershipDiscountTotal > 0;
           if (!hasAnyDiscount) return null;
@@ -205,10 +226,10 @@ export const PrintableInvoiceReceipt = React.forwardRef<
                   <span>-{formatCurrency(invoice.lineDiscountsTotal!)}</span>
                 </div>
               )}
-              {(invoice.invoiceDiscountsTotal ?? 0) > 0 && (
+              {effectiveManualInvoiceDiscount > 0 && (
                 <div className="flex justify-between text-gray-600 pl-3 text-[10px]">
                   <span>↳ Manual Invoice Discounts:</span>
-                  <span>-{formatCurrency(invoice.invoiceDiscountsTotal!)}</span>
+                  <span>-{formatCurrency(effectiveManualInvoiceDiscount)}</span>
                 </div>
               )}
               {(invoice.loyaltyDiscountAmount ?? 0) > 0 && (

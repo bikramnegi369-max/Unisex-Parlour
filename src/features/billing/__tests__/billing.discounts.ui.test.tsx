@@ -649,6 +649,80 @@ describe("Billing Discounts — UI Components & Flow Verification", () => {
       expect(screen.getByText("Applied Discounts (2)")).toBeDefined();
     });
 
+    it("shows unitemized manual invoice discount separately in Financial Breakdown", () => {
+      const invoiceWithUnitemizedManual: Invoice = {
+        ...mockDraftInvoice,
+        subtotal: 57000,
+        lineDiscountsTotal: 0,
+        invoiceDiscountsTotal: 0,
+        loyaltyRedeemedPoints: 30,
+        loyaltyDiscountAmount: 30,
+        discountTotal: 430,
+        grossPayable: 56570,
+        payableAmount: 56570,
+        amountDue: 56570,
+        appliedDiscounts: [],
+        items: [
+          {
+            id: "line-m",
+            serviceName: "Membership: Custom Customer Membership",
+            quantity: 1,
+            unitPrice: 50000,
+            lineTotal: 50000,
+            membershipDiscountAmount: 0,
+            discountAmount: 70.61,
+            customerPayable: 49929.39,
+          },
+          {
+            id: "line-s1",
+            serviceName: "Body Massage Aroma",
+            quantity: 1,
+            unitPrice: 2500,
+            lineTotal: 2500,
+            membershipDiscountAmount: 125,
+            discountAmount: 128.35,
+            customerPayable: 2371.65,
+          },
+          {
+            id: "line-s2",
+            serviceName: "Body Scrub with Pack",
+            quantity: 1,
+            unitPrice: 4500,
+            lineTotal: 4500,
+            membershipDiscountAmount: 225,
+            discountAmount: 231.04,
+            customerPayable: 4268.96,
+          },
+        ],
+      };
+
+      vi.spyOn(billingQueries, "useInvoice").mockReturnValue({
+        data: invoiceWithUnitemizedManual,
+        isLoading: false,
+        isError: false,
+        refetch: vi.fn(),
+      } as unknown as ReturnType<typeof billingQueries.useInvoice>);
+
+      render(
+        <Provider store={createTestStore()}>
+          <QueryClientProvider client={queryClient}>
+            <InvoiceDetailsPage id="inv-1" />
+          </QueryClientProvider>
+        </Provider>
+      );
+
+      expect(screen.getByText("Membership Benefit Discount")).toBeDefined();
+      const manualRow = screen.getByText("Manual Invoice Discounts").parentElement;
+      expect(manualRow?.textContent).toContain("-₹50.00");
+      const totalRow = screen.getByText("Total Discounts").parentElement;
+      expect(totalRow?.textContent).toContain("-₹430.00");
+      // Service Line Items column reflects full allocated discount per line (not just membership)
+      expect(screen.getAllByText("-₹70.61").length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText("-₹128.35").length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText("-₹231.04").length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(/Manual & loyalty share/).length).toBeGreaterThanOrEqual(1);
+    });
+
     it("handles multi-line selection, live percentage and fixed preview calculations correctly in ApplyDiscountDialog", () => {
       render(
         <Provider store={createTestStore()}>
@@ -820,6 +894,82 @@ describe("Billing Discounts — UI Components & Flow Verification", () => {
         expect(mockFinalizeMutate).toHaveBeenCalledTimes(1);
         expect(mockRefetch).toHaveBeenCalledTimes(1);
       });
+    });
+
+    it("shows post-loyalty eligible payable (₹800 -> -₹80 -> ₹720) and disables submit when reducing below amountPaid", () => {
+      const loyaltyInvoice: Invoice = {
+        ...mockDraftInvoice,
+        subtotal: 1200,
+        discountTotal: 400,
+        loyaltyDiscountAmount: 200,
+        grossPayable: 800,
+        payableAmount: 800,
+        amountPaid: 750,
+        amountDue: 50,
+        paymentStatus: "partially_paid",
+        items: [
+          {
+            id: "line-1",
+            serviceId: "srv-1",
+            serviceName: "Haircut",
+            unitPrice: 600,
+            quantity: 1,
+            lineTotal: 600,
+            membershipDiscountAmount: 50,
+            allocatedInvoiceDiscount: 50,
+            customerPayable: 400,
+          },
+          {
+            id: "line-2",
+            serviceId: "srv-2",
+            serviceName: "Color",
+            unitPrice: 600,
+            quantity: 1,
+            lineTotal: 600,
+            membershipDiscountAmount: 50,
+            allocatedInvoiceDiscount: 50,
+            customerPayable: 400,
+          },
+          {
+            id: "line-3",
+            serviceId: "srv-3",
+            serviceName: "Already Free Addon",
+            unitPrice: 100,
+            quantity: 1,
+            lineTotal: 100,
+            customerPayable: 0,
+          },
+        ],
+      };
+
+      render(
+        <Provider store={createTestStore()}>
+          <QueryClientProvider client={queryClient}>
+            <ApplyDiscountDialog
+              isOpen={true}
+              onClose={vi.fn()}
+              invoice={loyaltyInvoice}
+            />
+          </QueryClientProvider>
+        </Provider>
+      );
+
+      expect(screen.getByText(/Loyalty applied: -₹200\.00/i)).toBeDefined();
+
+      // Enter 10% invoice discount -> base ₹800, discount -₹80, new payable ₹720 (< ₹750 paid)
+      fireEvent.change(screen.getByPlaceholderText("10"), { target: { value: "10" } });
+      expect(screen.getAllByText("₹800.00").length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText("-₹80.00").length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText("₹720.00").length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole("alert").textContent).toMatch(/below the amount already paid/i);
+
+      const submitBtn = screen.getByRole("button", { name: /Apply Discount/i });
+      expect(submitBtn.hasAttribute("disabled")).toBe(true);
+
+      // Selected Services excludes zero-payable item and explains why
+      fireEvent.click(screen.getByRole("button", { name: /Selected Services/i }));
+      expect(screen.queryByText("Already Free Addon")).toBeNull();
+      expect(screen.getByText(/1 fully discounted/i)).toBeDefined();
     });
   });
 });

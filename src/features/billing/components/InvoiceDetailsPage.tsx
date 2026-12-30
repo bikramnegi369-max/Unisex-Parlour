@@ -34,6 +34,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBranchContext } from "@/hooks/useBranchContext";
 import { hasPermission } from "@/lib/permissions";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/formatters";
+import {
+  getInvoiceDiscountBreakdown,
+  getLineDiscountBreakdown,
+  type LineDiscountBreakdown,
+} from "../utils/discountCalculation";
 import { useInvoice, useInvoicePayments } from "../hooks/useBillingQueries";
 import { getRefundContext } from "../api/billing.api";
 import {
@@ -354,6 +359,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
       subTargetId,
       hasLineDiscounts,
       itemDiscounts,
+      lineBreakdown,
     }: {
       quantity: number;
       isRedeemed: boolean;
@@ -361,6 +367,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
       subTargetId: string | null;
       hasLineDiscounts: boolean;
       itemDiscounts: AppliedDiscount[];
+      lineBreakdown: LineDiscountBreakdown;
     },
   ) => (
     <div className="space-y-1.5">
@@ -461,7 +468,12 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
         </div>
       )}
 
-      {(isRedeemed || item.isDiscountedByMembership || hasLineDiscounts) && (
+      {(isRedeemed ||
+        item.isDiscountedByMembership ||
+        hasLineDiscounts ||
+        lineBreakdown.lineDiscountTotal > 0 ||
+        lineBreakdown.allocatedInvoiceDiscount > 0 ||
+        lineBreakdown.otherAllocatedDiscount > 0) && (
         <div className="flex items-center gap-2 flex-wrap">
           {isRedeemed && (
             <div className="inline-flex items-center gap-1.5 text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md">
@@ -510,7 +522,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
               );
             })()}
 
-          {hasLineDiscounts &&
+          {hasLineDiscounts ? (
             itemDiscounts.map((disc, dIdx) => (
               <div
                 key={disc.id || dIdx}
@@ -527,7 +539,44 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                   </strong>
                 </span>
               </div>
-            ))}
+            ))
+          ) : (
+            lineBreakdown.lineDiscountTotal > 0 && (
+              <div className="inline-flex items-center gap-1.5 text-[10px] text-purple-700 dark:text-purple-300 font-semibold bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 rounded-md">
+                <Tag className="h-3 w-3 shrink-0" />
+                <span>
+                  Line Discount:{" "}
+                  <strong className="font-mono">
+                    -{formatCurrency(lineBreakdown.lineDiscountTotal)}
+                  </strong>
+                </span>
+              </div>
+            )
+          )}
+
+          {lineBreakdown.allocatedInvoiceDiscount > 0 && (
+            <div className="inline-flex items-center gap-1.5 text-[10px] text-sky-700 dark:text-sky-300 font-semibold bg-sky-500/10 border border-sky-500/20 px-2 py-0.5 rounded-md">
+              <FileSpreadsheet className="h-3 w-3 shrink-0" />
+              <span>
+                Invoice disc. share:{" "}
+                <strong className="font-mono">
+                  -{formatCurrency(lineBreakdown.allocatedInvoiceDiscount)}
+                </strong>
+              </span>
+            </div>
+          )}
+
+          {lineBreakdown.otherAllocatedDiscount > 0 && (
+            <div className="inline-flex items-center gap-1.5 text-[10px] text-primary font-semibold bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-md">
+              <Sparkles className="h-3 w-3 shrink-0" />
+              <span>
+                {lineBreakdown.otherAllocatedLabel}:{" "}
+                <strong className="font-mono">
+                  -{formatCurrency(lineBreakdown.otherAllocatedDiscount)}
+                </strong>
+              </span>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -983,11 +1032,10 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
 
             {/* Granular Breakdown of Discounts & Coupons */}
             {(() => {
-              const membershipDiscountTotal = (invoice.items || []).reduce(
-                (sum: number, item: { membershipDiscountAmount?: number }) =>
-                  sum + (item.membershipDiscountAmount || 0),
-                0,
-              );
+              const {
+                membershipDiscountTotal,
+                effectiveManualInvoiceDiscount,
+              } = getInvoiceDiscountBreakdown(invoice);
               return (
                 <>
                   {membershipDiscountTotal > 0 && (
@@ -1028,15 +1076,14 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                       </div>
                     )}
 
-                  {invoice.invoiceDiscountsTotal !== undefined &&
-                    invoice.invoiceDiscountsTotal > 0 && (
-                      <div className="flex justify-between text-muted-foreground pl-3 text-xs items-center py-0.5 bg-muted/20 rounded-md">
-                        <span>Manual Invoice Discounts</span>
-                        <span className="font-medium text-foreground font-mono">
-                          -{formatCurrency(invoice.invoiceDiscountsTotal)}
-                        </span>
-                      </div>
-                    )}
+                  {effectiveManualInvoiceDiscount > 0 && (
+                    <div className="flex justify-between text-muted-foreground pl-3 text-xs items-center py-0.5 bg-muted/20 rounded-md">
+                      <span>Manual Invoice Discounts</span>
+                      <span className="font-medium text-foreground font-mono">
+                        -{formatCurrency(effectiveManualInvoiceDiscount)}
+                      </span>
+                    </div>
+                  )}
                 </>
               );
             })()}
@@ -1175,7 +1222,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                   Unit Price
                 </th>
                 <th className="py-3 px-4 text-right w-32 whitespace-nowrap">
-                  Benefit / Waived
+                  Discount / Waived
                 </th>
                 <th className="py-3 px-4 text-right w-36 whitespace-nowrap">
                   Customer Payable
@@ -1193,11 +1240,17 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                 const quantity = item.quantity || 1;
                 const itemDiscounts = item.appliedDiscounts || [];
                 const hasLineDiscounts = itemDiscounts.length > 0;
-                const subCoveredAmount = item.subscriptionCoveredAmount || 0;
+                const lineBreakdown = getLineDiscountBreakdown(item, invoice);
+                const subCoveredAmount = lineBreakdown.subscriptionCoveredAmount;
                 const customerPayable =
                   item.customerPayable !== undefined
                     ? item.customerPayable
-                    : Math.max(0, item.lineTotal - subCoveredAmount);
+                    : Math.max(
+                        0,
+                        item.lineTotal -
+                          subCoveredAmount -
+                          lineBreakdown.totalLineDiscount,
+                      );
 
                 const subInfo = item.appliedSubscriptionId
                   ? subscriptionMap.get(item.appliedSubscriptionId)
@@ -1237,6 +1290,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                         subTargetId,
                         hasLineDiscounts,
                         itemDiscounts,
+                        lineBreakdown,
                       })}
                     </td>
 
@@ -1252,7 +1306,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                       )}
                     </td>
 
-                    {/* Subscription / Membership Benefit */}
+                    {/* Subscription / Membership / Manual Discount */}
                     <td className="py-3.5 px-4 text-right align-middle whitespace-nowrap">
                       {subCoveredAmount > 0 ? (
                         <div className="space-y-0.5">
@@ -1263,14 +1317,29 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                             100% Waived
                           </span>
                         </div>
-                      ) : (item.membershipDiscountAmount || 0) > 0 ? (
+                      ) : lineBreakdown.totalLineDiscount > 0 ? (
                         <div className="space-y-0.5">
-                          <span className="text-amber-600 dark:text-amber-400 font-bold font-mono text-xs sm:text-sm block">
-                            -
-                            {formatCurrency(item.membershipDiscountAmount || 0)}
+                          <span
+                            className={`font-bold font-mono text-xs sm:text-sm block ${
+                              lineBreakdown.membershipDiscountAmount > 0
+                                ? "text-amber-600 dark:text-amber-400"
+                                : lineBreakdown.lineDiscountTotal > 0
+                                ? "text-purple-600 dark:text-purple-400"
+                                : "text-sky-600 dark:text-sky-400"
+                            }`}
+                          >
+                            -{formatCurrency(lineBreakdown.totalLineDiscount)}
                           </span>
-                          <span className="text-[10px] text-amber-600/80 font-medium block">
-                            Member Benefit
+                          <span
+                            className={`text-[10px] font-medium block ${
+                              lineBreakdown.membershipDiscountAmount > 0
+                                ? "text-amber-600/80"
+                                : lineBreakdown.lineDiscountTotal > 0
+                                ? "text-purple-600/80"
+                                : "text-sky-600/80"
+                            }`}
+                          >
+                            {lineBreakdown.summaryLabel}
                           </span>
                         </div>
                       ) : (
@@ -1317,7 +1386,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                                 {getAttributionButtonLabel(item)}
                               </Button>
                             )}
-                          {canCheckout && !isRedeemed && (
+                          {canCheckout && !isRedeemed && customerPayable > 0 && (
                             <Button
                               variant="outline"
                               size="sm"
@@ -1355,11 +1424,17 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
             const quantity = item.quantity || 1;
             const itemDiscounts = item.appliedDiscounts || [];
             const hasLineDiscounts = itemDiscounts.length > 0;
-            const subCoveredAmount = item.subscriptionCoveredAmount || 0;
+            const lineBreakdown = getLineDiscountBreakdown(item, invoice);
+            const subCoveredAmount = lineBreakdown.subscriptionCoveredAmount;
             const customerPayable =
               item.customerPayable !== undefined
                 ? item.customerPayable
-                : Math.max(0, item.lineTotal - subCoveredAmount);
+                : Math.max(
+                    0,
+                    item.lineTotal -
+                      subCoveredAmount -
+                      lineBreakdown.totalLineDiscount,
+                  );
 
             const subInfo = item.appliedSubscriptionId
               ? subscriptionMap.get(item.appliedSubscriptionId)
@@ -1396,6 +1471,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                       subTargetId,
                       hasLineDiscounts,
                       itemDiscounts,
+                      lineBreakdown,
                     })}
                   </div>
 
@@ -1412,7 +1488,7 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                             {getAttributionButtonLabel(item)}
                           </Button>
                         )}
-                      {canCheckout && !isRedeemed && (
+                      {canCheckout && !isRedeemed && customerPayable > 0 && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -1443,15 +1519,23 @@ export function InvoiceDetailsPage({ id }: InvoiceDetailsPageProps) {
                   </div>
                   <div>
                     <span className="text-[10px] text-muted-foreground uppercase tracking-wider block font-medium">
-                      Benefit / Waived
+                      Discount / Waived
                     </span>
                     {subCoveredAmount > 0 ? (
                       <span className="font-semibold text-emerald-600 dark:text-emerald-400 font-mono">
                         -{formatCurrency(subCoveredAmount)}
                       </span>
-                    ) : (item.membershipDiscountAmount || 0) > 0 ? (
-                      <span className="font-semibold text-amber-600 dark:text-amber-400 font-mono">
-                        -{formatCurrency(item.membershipDiscountAmount || 0)}
+                    ) : lineBreakdown.totalLineDiscount > 0 ? (
+                      <span
+                        className={`font-semibold font-mono ${
+                          lineBreakdown.membershipDiscountAmount > 0
+                            ? "text-amber-600 dark:text-amber-400"
+                            : lineBreakdown.lineDiscountTotal > 0
+                            ? "text-purple-600 dark:text-purple-400"
+                            : "text-sky-600 dark:text-sky-400"
+                        }`}
+                      >
+                        -{formatCurrency(lineBreakdown.totalLineDiscount)}
                       </span>
                     ) : (
                       <span className="font-semibold text-muted-foreground/50 font-mono">
