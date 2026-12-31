@@ -1672,9 +1672,9 @@ export function AppointmentCalendarView({
                           const offsetY = Math.max(0, clientY - rect.top);
                           // Calculate minutes from VIEWPORT_START_HOUR
                           const minsFromStart = (offsetY / hourScale) * 60;
-                          // Snap to 15-minute intervals
+                          // Snap to 5-minute intervals
                           const snappedMins =
-                            Math.round(minsFromStart / 15) * 15;
+                            Math.round(minsFromStart / 5) * 5;
                           const totalMinutes =
                             viewportStartHour * 60 + snappedMins;
                           // Clamp between 08:00 and 19:45
@@ -1754,7 +1754,7 @@ export function AppointmentCalendarView({
                             const offsetY = Math.max(0, clientY - rect.top);
                             const minsFromStart = (offsetY / hourScale) * 60;
                             const snappedMins =
-                              Math.round(minsFromStart / 15) * 15;
+                              Math.round(minsFromStart / 5) * 5;
                             const totalMinutes =
                               viewportStartHour * 60 + snappedMins;
                             const clampedMins = Math.min(
