@@ -70,6 +70,7 @@ export interface BranchSettingsDTO {
     phone: string | null;
     isActive: boolean;
     timezone: string;
+    /** @deprecated Use `appointmentOverrides.bufferMinutes`. Retained for API response compatibility. */
     bufferMinutes: number;
     operatingHoursConfigured: boolean;
     operatingHours: Record<CanonicalWeekday, DayOperatingHours> | null;
